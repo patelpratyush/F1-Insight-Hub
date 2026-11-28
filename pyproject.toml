@@ -41,7 +41,7 @@ explicit_package_bases = true
 mypy_path = ["apps/api/src", "apps/worker/src", "packages/core-py/src", "packages/db-py/src"]
 
 [[tool.mypy.overrides]]
-module = ["testcontainers.*", "boto3.*", "botocore.*"]
+module = ["testcontainers.*", "boto3.*", "botocore.*", "fastf1.*", "pandas.*", "pyarrow.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

@@ -144,9 +144,18 @@ async def test_tick_marks_live_resolves_key_and_enqueues_poll(
     async with session_factory() as s:
         r = (await s.execute(select(RaceSession).where(RaceSession.type == "R"))).scalar_one()
     assert r.status == "finished"
-    name, args, kwargs = arq.jobs[-1]
-    assert (name, args, kwargs["_job_id"]) == ("flush_live_session", (r.id,), f"flush:{r.id}")
-    assert kwargs["_defer_by"] == timedelta(minutes=45)
+    flush, telemetry = arq.jobs[-2:]
+    assert (flush[0], flush[1], flush[2]["_job_id"]) == (
+        "flush_live_session",
+        (r.id,),
+        f"flush:{r.id}",
+    )
+    assert flush[2]["_defer_by"] == timedelta(minutes=45)
+    assert (telemetry[0], telemetry[1], telemetry[2]["_job_id"]) == (
+        "telemetry_task",
+        (r.id,),
+        f"telemetry:{r.id}",
+    )
 
 
 async def test_tick_skips_openf1_when_nothing_is_near(
