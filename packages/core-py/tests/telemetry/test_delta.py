@@ -65,3 +65,20 @@ def test_delta_is_finite_for_degraded_input() -> None:
     degraded = resample_lap(gappy)
     assert degraded.quality == "degraded"
     assert np.all(np.isfinite(delta_time(raw_lap, degraded)))
+
+
+def test_full_laps_with_integration_drift_are_stretched_not_truncated() -> None:
+    # Real OpenF1 data (~3.7 Hz) integrates each full lap to a slightly different length
+    # (Bahrain 2024 Q: 5329 m vs 5358 m). Same track, so stretch b onto a's distance axis.
+    a_lap = lap(speed=200.0, seconds=89.165)
+    b_lap = lap(speed=199.0, seconds=89.179)  # 0.5% shorter by integration, 14 ms slower
+    a, b, truncated = align_pair(a_lap, b_lap)
+    assert truncated is False
+    assert b.distance_m[-1] == pytest.approx(a.distance_m[-1])
+    assert delta_time(a, b)[-1] == pytest.approx(0.014, abs=1e-6)
+    assert b.time_s[-1] == pytest.approx(b_lap.time_s[-1])  # times are untouched
+
+
+def test_lengths_beyond_tolerance_are_still_truncated() -> None:
+    *_, truncated = align_pair(lap(seconds=80.0), lap(seconds=76.0))  # 5% shorter
+    assert truncated is True

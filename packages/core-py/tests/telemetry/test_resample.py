@@ -103,3 +103,11 @@ def test_lap_without_two_usable_timestamps_raises(bad_t: float) -> None:
     raw.t_s[:] = bad_t
     with pytest.raises(ValueError):
         resample_lap(raw)
+
+
+def test_normal_openf1_sampling_jitter_is_good() -> None:
+    # OpenF1 car_data (~3.7 Hz) has gaps up to ~1.1 s in normal laps (Bahrain 2024 Q: max
+    # 1.12 s over 167 laps, none above 2 s); only real dropouts should mark a lap degraded.
+    raw = make_raw()
+    raw.t_s[100:] += 1.1
+    assert resample_lap(raw).quality == "good"

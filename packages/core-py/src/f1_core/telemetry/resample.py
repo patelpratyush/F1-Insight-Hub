@@ -10,7 +10,7 @@ F = NDArray[np.float64]
 Quality = Literal["good", "degraded"]
 
 MAX_DROPPED_FRACTION = 0.05
-MAX_GAP_S = 1.0
+MAX_GAP_S = 2.0  # OpenF1 ~3.7 Hz jitter reaches ~1.1 s in normal laps; above 2 s is a dropout
 
 
 @dataclass(frozen=True)
