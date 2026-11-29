@@ -15,3 +15,16 @@ def cached_json(request: Request, payload: object) -> Response:
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=headers)
     return JSONResponse(json.loads(body), headers=headers)
+
+
+IMMUTABLE = "public, max-age=31536000, immutable"
+
+
+def immutable_json(request: Request, payload: object) -> Response:
+    """For finished sessions: telemetry never changes, so a strong ETag and a year of caching."""
+    body = json.dumps(jsonable_encoder(payload), separators=(",", ":"), sort_keys=True)
+    etag = '"' + hashlib.sha256(body.encode()).hexdigest()[:32] + '"'
+    headers = {"ETag": etag, "Cache-Control": IMMUTABLE}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(body, media_type="application/json", headers=headers)

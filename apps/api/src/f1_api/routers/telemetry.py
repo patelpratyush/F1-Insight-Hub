@@ -1,0 +1,118 @@
+from typing import Annotated, Any
+
+from f1_db.storage import ObjectStore
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from f1_api.deps import DbSession, SeasonQuery, StoreDep, check_season, current_year
+from f1_api.http_cache import cached_json, immutable_json
+from f1_api.middleware.rate_limit import rate_limit
+from f1_api.schemas.telemetry import (
+    CompareOut,
+    LapsOut,
+    ProcessingOut,
+    TelemetrySessionOut,
+    TrackOut,
+)
+from f1_api.services.telemetry import TELEMETRY_TYPES, TelemetryService, parse_lap_ref
+
+router = APIRouter(prefix="/v1/telemetry", tags=["telemetry"])
+RETRY_AFTER = "15"
+
+Season = Annotated[int, Path(ge=2018, le=2100)]
+Round = Annotated[int, Path(ge=1, le=40)]
+SessionType = Annotated[str, Path(pattern="^(" + "|".join(TELEMETRY_TYPES) + ")$")]
+PROCESSING: dict[int | str, dict[str, Any]] = {
+    202: {"model": ProcessingOut, "description": "Telemetry not processed yet"}
+}
+
+
+def _service(request: Request, db: AsyncSession, store: ObjectStore | None) -> TelemetryService:
+    return TelemetryService(db, store, request.app.state.lap_cache)
+
+
+def _processing(status: str) -> JSONResponse:
+    return JSONResponse({"status": status}, status_code=202, headers={"Retry-After": RETRY_AFTER})
+
+
+@router.get(
+    "/sessions",
+    responses={200: {"model": list[TelemetrySessionOut]}},
+    dependencies=[Depends(rate_limit(120, 60))],
+    operation_id="getTelemetrySessions",
+)
+async def sessions(
+    request: Request, db: DbSession, store: StoreDep, season: SeasonQuery = None
+) -> Response:
+    year = season if season is not None else current_year()
+    check_season(year)
+    return cached_json(request, await _service(request, db, store).sessions(year))
+
+
+@router.get(
+    "/{season}/{rnd}/{session}/laps",
+    responses={200: {"model": LapsOut}, **PROCESSING},
+    dependencies=[Depends(rate_limit(120, 60))],
+    operation_id="getTelemetryLaps",
+)
+async def laps(
+    request: Request,
+    db: DbSession,
+    store: StoreDep,
+    season: Season,
+    rnd: Round,
+    session: SessionType,
+) -> Response:
+    service = _service(request, db, store)
+    ref = await service.session_ref(season, rnd, session)
+    if ref.status != "ready":
+        return _processing(ref.status)
+    return immutable_json(request, {"status": "ready", "laps": await service.laps(ref.id)})
+
+
+@router.get(
+    "/{season}/{rnd}/{session}/compare",
+    responses={200: {"model": CompareOut}, **PROCESSING},
+    dependencies=[Depends(rate_limit(120, 60))],
+    operation_id="compareTelemetry",
+)
+async def compare(
+    request: Request,
+    db: DbSession,
+    store: StoreDep,
+    season: Season,
+    rnd: Round,
+    session: SessionType,
+    a: Annotated[str, Query(max_length=50)],
+    b: Annotated[str, Query(max_length=50)],
+) -> Response:
+    lap_a, lap_b = parse_lap_ref(a, "a"), parse_lap_ref(b, "b")
+    service = _service(request, db, store)
+    ref = await service.session_ref(season, rnd, session)
+    if ref.status != "ready":
+        return _processing(ref.status)
+    return immutable_json(request, await service.compare(ref.id, lap_a, lap_b))
+
+
+@router.get(
+    "/{season}/{rnd}/{session}/track",
+    responses={200: {"model": TrackOut}, **PROCESSING},
+    dependencies=[Depends(rate_limit(120, 60))],
+    operation_id="getTelemetryTrack",
+)
+async def track(
+    request: Request,
+    db: DbSession,
+    store: StoreDep,
+    season: Season,
+    rnd: Round,
+    session: SessionType,
+    driver: Annotated[str, Query(pattern=r"^[a-z0-9_]{2,40}$")],
+    lap: Annotated[int, Query(ge=1, le=999)],
+) -> Response:
+    service = _service(request, db, store)
+    ref = await service.session_ref(season, rnd, session)
+    if ref.status != "ready":
+        return _processing(ref.status)
+    return immutable_json(request, await service.track(ref.id, driver, lap))
