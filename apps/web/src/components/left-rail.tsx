@@ -4,6 +4,7 @@ import Link from "next/link";
 export const NAV: { href: string; label: string; prefetch?: false }[] = [
   { href: "/", label: "Home" },
   { href: "/calendar", label: "Calendar" },
+  { href: "/telemetry", label: "Telemetry" },
   // Auth-gated: a prefetch while signed out caches the sign-in redirect, which then wins after sign-in.
   { href: "/standings", label: "Standings", prefetch: false },
 ];

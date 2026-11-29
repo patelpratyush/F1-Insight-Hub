@@ -26,7 +26,7 @@ export const compoundClass: Record<string, string> = {
   WET: "bg-sky-500",
 };
 
-const sectorClass = {
+export const sectorClass = {
   purple: "bg-timing-purple",
   green: "bg-timing-green",
   yellow: "bg-timing-yellow",

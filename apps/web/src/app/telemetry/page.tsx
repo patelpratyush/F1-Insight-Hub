@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { FIRST_TELEMETRY_SEASON, SessionPicker, TelemetryUnavailable } from "@/components/telemetry/session-picker";
+import { getApi, PUBLIC } from "@/lib/api";
+
+export const metadata: Metadata = { title: "Telemetry" };
+
+export default async function TelemetryPage({ searchParams }: { searchParams: Promise<{ season?: string }> }) {
+  const thisYear = new Date().getUTCFullYear();
+  const raw = Number((await searchParams).season);
+  const season = raw >= FIRST_TELEMETRY_SEASON && raw <= thisYear ? raw : thisYear;
+  const seasons = Array.from({ length: thisYear - FIRST_TELEMETRY_SEASON + 1 }, (_, i) => thisYear - i);
+  const { data, response } = await getApi().GET("/v1/telemetry/sessions", { params: { query: { season } }, ...PUBLIC });
+  return (
+    <section className="space-y-6">
+      <header>
+        <h1 className="font-[var(--font-display)] text-4xl font-bold">Telemetry</h1>
+        <p className="text-carbon-200">Compare any two laps: speed, throttle, brake and gear by distance.</p>
+        <p className="text-sm text-carbon-500">Telemetry is available from {FIRST_TELEMETRY_SEASON} onwards.</p>
+      </header>
+      {response.status === 503 ? (
+        <TelemetryUnavailable title="Telemetry isn't enabled yet" detail="Lap telemetry will appear here once processing is switched on." />
+      ) : data ? (
+        <SessionPicker sessions={data} season={season} seasons={seasons} />
+      ) : (
+        <TelemetryUnavailable title="Sessions unavailable" detail={`Couldn't load sessions (HTTP ${response.status}). Try again shortly.`} />
+      )}
+    </section>
+  );
+}
