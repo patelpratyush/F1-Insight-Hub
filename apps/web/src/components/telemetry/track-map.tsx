@@ -115,10 +115,10 @@ export function TrackMap({
           <title>Start / finish</title>
         </line>
       ) : null}
-      {cars.map((car) => {
+      {cars.map((car, i) => {
         const p = pointAt(points, car.index);
         return p ? (
-          <g key={car.label} data-testid="track-car">
+          <g key={i} data-testid="track-car">
             <circle cx={p[0]} cy={p[1]} r={6} fill={car.color} stroke="#0b0b0d" strokeWidth={2} />
             <text x={p[0] + 9} y={p[1] - 9} fontSize={11} fontWeight={700} fill="#f5f5f7">
               {car.label}

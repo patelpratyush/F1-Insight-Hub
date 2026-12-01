@@ -13,6 +13,8 @@ export type DriverProfile = components["schemas"]["DriverProfile"];
 export type TeamProfile = components["schemas"]["TeamProfile"];
 export type SearchHit = components["schemas"]["SearchHit"];
 export type ConstructorStanding = components["schemas"]["ConstructorStandingOut"];
+export type TelemetryCompare = components["schemas"]["CompareOut"];
+export type TelemetryTrack = components["schemas"]["TrackOut"];
 
 export interface ApiClientInit {
   headers?: Record<string, string>;

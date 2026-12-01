@@ -44,3 +44,28 @@ export function resample(values: number[], n: number): number[] {
     return values[lo]! + (values[hi]! - values[lo]!) * (pos - lo);
   });
 }
+
+/** Fractional index where a non-decreasing series (a lap's time_s) reaches `v`, clamped to the ends. */
+export function indexAtValue(series: number[], v: number): number {
+  const n = series.length;
+  if (n === 0 || v <= series[0]!) return 0;
+  if (v >= series[n - 1]!) return n - 1;
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (series[mid]! <= v) lo = mid;
+    else hi = mid;
+  }
+  const step = series[hi]! - series[lo]!;
+  return lo + (step === 0 ? 0 : (v - series[lo]!) / step);
+}
+
+/** Value of `series` at a fractional index, clamped to the ends. */
+export function valueAt(series: number[], index: number): number {
+  if (series.length === 0) return 0;
+  const i = Math.min(Math.max(index, 0), series.length - 1);
+  const lo = Math.floor(i);
+  const hi = Math.min(lo + 1, series.length - 1);
+  return series[lo]! + (series[hi]! - series[lo]!) * (i - lo);
+}

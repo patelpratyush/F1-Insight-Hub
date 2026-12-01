@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeTrack, pointAt, resample } from "./track-geometry";
+import { indexAtValue, normalizeTrack, pointAt, resample, valueAt } from "./track-geometry";
 
 describe("normalizeTrack", () => {
   it("fits into the square preserving aspect ratio and flips Y", () => {
@@ -51,5 +51,21 @@ describe("resample", () => {
     expect(resample([0, 1, 2, 3, 4], 3)).toEqual([0, 2, 4]);
     expect(resample([7], 3)).toEqual([7, 7, 7]);
     expect(resample([], 3)).toEqual([]);
+  });
+});
+
+describe("indexAtValue / valueAt", () => {
+  const time = [0, 1, 2, 2, 4];
+  it("finds the fractional index where a lap reaches a time", () => {
+    expect(indexAtValue(time, 0.5)).toBe(0.5);
+    expect(indexAtValue(time, 3)).toBe(3.5);
+    expect(indexAtValue(time, -1)).toBe(0);
+    expect(indexAtValue(time, 99)).toBe(4);
+    expect(indexAtValue([], 1)).toBe(0);
+  });
+  it("reads a series at a fractional index", () => {
+    expect(valueAt(time, 3.5)).toBe(3);
+    expect(valueAt(time, 10)).toBe(4);
+    expect(valueAt([], 1)).toBe(0);
   });
 });
