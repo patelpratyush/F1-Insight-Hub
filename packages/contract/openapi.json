@@ -406,6 +406,34 @@
         "title": "DriverStandingOut",
         "type": "object"
       },
+      "DriverStrategy": {
+        "properties": {
+          "driver": {
+            "$ref": "#/components/schemas/DriverRef"
+          },
+          "pit_stops": {
+            "items": {
+              "$ref": "#/components/schemas/PitStopOut"
+            },
+            "title": "Pit Stops",
+            "type": "array"
+          },
+          "stints": {
+            "items": {
+              "$ref": "#/components/schemas/StintOut"
+            },
+            "title": "Stints",
+            "type": "array"
+          }
+        },
+        "required": [
+          "driver",
+          "stints",
+          "pit_stops"
+        ],
+        "title": "DriverStrategy",
+        "type": "object"
+      },
       "DriverTimingOut": {
         "properties": {
           "best_lap_ms": {
@@ -876,6 +904,31 @@
         "title": "MeOut",
         "type": "object"
       },
+      "PitStopOut": {
+        "properties": {
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "lap": {
+            "title": "Lap",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lap",
+          "duration_ms"
+        ],
+        "title": "PitStopOut",
+        "type": "object"
+      },
       "ProcessingOut": {
         "properties": {
           "status": {
@@ -958,6 +1011,27 @@
           "results"
         ],
         "title": "RaceDetail",
+        "type": "object"
+      },
+      "RaceStrategy": {
+        "properties": {
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/DriverStrategy"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "total_laps": {
+            "title": "Total Laps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "drivers",
+          "total_laps"
+        ],
+        "title": "RaceStrategy",
         "type": "object"
       },
       "RaceSummary": {
@@ -1148,6 +1222,39 @@
           "status"
         ],
         "title": "SessionOut",
+        "type": "object"
+      },
+      "StintOut": {
+        "properties": {
+          "compound": {
+            "title": "Compound",
+            "type": "string"
+          },
+          "lap_end": {
+            "title": "Lap End",
+            "type": "integer"
+          },
+          "lap_start": {
+            "title": "Lap Start",
+            "type": "integer"
+          },
+          "laps": {
+            "title": "Laps",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "compound",
+          "lap_start",
+          "lap_end",
+          "laps"
+        ],
+        "title": "StintOut",
         "type": "object"
       },
       "TeamProfile": {
@@ -1817,6 +1924,60 @@
           }
         },
         "summary": "Race",
+        "tags": [
+          "races"
+        ]
+      }
+    },
+    "/v1/races/{season}/{round}/strategy": {
+      "get": {
+        "operationId": "getRaceStrategy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1950,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "round",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Round",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaceStrategy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Strategy",
         "tags": [
           "races"
         ]

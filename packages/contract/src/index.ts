@@ -15,6 +15,10 @@ export type SearchHit = components["schemas"]["SearchHit"];
 export type ConstructorStanding = components["schemas"]["ConstructorStandingOut"];
 export type TelemetryCompare = components["schemas"]["CompareOut"];
 export type TelemetryTrack = components["schemas"]["TrackOut"];
+export type RaceStrategy = components["schemas"]["RaceStrategy"];
+export type DriverStrategy = components["schemas"]["DriverStrategy"];
+export type Stint = components["schemas"]["StintOut"];
+export type PitStop = components["schemas"]["PitStopOut"];
 
 export interface ApiClientInit {
   headers?: Record<string, string>;

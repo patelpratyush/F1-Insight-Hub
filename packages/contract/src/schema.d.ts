@@ -157,6 +157,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/races/{season}/{round}/strategy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Strategy */
+        get: operations["getRaceStrategy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/search": {
         parameters: {
             query?: never;
@@ -439,6 +456,14 @@ export interface components {
             /** Wins */
             wins: number;
         };
+        /** DriverStrategy */
+        DriverStrategy: {
+            driver: components["schemas"]["DriverRef"];
+            /** Pit Stops */
+            pit_stops: components["schemas"]["PitStopOut"][];
+            /** Stints */
+            stints: components["schemas"]["StintOut"][];
+        };
         /** DriverTimingOut */
         DriverTimingOut: {
             /** Best Lap Ms */
@@ -554,6 +579,13 @@ export interface components {
             /** User Id */
             user_id: string;
         };
+        /** PitStopOut */
+        PitStopOut: {
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Lap */
+            lap: number;
+        };
         /** ProcessingOut */
         ProcessingOut: {
             /**
@@ -584,6 +616,13 @@ export interface components {
             sessions: components["schemas"]["SessionOut"][];
             /** Weather */
             weather: components["schemas"]["WeatherOut"][];
+        };
+        /** RaceStrategy */
+        RaceStrategy: {
+            /** Drivers */
+            drivers: components["schemas"]["DriverStrategy"][];
+            /** Total Laps */
+            total_laps: number;
         };
         /** RaceSummary */
         RaceSummary: {
@@ -646,6 +685,19 @@ export interface components {
             status: string;
             /** Type */
             type: string;
+        };
+        /** StintOut */
+        StintOut: {
+            /** Compound */
+            compound: string;
+            /** Lap End */
+            lap_end: number;
+            /** Lap Start */
+            lap_start: number;
+            /** Laps */
+            laps: number;
+            /** N */
+            n: number;
         };
         /** TeamProfile */
         TeamProfile: {
@@ -1005,6 +1057,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RaceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getRaceStrategy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                season: number;
+                round: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RaceStrategy"];
                 };
             };
             /** @description Validation Error */
