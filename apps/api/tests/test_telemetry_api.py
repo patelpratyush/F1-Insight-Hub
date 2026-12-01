@@ -27,6 +27,7 @@ from f1_db.session import make_engine, make_session_factory
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 YEAR = 2024
 BASE = f"/v1/telemetry/{YEAR}/1/R"
@@ -285,3 +286,17 @@ async def test_telemetry_disabled_without_storage(settings: Settings) -> None:
         r = await c.get(f"{BASE}/laps")
     assert r.status_code == 503
     assert r.headers["content-type"].startswith("application/problem+json")
+
+
+async def test_cached_compare_skips_the_database(
+    client: AsyncClient, seeded: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = f"{BASE}/compare?a=norris:12&b=max_verstappen:12"
+    first = await client.get(url)
+
+    async def no_db(*_: object, **__: object) -> None:
+        raise AssertionError("cached compare must not query the database")
+
+    monkeypatch.setattr(AsyncSession, "execute", no_db)
+    again = await client.get(url)
+    assert again.status_code == 200 and again.content == first.content

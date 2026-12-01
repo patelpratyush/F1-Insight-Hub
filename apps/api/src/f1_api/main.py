@@ -52,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             else None
         )
         app.state.lap_cache = AsyncLRU[ResampledLap](256)  # decoded Parquet shared by requests
+        app.state.compare_cache = AsyncLRU[bytes](512)  # rendered compare bodies (~50 KB each)
         try:
             yield
         finally:

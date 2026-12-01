@@ -48,7 +48,8 @@ def parse_lap_ref(raw: str, name: str) -> tuple[str, int]:
 
 
 def _r(values: np.ndarray) -> list[float]:
-    return [round(float(v), 3) for v in values]
+    out: list[float] = np.round(values.astype(np.float64), 3).tolist()
+    return out
 
 
 @dataclass(frozen=True)
@@ -228,8 +229,8 @@ class TelemetryService:
                 time_s=_r(on(lap.time_s)),
                 speed_kph=_r(on(lap.speed_kph)),
                 throttle_pct=_r(on(lap.throttle_pct)),
-                brake=[bool(v >= 0.5) for v in on(lap.brake)],
-                gear=[round(float(v)) for v in on(lap.gear)],
+                brake=(on(lap.brake) >= 0.5).tolist(),
+                gear=np.rint(on(lap.gear)).astype(np.int64).tolist(),
                 rpm=_r(on(lap.rpm)),
             )
 

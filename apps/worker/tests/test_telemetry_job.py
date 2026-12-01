@@ -1,6 +1,9 @@
+import importlib.util
 import io
 import uuid
 from datetime import UTC, date, datetime
+from pathlib import Path
+from types import ModuleType
 
 import numpy as np
 import pyarrow.parquet as pq
@@ -292,3 +295,74 @@ async def test_backfill_enqueues_recent_sessions_only_with_storage(
     assert await telemetry_backfill_task({**base, "store": None}) == 0
     assert await telemetry_backfill_task({**base, "store": MemoryStore()}) == 1
     assert arq.jobs == [("telemetry_task", (race_session_id,))]
+
+
+async def test_failed_and_pre_2023_sessions_are_not_picked_nightly(
+    session_factory: async_sessionmaker[AsyncSession], race_session_id: uuid.UUID
+) -> None:
+    # A permanent failure (e.g. OpenF1 has no data) must not hold one of the nightly slots
+    # forever; failures are retried by hand with backfill_telemetry.py --force.
+    async with session_factory() as s:
+        s.add(TelemetryStatus(race_session_id=race_session_id, status="failed", error="x"))
+        old = await s.get(RaceSession, race_session_id)
+        assert old is not None
+        s.add(
+            RaceSession(
+                race_id=old.race_id,
+                type="Q",
+                status="finished",
+                starts_at=datetime(2022, 3, 19, 15, tzinfo=UTC),
+            )
+        )
+        await s.commit()
+    assert await sessions_needing_telemetry(session_factory, limit=3) == []
+
+
+def _backfill() -> ModuleType:
+    path = Path(__file__).resolve().parents[1] / "scripts" / "backfill_telemetry.py"
+    spec = importlib.util.spec_from_file_location("backfill_telemetry", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize(
+    ("raw", "rounds"), [("1-3", [1, 2, 3]), ("5", [5]), ("1,4-5", [1, 4, 5]), ("3-1", [])]
+)
+def test_backfill_parses_rounds(raw: str, rounds: list[int]) -> None:
+    assert _backfill().parse_rounds(raw) == rounds
+
+
+async def test_backfill_resumes_and_force_resets_index_only(
+    session_factory: async_sessionmaker[AsyncSession], race_session_id: uuid.UUID
+) -> None:
+    bf = _backfill()
+    store = MemoryStore()
+    loader = FakeLoader(FakeSessionData(VALID_THREE, TEL))
+    assert await bf.select_sessions(session_factory, YEAR, [5], force=False) == [race_session_id]
+    assert await bf.select_sessions(session_factory, YEAR, [6], force=False) == []
+    await process_session_telemetry(session_factory, store, loader, race_session_id)
+    # Safe resume: a ready session is skipped unless forced.
+    assert await bf.select_sessions(session_factory, YEAR, [5], force=False) == []
+    assert await bf.select_sessions(session_factory, YEAR, [5], force=True) == [race_session_id]
+    async with session_factory() as s:
+        n = await s.scalar(select(func.count()).select_from(TelemetryIndex))
+        status = await s.get(TelemetryStatus, race_session_id)
+    assert n == 0 and status is None
+    assert len(store.objects) == 1  # objects are kept and rewritten in place on reprocess
+
+
+async def test_backfill_staggers_jobs_for_the_openf1_rate_limit() -> None:
+    calls: list[tuple[object, ...]] = []
+
+    class FakeArq:
+        async def enqueue_job(self, name: str, sid: uuid.UUID, **kw: object) -> object:
+            calls.append((name, sid, kw["_job_id"], kw["_defer_by"]))
+            return object()
+
+    bf = _backfill()
+    ids = [uuid.uuid4(), uuid.uuid4()]
+    assert await bf.enqueue(FakeArq(), ids, progress=lambda *_: None) == 2
+    assert [c[3] for c in calls] == [0, bf.STAGGER_S]
+    assert calls[0][:3] == ("telemetry_task", ids[0], f"telemetry:{ids[0]}")

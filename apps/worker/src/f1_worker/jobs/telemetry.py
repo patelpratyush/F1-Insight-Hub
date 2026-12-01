@@ -3,7 +3,7 @@
 import asyncio
 import io
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 import pyarrow as pa
@@ -27,7 +27,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from f1_worker.jobs.live_flush import driver_ids_for_race
-from f1_worker.sources.openf1_telemetry import SessionData
+from f1_worker.sources.openf1_telemetry import FIRST_TELEMETRY_YEAR, SessionData
 
 COLUMNS = ("distance_m", "time_s", "speed_kph", "throttle_pct", "brake", "gear", "rpm", "x", "y")
 POINTS = 500
@@ -178,7 +178,11 @@ async def process_session_telemetry(
 async def sessions_needing_telemetry(
     session_factory: async_sessionmaker[AsyncSession], limit: int = 3
 ) -> list[uuid.UUID]:
-    """Most recent finished sessions (R, Q, SPRINT, SQ) whose telemetry is missing or failed."""
+    """Most recent finished sessions (R, Q, SPRINT, SQ, 2023+) never processed.
+
+    Failed sessions are skipped: a permanent failure would otherwise hold a nightly slot forever.
+    Retry them with apps/worker/scripts/backfill_telemetry.py --force.
+    """
     async with session_factory() as s:
         ids = (
             await s.execute(
@@ -187,7 +191,8 @@ async def sessions_needing_telemetry(
                 .where(
                     RaceSession.status == "finished",
                     RaceSession.type.in_(TELEMETRY_TYPES),
-                    (TelemetryStatus.status.is_(None)) | (TelemetryStatus.status == "failed"),
+                    TelemetryStatus.status.is_(None),
+                    RaceSession.starts_at >= datetime(FIRST_TELEMETRY_YEAR, 1, 1, tzinfo=UTC),
                 )
                 .order_by(RaceSession.starts_at.desc())
                 .limit(limit)

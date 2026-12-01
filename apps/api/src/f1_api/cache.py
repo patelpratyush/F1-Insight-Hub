@@ -10,6 +10,14 @@ class AsyncLRU[T]:
         self.maxsize = maxsize
         self._items: OrderedDict[str, asyncio.Future[T]] = OrderedDict()
 
+    def peek(self, key: str) -> T | None:
+        """A finished, successful entry without waiting or loading; else None."""
+        fut = self._items.get(key)
+        if fut is None or not fut.done() or fut.cancelled() or fut.exception() is not None:
+            return None
+        self._items.move_to_end(key)
+        return fut.result()
+
     async def get(self, key: str, load: Callable[[], Awaitable[T]]) -> T:
         fut = self._items.get(key)
         if fut is not None:

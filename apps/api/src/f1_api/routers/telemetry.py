@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated, Any
 
 from f1_db.storage import ObjectStore
@@ -6,7 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from f1_api.deps import DbSession, SeasonQuery, StoreDep, check_season, current_year
-from f1_api.http_cache import cached_json, immutable_json
+from f1_api.http_cache import cached_json, immutable_json, render
 from f1_api.middleware.rate_limit import rate_limit
 from f1_api.schemas.telemetry import (
     CompareOut,
@@ -30,6 +31,12 @@ PROCESSING: dict[int | str, dict[str, Any]] = {
 
 def _service(request: Request, db: AsyncSession, store: ObjectStore | None) -> TelemetryService:
     return TelemetryService(db, store, request.app.state.lap_cache)
+
+
+async def _render_compare(
+    service: TelemetryService, sid: uuid.UUID, a: tuple[str, int], b: tuple[str, int]
+) -> bytes:
+    return render(await service.compare(sid, a, b))
 
 
 def _processing(status: str) -> JSONResponse:
@@ -68,7 +75,8 @@ async def laps(
     ref = await service.session_ref(season, rnd, session)
     if ref.status != "ready":
         return _processing(ref.status)
-    return immutable_json(request, {"status": "ready", "laps": await service.laps(ref.id)})
+    body = render(LapsOut(status="ready", laps=await service.laps(ref.id)))
+    return immutable_json(request, body)
 
 
 @router.get(
@@ -89,10 +97,16 @@ async def compare(
 ) -> Response:
     lap_a, lap_b = parse_lap_ref(a, "a"), parse_lap_ref(b, "b")
     service = _service(request, db, store)
-    ref = await service.session_ref(season, rnd, session)
-    if ref.status != "ready":
-        return _processing(ref.status)
-    return immutable_json(request, await service.compare(ref.id, lap_a, lap_b))
+    # Finished-session telemetry never changes: a cached body skips the database entirely.
+    key = f"{season}/{rnd}/{session}/{a}/{b}"
+    cache = request.app.state.compare_cache
+    body = cache.peek(key)
+    if body is None:
+        ref = await service.session_ref(season, rnd, session)
+        if ref.status != "ready":
+            return _processing(ref.status)
+        body = await cache.get(key, lambda: _render_compare(service, ref.id, lap_a, lap_b))
+    return immutable_json(request, body)
 
 
 @router.get(
@@ -115,4 +129,4 @@ async def track(
     ref = await service.session_ref(season, rnd, session)
     if ref.status != "ready":
         return _processing(ref.status)
-    return immutable_json(request, await service.track(ref.id, driver, lap))
+    return immutable_json(request, render(await service.track(ref.id, driver, lap)))
