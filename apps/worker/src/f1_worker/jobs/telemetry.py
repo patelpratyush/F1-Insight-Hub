@@ -1,0 +1,201 @@
+"""Process a finished session's laps into per-lap Parquet telemetry plus a DB index."""
+
+import asyncio
+import io
+import uuid
+from datetime import UTC, datetime
+from typing import Any, Protocol
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+import structlog
+from f1_core.ids import uuid7
+from f1_core.telemetry.resample import ResampledLap, resample_lap
+from f1_core.telemetry.sectors import LapSummary, is_valid_lap
+from f1_db.base import utcnow
+from f1_db.models import (
+    Driver,
+    LapRecord,
+    Race,
+    RaceSession,
+    Season,
+    TelemetryIndex,
+    TelemetryStatus,
+)
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from f1_worker.jobs.live_flush import driver_ids_for_race
+from f1_worker.sources.openf1_telemetry import FIRST_TELEMETRY_YEAR, SessionData
+
+COLUMNS = ("distance_m", "time_s", "speed_kph", "throttle_pct", "brake", "gear", "rpm", "x", "y")
+POINTS = 500
+SOURCE = "openf1"
+TELEMETRY_TYPES = ("R", "Q", "SPRINT", "SQ")
+
+log = structlog.get_logger()
+
+
+class BlobStore(Protocol):
+    async def aexists(self, key: str) -> bool: ...
+
+    async def aput_bytes(self, key: str, data: bytes, content_type: str) -> None: ...
+
+
+class Loader(Protocol):
+    async def load(
+        self, year: int, rnd: int, session_type: str, starts_at: datetime, key: int | None
+    ) -> SessionData: ...
+
+
+def to_parquet(lap: ResampledLap) -> bytes:
+    table = pa.table({c: getattr(lap, c) for c in COLUMNS})
+    buf = io.BytesIO()
+    pq.write_table(table, buf, compression="zstd")
+    return buf.getvalue()
+
+
+async def _set_status(
+    session_factory: async_sessionmaker[AsyncSession],
+    rsid: uuid.UUID,
+    status: str,
+    error: str | None = None,
+) -> None:
+    async with session_factory() as s:
+        await s.execute(
+            insert(TelemetryStatus)
+            .values(race_session_id=rsid, status=status, error=error, updated_at=utcnow())
+            .on_conflict_do_update(
+                index_elements=["race_session_id"],
+                set_={"status": status, "error": error, "updated_at": utcnow()},
+            )
+        )
+        await s.commit()
+
+
+async def process_session_telemetry(
+    session_factory: async_sessionmaker[AsyncSession],
+    store: BlobStore,
+    loader: Loader,
+    race_session_id: uuid.UUID,
+) -> int:
+    """Returns laps indexed. Index rows are committed only after every file is written, so a
+    failure leaves nothing indexed (files already written are immutable and reused next run)."""
+    async with session_factory() as s:
+        row = (
+            await s.execute(
+                select(RaceSession, Race.round, Season.year)
+                .join(Race, Race.id == RaceSession.race_id)
+                .join(Season, Season.id == Race.season_id)
+                .where(RaceSession.id == race_session_id)
+            )
+        ).one()
+        rs, rnd, year = row
+        drivers = await driver_ids_for_race(s, rs.race_id)
+        refs = dict(
+            (await s.execute(select(Driver.id, Driver.ref).where(Driver.id.in_(drivers.values()))))
+            .tuples()
+            .all()
+        )
+    await _set_status(session_factory, race_session_id, "processing")
+    try:
+        data = await loader.load(year, rnd, rs.type, rs.starts_at, rs.openf1_session_key)
+        laps: list[LapSummary] = await asyncio.to_thread(data.laps)
+        index_rows: list[dict[str, Any]] = []
+        lap_rows: list[dict[str, Any]] = []
+        for lap in laps:
+            did = drivers.get(int(lap.driver_ref)) if lap.driver_ref.isdigit() else None
+            if did is None:
+                continue
+            lap_rows.append(
+                {
+                    "driver_id": did,
+                    "lap_number": lap.lap_number,
+                    "lap_time_ms": lap.lap_time_ms,
+                    "s1_ms": lap.s1_ms,
+                    "s2_ms": lap.s2_ms,
+                    "s3_ms": lap.s3_ms,
+                    "is_pit_out": lap.is_pit_out,
+                    "compound": lap.compound,
+                }
+            )
+            if not is_valid_lap(lap):
+                continue
+            raw = await asyncio.to_thread(data.lap_telemetry, lap.driver_ref, lap.lap_number)
+            if raw is None:
+                continue
+            resampled = resample_lap(raw, POINTS)
+            key = f"telemetry/{year}/{rnd}/{rs.type}/{refs[did]}/{lap.lap_number}.parquet"
+            if not await store.aexists(key):  # immutable: write only missing keys
+                await store.aput_bytes(key, to_parquet(resampled), "application/vnd.apache.parquet")
+            index_rows.append(
+                {
+                    "driver_id": did,
+                    "lap_number": lap.lap_number,
+                    "object_key": key,
+                    "points": len(resampled.distance_m),
+                    "quality": resampled.quality,
+                    "lap_time_ms": lap.lap_time_ms,
+                }
+            )
+        async with session_factory() as s:
+            for r in lap_rows:
+                values = {k: v for k, v in r.items() if k not in ("driver_id", "lap_number")}
+                await s.execute(
+                    insert(LapRecord)
+                    .values(
+                        id=uuid7(),
+                        race_session_id=race_session_id,
+                        source=SOURCE,
+                        ingested_at=utcnow(),
+                        **r,
+                    )
+                    .on_conflict_do_update(
+                        index_elements=["race_session_id", "driver_id", "lap_number"],
+                        set_=values,
+                    )
+                )
+            for r in index_rows:
+                values = {k: v for k, v in r.items() if k not in ("driver_id", "lap_number")}
+                await s.execute(
+                    insert(TelemetryIndex)
+                    .values(id=uuid7(), race_session_id=race_session_id, **r)
+                    .on_conflict_do_update(
+                        index_elements=["race_session_id", "driver_id", "lap_number"],
+                        set_=values,
+                    )
+                )
+            await s.commit()
+    except Exception as exc:
+        log.error("telemetry_failed", race_session_id=str(race_session_id), error=str(exc))
+        await _set_status(session_factory, race_session_id, "failed", str(exc)[:500])
+        raise
+    await _set_status(session_factory, race_session_id, "ready")
+    return len(index_rows)
+
+
+async def sessions_needing_telemetry(
+    session_factory: async_sessionmaker[AsyncSession], limit: int = 3
+) -> list[uuid.UUID]:
+    """Most recent finished sessions (R, Q, SPRINT, SQ, 2023+) never processed.
+
+    Failed sessions are skipped: a permanent failure would otherwise hold a nightly slot forever.
+    Retry them with apps/worker/scripts/backfill_telemetry.py --force.
+    """
+    async with session_factory() as s:
+        ids = (
+            await s.execute(
+                select(RaceSession.id)
+                .outerjoin(TelemetryStatus, TelemetryStatus.race_session_id == RaceSession.id)
+                .where(
+                    RaceSession.status == "finished",
+                    RaceSession.type.in_(TELEMETRY_TYPES),
+                    TelemetryStatus.status.is_(None),
+                    RaceSession.starts_at >= datetime(FIRST_TELEMETRY_YEAR, 1, 1, tzinfo=UTC),
+                )
+                .order_by(RaceSession.starts_at.desc())
+                .limit(limit)
+            )
+        ).scalars()
+        return list(ids)

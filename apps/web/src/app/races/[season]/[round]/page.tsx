@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Card, Tabs, TabsContent, TabsList, TabsTrigger } from "@f1/ui";
@@ -40,6 +41,7 @@ export default async function RacePage({ params }: { params: Params }) {
         <p className="text-xs uppercase tracking-widest text-carbon-500">{race.season} · Round {race.round}</p>
         <h1 className="font-[var(--font-display)] text-4xl font-bold">{race.name}</h1>
         {race.circuit ? <p className="text-carbon-200">{race.circuit.name}, {race.circuit.locality}, {race.circuit.country}</p> : null}
+        <Link href={`/pit-stops/${race.season}/${race.round}`} className="text-sm text-carbon-200 hover:underline">Pit stops and tyre strategy →</Link>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
         <Card>

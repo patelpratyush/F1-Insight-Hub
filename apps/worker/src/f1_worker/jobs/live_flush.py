@@ -24,7 +24,7 @@ def _ms(seconds: Any) -> int | None:
     return None if seconds is None else round(float(seconds) * 1000)
 
 
-async def _driver_ids(s: AsyncSession, race_id: uuid.UUID) -> dict[int, uuid.UUID]:
+async def driver_ids_for_race(s: AsyncSession, race_id: uuid.UUID) -> dict[int, uuid.UUID]:
     """Car number -> driver. Prefer drivers with a result in this race (numbers get reused
     across eras); fall back to numbers held by exactly one driver."""
     in_race = (
@@ -55,7 +55,7 @@ async def flush_live_session(ctx: dict[str, Any], race_session_id: uuid.UUID) ->
             if rs is None or rs.openf1_session_key is None:
                 return 0
             key = rs.openf1_session_key
-            drivers = await _driver_ids(s, rs.race_id)
+            drivers = await driver_ids_for_race(s, rs.race_id)
             written = 0
             for r in await source.records("laps", key):
                 did = drivers.get(r.get("driver_number") or -1)

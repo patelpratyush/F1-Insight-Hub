@@ -53,3 +53,21 @@ async def client(settings: Settings) -> AsyncIterator[AsyncClient]:
         AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c,
     ):
         yield c
+
+
+@pytest.fixture(scope="session")
+def s3_endpoint() -> Iterator[str]:
+    # SeaweedFS (S3-compatible), as in docker-compose; MinIO images are no longer pullable.
+    from testcontainers.core.container import DockerContainer
+    from testcontainers.core.waiting_utils import wait_for_logs
+
+    container = (
+        DockerContainer("chrislusf/seaweedfs:4.53")
+        .with_command("mini -dir=/data -s3.port=9000")
+        .with_env("AWS_ACCESS_KEY_ID", "test")
+        .with_env("AWS_SECRET_ACCESS_KEY", "test12345")
+        .with_exposed_ports(9000)
+    )
+    with container:
+        wait_for_logs(container, "S3", timeout=60)
+        yield f"http://{container.get_container_host_ip()}:{container.get_exposed_port(9000)}"

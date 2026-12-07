@@ -157,6 +157,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/races/{season}/{round}/strategy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Strategy */
+        get: operations["getRaceStrategy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/search": {
         parameters: {
             query?: never;
@@ -225,10 +242,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/telemetry/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sessions */
+        get: operations["getTelemetrySessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/telemetry/{season}/{rnd}/{session}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare */
+        get: operations["compareTelemetry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/telemetry/{season}/{rnd}/{session}/laps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Laps */
+        get: operations["getTelemetryLaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/telemetry/{season}/{rnd}/{session}/track": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Track */
+        get: operations["getTelemetryTrack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ChannelsOut */
+        ChannelsOut: {
+            /** Brake */
+            brake: boolean[];
+            /** Gear */
+            gear: number[];
+            /** Rpm */
+            rpm: number[];
+            /** Speed Kph */
+            speed_kph: number[];
+            /** Throttle Pct */
+            throttle_pct: number[];
+            /** Time S */
+            time_s: number[];
+        };
         /** CircuitOut */
         CircuitOut: {
             /** Country */
@@ -243,6 +343,22 @@ export interface components {
             name: string;
             /** Ref */
             ref: string;
+        };
+        /** CompareOut */
+        CompareOut: {
+            a: components["schemas"]["ChannelsOut"];
+            b: components["schemas"]["ChannelsOut"];
+            /** Delta S */
+            delta_s: number[];
+            /** Distance M */
+            distance_m: number[];
+            /**
+             * Quality
+             * @enum {string}
+             */
+            quality: "good" | "degraded";
+            /** Truncated */
+            truncated: boolean;
         };
         /** ConstructorStandingOut */
         ConstructorStandingOut: {
@@ -340,6 +456,14 @@ export interface components {
             /** Wins */
             wins: number;
         };
+        /** DriverStrategy */
+        DriverStrategy: {
+            driver: components["schemas"]["DriverRef"];
+            /** Pit Stops */
+            pit_stops: components["schemas"]["PitStopOut"][];
+            /** Stints */
+            stints: components["schemas"]["StintOut"][];
+        };
         /** DriverTimingOut */
         DriverTimingOut: {
             /** Best Lap Ms */
@@ -391,6 +515,36 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** LapOut */
+        LapOut: {
+            /** Compound */
+            compound: string | null;
+            driver: components["schemas"]["DriverRef"];
+            /** Lap Number */
+            lap_number: number;
+            /** Lap Time Ms */
+            lap_time_ms: number | null;
+            /** Pit In */
+            pit_in: boolean;
+            /** Pit Out */
+            pit_out: boolean;
+            /** Sector Colors */
+            sector_colors: ("purple" | "green" | "yellow" | "none")[];
+            /** Sectors Ms */
+            sectors_ms: (number | null)[];
+            /** Valid */
+            valid: boolean;
+        };
+        /** LapsOut */
+        LapsOut: {
+            /** Laps */
+            laps: components["schemas"]["LapOut"][];
+            /**
+             * Status
+             * @constant
+             */
+            status: "ready";
+        };
         /**
          * LiveStateOut
          * @description Unofficial, community data (OpenF1). `drivers` is in timing-tower order.
@@ -425,6 +579,21 @@ export interface components {
             /** User Id */
             user_id: string;
         };
+        /** PitStopOut */
+        PitStopOut: {
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Lap */
+            lap: number;
+        };
+        /** ProcessingOut */
+        ProcessingOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "processing";
+        };
         /** RaceDetail */
         RaceDetail: {
             circuit: components["schemas"]["CircuitOut"] | null;
@@ -447,6 +616,13 @@ export interface components {
             sessions: components["schemas"]["SessionOut"][];
             /** Weather */
             weather: components["schemas"]["WeatherOut"][];
+        };
+        /** RaceStrategy */
+        RaceStrategy: {
+            /** Drivers */
+            drivers: components["schemas"]["DriverStrategy"][];
+            /** Total Laps */
+            total_laps: number;
         };
         /** RaceSummary */
         RaceSummary: {
@@ -510,6 +686,19 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** StintOut */
+        StintOut: {
+            /** Compound */
+            compound: string;
+            /** Lap End */
+            lap_end: number;
+            /** Lap Start */
+            lap_start: number;
+            /** Laps */
+            laps: number;
+            /** N */
+            n: number;
+        };
         /** TeamProfile */
         TeamProfile: {
             /** Color */
@@ -565,6 +754,31 @@ export interface components {
             team: string;
             /** To Round */
             to_round: number | null;
+        };
+        /** TelemetrySessionOut */
+        TelemetrySessionOut: {
+            /** Race Name */
+            race_name: string;
+            /** Round */
+            round: number;
+            /** Season */
+            season: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Telemetry Status */
+            telemetry_status: string;
+            /** Type */
+            type: string;
+        };
+        /** TrackOut */
+        TrackOut: {
+            /** X */
+            x: number[];
+            /** Y */
+            y: number[];
         };
         /** ValidationError */
         ValidationError: {
@@ -856,6 +1070,38 @@ export interface operations {
             };
         };
     };
+    getRaceStrategy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                season: number;
+                round: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RaceStrategy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     search: {
         parameters: {
             query: {
@@ -967,6 +1213,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getTelemetrySessions: {
+        parameters: {
+            query?: {
+                season?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetrySessionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compareTelemetry: {
+        parameters: {
+            query: {
+                a: string;
+                b: string;
+            };
+            header?: never;
+            path: {
+                season: number;
+                rnd: number;
+                session: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareOut"];
+                };
+            };
+            /** @description Telemetry not processed yet */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getTelemetryLaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                season: number;
+                rnd: number;
+                session: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LapsOut"];
+                };
+            };
+            /** @description Telemetry not processed yet */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getTelemetryTrack: {
+        parameters: {
+            query: {
+                driver: string;
+                lap: number;
+            };
+            header?: never;
+            path: {
+                season: number;
+                rnd: number;
+                session: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackOut"];
+                };
+            };
+            /** @description Telemetry not processed yet */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingOut"];
                 };
             };
             /** @description Validation Error */

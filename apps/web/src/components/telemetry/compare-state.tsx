@@ -1,0 +1,112 @@
+"use client";
+
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import type { TelemetryCompare, TelemetryLap, TelemetryTrack } from "@f1/contract";
+import { buildCompare, nextSelection, type Selection } from "@/lib/compare-url";
+import { resample } from "@/lib/track-geometry";
+import { subscribeCursor } from "@/lib/uplot-sync";
+import { DeltaChart } from "./delta-chart";
+import { LapTable } from "./lap-table";
+import { SectorBars } from "./sector-bars";
+import { TraceChart } from "./trace-chart";
+import { TrackMap } from "./track-map";
+
+const CHANNELS = ["speed_kph", "throttle_pct", "brake", "gear", "rpm"] as const;
+const code = (l: TelemetryLap) => l.driver.code ?? l.driver.family_name.toUpperCase();
+
+/** All charts for one comparison share one cursor (syncKey), so hovering any of them moves all. */
+export function CompareCharts({
+  data, a, b, colors, track,
+}: { data: TelemetryCompare; a: TelemetryLap; b: TelemetryLap; colors: [string, string]; track: TelemetryTrack | null }) {
+  const syncKey = `${a.driver.ref}:${a.lap_number}|${b.driver.ref}:${b.lap_number}`;
+  const labels = useMemo((): [string, string] => [`${code(a)} L${a.lap_number}`, `${code(b)} L${b.lap_number}`], [a, b]);
+  return (
+    <div className="space-y-6">
+      {data.truncated || data.quality === "degraded" ? (
+        <p role="note" className="text-sm text-timing-yellow">
+          {data.truncated ? "The laps differ in length, so the comparison is scaled to the shorter one. " : ""}
+          {data.quality === "degraded" ? "Some telemetry samples were missing and have been filled in." : ""}
+        </p>
+      ) : null}
+      <SectorBars a={a} b={b} />
+      <DeltaChart delta={data.delta_s} distance={data.distance_m} syncKey={syncKey} colors={colors} labels={labels} />
+      {track ? <CompareTrack track={track} data={data} syncKey={syncKey} /> : null}
+      {CHANNELS.map((c) => (
+        <TraceChart key={c} channel={c} data={data} syncKey={syncKey} colors={colors} labels={labels} />
+      ))}
+    </div>
+  );
+}
+
+/** Lap picker: the selection lives in the URL (`?a=…&b=…`), so the server renders the comparison. */
+export function CompareState({ laps, selected }: { laps: TelemetryLap[]; selected: Selection }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const drivers = [...new Map(laps.map((l) => [l.driver.ref, l.driver])).values()];
+  const [driver, setDriver] = useState(selected.a?.driver ?? drivers[0]?.ref ?? "");
+  return (
+    <div className="space-y-3">
+      <label className="flex items-center gap-2 text-sm text-carbon-200">
+        Driver
+        <select
+          value={driver}
+          onChange={(e) => setDriver(e.target.value)}
+          className="rounded border border-carbon-700 bg-carbon-900 px-2 py-1 text-white"
+        >
+          {drivers.map((d) => (
+            <option key={d.ref} value={d.ref}>{d.given_name} {d.family_name}</option>
+          ))}
+        </select>
+      </label>
+      <p className="text-xs text-carbon-500">Pick two laps: the first becomes A, the second B. Click a chosen lap again to clear it.</p>
+      <div className="max-h-[28rem] overflow-y-auto">
+        <LapTable
+          laps={laps.filter((l) => l.driver.ref === driver)}
+          selected={selected}
+          onSelect={(ref) => {
+            const next = nextSelection(selected, ref);
+            const q = buildCompare(next.a, next.b);
+            router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Shown while the worker processes the session (api 202); re-checks every 10 s. */
+export function ProcessingState() {
+  const router = useRouter();
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const tick = setInterval(() => setElapsed((s) => s + 1), 1000);
+    const poll = setInterval(() => router.refresh(), 10_000);
+    return () => { clearInterval(tick); clearInterval(poll); };
+  }, [router]);
+  return (
+    <div role="status" className="rounded-[var(--radius-card)] border border-carbon-700 p-5">
+      <p className="font-bold">Processing telemetry…</p>
+      <p className="text-sm text-carbon-500">
+        This session&apos;s laps are being prepared. This page checks again every 10 seconds
+        (waiting <span className="tabular">{elapsed}</span> s).
+      </p>
+    </div>
+  );
+}
+
+/** Lap A's racing line coloured by its speed, with a marker following the charts' cursor. */
+function CompareTrack({ track, data, syncKey }: { track: TelemetryTrack; data: TelemetryCompare; syncKey: string }) {
+  const [cursor, setCursor] = useState<number | null>(null);
+  useEffect(() => subscribeCursor(syncKey, setCursor), [syncKey]);
+  // The track comes on lap A's own grid; stretch it onto the compare grid so one index means one place.
+  const n = data.distance_m.length;
+  const x = useMemo(() => resample(track.x, n), [track.x, n]);
+  const y = useMemo(() => resample(track.y, n), [track.y, n]);
+  return (
+    <figure aria-label="Track map" className="space-y-2">
+      <figcaption className="text-sm uppercase tracking-widest text-carbon-500">Track (lap A speed)</figcaption>
+      <TrackMap x={x} y={y} colorBy="speed" values={data.a.speed_kph} cursorIndex={cursor} />
+    </figure>
+  );
+}

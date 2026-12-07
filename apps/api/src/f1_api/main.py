@@ -1,12 +1,15 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from f1_core.telemetry.resample import ResampledLap
 from f1_db.session import make_engine, make_session_factory
+from f1_db.storage import ObjectStore
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from f1_api.auth.jwt import JwtVerifier
+from f1_api.cache import AsyncLRU
 from f1_api.config import Settings, get_settings
 from f1_api.errors import install_error_handlers
 from f1_api.logging_setup import configure_logging
@@ -21,7 +24,9 @@ from f1_api.routers import (
     races,
     search,
     standings,
+    strategy_history,
     teams,
+    telemetry,
 )
 from f1_api.telemetry import instrument_engine, setup_telemetry
 
@@ -39,6 +44,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = cfg
         app.state.trusted_proxy_hops = cfg.trusted_proxy_hops
         app.state.verifier = JwtVerifier(cfg.auth_jwks_url, cfg.auth_issuer)
+        app.state.store = (
+            ObjectStore(
+                cfg.s3_endpoint or None, cfg.s3_access_key, cfg.s3_secret_key, cfg.s3_bucket
+            )
+            if cfg.s3_bucket
+            else None
+        )
+        app.state.lap_cache = AsyncLRU[ResampledLap](256)  # decoded Parquet shared by requests
+        app.state.compare_cache = AsyncLRU[bytes](512)  # rendered compare bodies (~50 KB each)
         try:
             yield
         finally:
@@ -67,4 +81,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(teams.router)
     app.include_router(search.router)
     app.include_router(live.router)
+    app.include_router(telemetry.router)
+    app.include_router(strategy_history.router)
     return app

@@ -1,10 +1,13 @@
+import uuid
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 
+import structlog
 from arq import cron, func
 from arq.connections import RedisSettings
 from arq.cron import CronJob
 from f1_db.session import make_engine, make_session_factory
+from f1_db.storage import ObjectStore
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from f1_worker.jobs.calendar import ingest_calendar
@@ -13,11 +16,15 @@ from f1_worker.jobs.live_flush import flush_live_session
 from f1_worker.jobs.live_poll import poll_live_session
 from f1_worker.jobs.results import ingest_results
 from f1_worker.jobs.standings import ingest_driver_standings
+from f1_worker.jobs.telemetry import process_session_telemetry, sessions_needing_telemetry
 from f1_worker.jobs.weather import ingest_weather
 from f1_worker.scheduling import races_needing_weather, rounds_needing_results, tick_sessions
 from f1_worker.sources.jolpica import JolpicaClient
 from f1_worker.sources.openf1 import OpenF1Client
+from f1_worker.sources.openf1_telemetry import OpenF1TelemetryLoader
 from f1_worker.sources.openmeteo import OpenMeteoClient
+
+log = structlog.get_logger()
 
 
 class Config(BaseSettings):
@@ -28,6 +35,11 @@ class Config(BaseSettings):
     sentry_dsn: str = ""
     # OpenF1 free tier allows 30 requests/min; one poll hits 7 endpoints.
     openf1_poll_seconds: float = 15.0
+    # Telemetry object storage (S3-compatible). Empty bucket = telemetry disabled (cost-free).
+    s3_endpoint: str = ""
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
+    s3_bucket: str = ""
 
 
 async def standings_task(ctx: dict[str, Any]) -> int:
@@ -59,6 +71,24 @@ async def weather_task(ctx: dict[str, Any]) -> int:
     return total
 
 
+async def telemetry_task(ctx: dict[str, Any], race_session_id: uuid.UUID) -> int:
+    if ctx.get("store") is None:
+        log.info("telemetry_disabled", reason="no object storage configured")
+        return 0
+    return await process_session_telemetry(
+        ctx["session_factory"], ctx["store"], ctx["telemetry_loader"], race_session_id
+    )
+
+
+async def telemetry_backfill_task(ctx: dict[str, Any]) -> int:
+    if ctx.get("store") is None:
+        return 0
+    ids = await sessions_needing_telemetry(ctx["session_factory"], limit=3)
+    for sid in ids:
+        await ctx["redis"].enqueue_job("telemetry_task", sid)
+    return len(ids)
+
+
 async def on_startup(ctx: dict[str, Any]) -> None:
     cfg = Config()
     if cfg.sentry_dsn:
@@ -75,6 +105,12 @@ async def on_startup(ctx: dict[str, Any]) -> None:
     ctx["jolpica"] = JolpicaClient()
     ctx["openf1"] = OpenF1Client()
     ctx["openmeteo"] = OpenMeteoClient()
+    ctx["telemetry_loader"] = OpenF1TelemetryLoader()
+    ctx["store"] = (
+        ObjectStore(cfg.s3_endpoint or None, cfg.s3_access_key, cfg.s3_secret_key, cfg.s3_bucket)
+        if cfg.s3_bucket
+        else None
+    )
     ctx["openf1_poll_seconds"] = cfg.openf1_poll_seconds
 
 
@@ -82,6 +118,7 @@ async def on_shutdown(ctx: dict[str, Any]) -> None:
     await ctx["jolpica"].client.aclose()
     await ctx["openf1"].client.aclose()
     await ctx["openmeteo"].client.aclose()
+    await ctx["telemetry_loader"].client.aclose()
     await ctx["engine"].dispose()
 
 
@@ -92,6 +129,8 @@ class WorkerSettings:
         # result, so tick_sessions can re-enqueue the fixed job id after a crash.
         func(poll_live_session, timeout=4 * 3600, max_tries=1, keep_result=0),
         flush_live_session,
+        # ~44 paced OpenF1 requests per session (free tier): a few minutes.
+        func(telemetry_task, timeout=1800, max_tries=2),
     ]
     cron_jobs: ClassVar[list[CronJob]] = [
         cron(standings_task, minute={0, 30}, unique=True, run_at_startup=True),
@@ -99,6 +138,7 @@ class WorkerSettings:
         cron(calendar_task, hour={3}, minute={0}, unique=True, run_at_startup=True),
         cron(constructors_task, minute={10}, unique=True),
         cron(results_task, minute={20}, unique=True),
+        cron(telemetry_backfill_task, hour={4}, minute={30}, unique=True),
         cron(weather_task, hour={0, 3, 6, 9, 12, 15, 18, 21}, minute={40}, unique=True),
     ]
     on_startup = on_startup

@@ -1,6 +1,62 @@
 {
   "components": {
     "schemas": {
+      "ChannelsOut": {
+        "properties": {
+          "brake": {
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Brake",
+            "type": "array"
+          },
+          "gear": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Gear",
+            "type": "array"
+          },
+          "rpm": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Rpm",
+            "type": "array"
+          },
+          "speed_kph": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Speed Kph",
+            "type": "array"
+          },
+          "throttle_pct": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Throttle Pct",
+            "type": "array"
+          },
+          "time_s": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Time S",
+            "type": "array"
+          }
+        },
+        "required": [
+          "time_s",
+          "speed_kph",
+          "throttle_pct",
+          "brake",
+          "gear",
+          "rpm"
+        ],
+        "title": "ChannelsOut",
+        "type": "object"
+      },
       "CircuitOut": {
         "properties": {
           "country": {
@@ -37,6 +93,52 @@
           "lon"
         ],
         "title": "CircuitOut",
+        "type": "object"
+      },
+      "CompareOut": {
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/ChannelsOut"
+          },
+          "b": {
+            "$ref": "#/components/schemas/ChannelsOut"
+          },
+          "delta_s": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Delta S",
+            "type": "array"
+          },
+          "distance_m": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Distance M",
+            "type": "array"
+          },
+          "quality": {
+            "enum": [
+              "good",
+              "degraded"
+            ],
+            "title": "Quality",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "distance_m",
+          "a",
+          "b",
+          "delta_s",
+          "truncated",
+          "quality"
+        ],
+        "title": "CompareOut",
         "type": "object"
       },
       "ConstructorStandingOut": {
@@ -304,6 +406,34 @@
         "title": "DriverStandingOut",
         "type": "object"
       },
+      "DriverStrategy": {
+        "properties": {
+          "driver": {
+            "$ref": "#/components/schemas/DriverRef"
+          },
+          "pit_stops": {
+            "items": {
+              "$ref": "#/components/schemas/PitStopOut"
+            },
+            "title": "Pit Stops",
+            "type": "array"
+          },
+          "stints": {
+            "items": {
+              "$ref": "#/components/schemas/StintOut"
+            },
+            "title": "Stints",
+            "type": "array"
+          }
+        },
+        "required": [
+          "driver",
+          "stints",
+          "pit_stops"
+        ],
+        "title": "DriverStrategy",
+        "type": "object"
+      },
       "DriverTimingOut": {
         "properties": {
           "best_lap_ms": {
@@ -542,6 +672,113 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "LapOut": {
+        "properties": {
+          "compound": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compound"
+          },
+          "driver": {
+            "$ref": "#/components/schemas/DriverRef"
+          },
+          "lap_number": {
+            "title": "Lap Number",
+            "type": "integer"
+          },
+          "lap_time_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lap Time Ms"
+          },
+          "pit_in": {
+            "title": "Pit In",
+            "type": "boolean"
+          },
+          "pit_out": {
+            "title": "Pit Out",
+            "type": "boolean"
+          },
+          "sector_colors": {
+            "items": {
+              "enum": [
+                "purple",
+                "green",
+                "yellow",
+                "none"
+              ],
+              "type": "string"
+            },
+            "title": "Sector Colors",
+            "type": "array"
+          },
+          "sectors_ms": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Sectors Ms",
+            "type": "array"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "driver",
+          "lap_number",
+          "lap_time_ms",
+          "sectors_ms",
+          "sector_colors",
+          "valid",
+          "compound",
+          "pit_in",
+          "pit_out"
+        ],
+        "title": "LapOut",
+        "type": "object"
+      },
+      "LapsOut": {
+        "properties": {
+          "laps": {
+            "items": {
+              "$ref": "#/components/schemas/LapOut"
+            },
+            "title": "Laps",
+            "type": "array"
+          },
+          "status": {
+            "const": "ready",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "laps"
+        ],
+        "title": "LapsOut",
+        "type": "object"
+      },
       "LiveStateOut": {
         "description": "Unofficial, community data (OpenF1). `drivers` is in timing-tower order.",
         "properties": {
@@ -667,6 +904,48 @@
         "title": "MeOut",
         "type": "object"
       },
+      "PitStopOut": {
+        "properties": {
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "lap": {
+            "title": "Lap",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lap",
+          "duration_ms"
+        ],
+        "title": "PitStopOut",
+        "type": "object"
+      },
+      "ProcessingOut": {
+        "properties": {
+          "status": {
+            "enum": [
+              "pending",
+              "processing"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ProcessingOut",
+        "type": "object"
+      },
       "RaceDetail": {
         "properties": {
           "circuit": {
@@ -732,6 +1011,27 @@
           "results"
         ],
         "title": "RaceDetail",
+        "type": "object"
+      },
+      "RaceStrategy": {
+        "properties": {
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/DriverStrategy"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "total_laps": {
+            "title": "Total Laps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "drivers",
+          "total_laps"
+        ],
+        "title": "RaceStrategy",
         "type": "object"
       },
       "RaceSummary": {
@@ -924,6 +1224,39 @@
         "title": "SessionOut",
         "type": "object"
       },
+      "StintOut": {
+        "properties": {
+          "compound": {
+            "title": "Compound",
+            "type": "string"
+          },
+          "lap_end": {
+            "title": "Lap End",
+            "type": "integer"
+          },
+          "lap_start": {
+            "title": "Lap Start",
+            "type": "integer"
+          },
+          "laps": {
+            "title": "Laps",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "compound",
+          "lap_start",
+          "lap_end",
+          "laps"
+        ],
+        "title": "StintOut",
+        "type": "object"
+      },
       "TeamProfile": {
         "properties": {
           "color": {
@@ -1071,6 +1404,69 @@
           "to_round"
         ],
         "title": "TeamStintOut",
+        "type": "object"
+      },
+      "TelemetrySessionOut": {
+        "properties": {
+          "race_name": {
+            "title": "Race Name",
+            "type": "string"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "telemetry_status": {
+            "title": "Telemetry Status",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "season",
+          "round",
+          "race_name",
+          "type",
+          "starts_at",
+          "telemetry_status"
+        ],
+        "title": "TelemetrySessionOut",
+        "type": "object"
+      },
+      "TrackOut": {
+        "properties": {
+          "x": {
+            "items": {
+              "type": "number"
+            },
+            "title": "X",
+            "type": "array"
+          },
+          "y": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Y",
+            "type": "array"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "TrackOut",
         "type": "object"
       },
       "ValidationError": {
@@ -1533,6 +1929,60 @@
         ]
       }
     },
+    "/v1/races/{season}/{round}/strategy": {
+      "get": {
+        "operationId": "getRaceStrategy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1950,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "round",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Round",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaceStrategy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Strategy",
+        "tags": [
+          "races"
+        ]
+      }
+    },
     "/v1/search": {
       "get": {
         "operationId": "search",
@@ -1730,6 +2180,327 @@
         "summary": "Team",
         "tags": [
           "teams"
+        ]
+      }
+    },
+    "/v1/telemetry/sessions": {
+      "get": {
+        "operationId": "getTelemetrySessions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "season",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 1950,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Season"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TelemetrySessionOut"
+                  },
+                  "title": "Response 200 Gettelemetrysessions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sessions",
+        "tags": [
+          "telemetry"
+        ]
+      }
+    },
+    "/v1/telemetry/{season}/{rnd}/{session}/compare": {
+      "get": {
+        "operationId": "compareTelemetry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2018,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rnd",
+            "required": true,
+            "schema": {
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Rnd",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session",
+            "required": true,
+            "schema": {
+              "pattern": "^(R|Q|SPRINT|SQ)$",
+              "title": "Session",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "a",
+            "required": true,
+            "schema": {
+              "maxLength": 50,
+              "title": "A",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "b",
+            "required": true,
+            "schema": {
+              "maxLength": 50,
+              "title": "B",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingOut"
+                }
+              }
+            },
+            "description": "Telemetry not processed yet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compare",
+        "tags": [
+          "telemetry"
+        ]
+      }
+    },
+    "/v1/telemetry/{season}/{rnd}/{session}/laps": {
+      "get": {
+        "operationId": "getTelemetryLaps",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2018,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rnd",
+            "required": true,
+            "schema": {
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Rnd",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session",
+            "required": true,
+            "schema": {
+              "pattern": "^(R|Q|SPRINT|SQ)$",
+              "title": "Session",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LapsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingOut"
+                }
+              }
+            },
+            "description": "Telemetry not processed yet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Laps",
+        "tags": [
+          "telemetry"
+        ]
+      }
+    },
+    "/v1/telemetry/{season}/{rnd}/{session}/track": {
+      "get": {
+        "operationId": "getTelemetryTrack",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2018,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rnd",
+            "required": true,
+            "schema": {
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Rnd",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session",
+            "required": true,
+            "schema": {
+              "pattern": "^(R|Q|SPRINT|SQ)$",
+              "title": "Session",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "driver",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_]{2,40}$",
+              "title": "Driver",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lap",
+            "required": true,
+            "schema": {
+              "maximum": 999,
+              "minimum": 1,
+              "title": "Lap",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingOut"
+                }
+              }
+            },
+            "description": "Telemetry not processed yet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Track",
+        "tags": [
+          "telemetry"
         ]
       }
     }

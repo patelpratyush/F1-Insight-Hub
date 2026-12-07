@@ -17,7 +17,8 @@ export interface TimingTowerRowProps {
   compound?: string | null;
 }
 
-const compoundClass: Record<string, string> = {
+/** Background class per tyre compound; unknown compounds fall back to neutral grey (`bg-carbon-500`). */
+export const compoundClass: Record<string, string> = {
   SOFT: "bg-brand",
   MEDIUM: "bg-timing-yellow",
   HARD: "bg-carbon-50",
@@ -25,7 +26,7 @@ const compoundClass: Record<string, string> = {
   WET: "bg-sky-500",
 };
 
-const sectorClass = {
+export const sectorClass = {
   purple: "bg-timing-purple",
   green: "bg-timing-green",
   yellow: "bg-timing-yellow",

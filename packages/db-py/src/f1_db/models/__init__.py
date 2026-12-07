@@ -5,6 +5,7 @@ from f1_db.models.reference import Driver, Race, Season, Team
 from f1_db.models.results import SessionResult
 from f1_db.models.sessions import LapRecord, PitStop, RaceSession, Stint
 from f1_db.models.standings import DriverStanding
+from f1_db.models.telemetry import TelemetryIndex, TelemetryStatus
 from f1_db.models.weather import WeatherSample
 
 __all__ = [
@@ -22,5 +23,7 @@ __all__ = [
     "SessionResult",
     "Stint",
     "Team",
+    "TelemetryIndex",
+    "TelemetryStatus",
     "WeatherSample",
 ]

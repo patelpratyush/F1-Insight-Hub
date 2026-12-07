@@ -148,6 +148,10 @@ async def tick_sessions(ctx: dict[str, Any], now: datetime | None = None) -> int
         await arq.enqueue_job(
             "flush_live_session", sid, _job_id=f"flush:{sid}", _defer_by=FLUSH_DELAY
         )
+        # FastF1 publishes processed timing after the session, like OpenF1's free tier.
+        await arq.enqueue_job(
+            "telemetry_task", sid, _job_id=f"telemetry:{sid}", _defer_by=FLUSH_DELAY
+        )
     return changed
 
 

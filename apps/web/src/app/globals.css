@@ -1,2 +1,5 @@
 @import "@f1/ui/styles.css";
 @source "../../../../packages/ui/src";
+
+/* uPlot legends: hovered values in tabular numerals, readable on the dark theme. */
+.telemetry-chart .u-legend { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-carbon-200); }
