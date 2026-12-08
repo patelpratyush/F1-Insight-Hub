@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Example F1</title>
+    <link>https://feeds.example.com/</link>
+    <description>Fixture feed</description>
+    <item>
+      <title>Verstappen wins dramatic Monaco Grand Prix</title>
+      <link>https://feeds.example.com/news/1?utm_source=rss&amp;utm_medium=feed</link>
+      <description>&lt;p&gt;Max Verstappen held off Leclerc &amp;amp; Ferrari in the closing laps.&lt;/p&gt;</description>
+      <pubDate>Sun, 25 May 2025 15:30:00 GMT</pubDate>
+      <media:content url="https://img.example.com/1.jpg" medium="image" type="image/jpeg"/>
+    </item>
+    <item>
+      <title>Hamilton fastest in Bahrain practice</title>
+      <link>http://feeds.example.com/news/2/</link>
+      <description>Lewis Hamilton topped FP1.</description>
+      <pubDate>Fri, 11 Apr 2025 12:00:00 GMT</pubDate>
+      <enclosure url="http://img.example.com/2.jpg" type="image/jpeg" length="1000"/>
+    </item>
+    <item>
+      <title>Williams confirm new sponsor</title>
+      <link>https://feeds.example.com/news/3</link>
+      <pubDate>Mon, 14 Apr 2025 09:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>An item without a link</title>
+      <description>Ignored.</description>
+    </item>
+    <item>
+      <link>https://feeds.example.com/news/untitled</link>
+      <description>No title, ignored.</description>
+    </item>
+  </channel>
+</rss>

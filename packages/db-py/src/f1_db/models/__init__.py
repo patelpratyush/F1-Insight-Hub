@@ -11,6 +11,7 @@ from f1_db.models.fantasy import (
     LeagueMember,
     ScoringRule,
 )
+from f1_db.models.news import Article, ArticleSource, ArticleTag, NewsSource
 from f1_db.models.ops import IngestionRun
 from f1_db.models.predictions import (
     BacktestResult,
@@ -27,6 +28,9 @@ from f1_db.models.weather import WeatherSample
 
 __all__ = [
     "AdminAudit",
+    "Article",
+    "ArticleSource",
+    "ArticleTag",
     "BacktestResult",
     "Circuit",
     "ConstructorStanding",
@@ -42,6 +46,7 @@ __all__ = [
     "LapRecord",
     "League",
     "LeagueMember",
+    "NewsSource",
     "PitStop",
     "PredictionRun",
     "Race",

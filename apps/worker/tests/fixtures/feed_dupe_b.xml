@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Other outlet</title>
+    <link>https://news.example.org/</link>
+    <description>Fixture feed B</description>
+    <item>
+      <title>Verstappen wins dramatic Monaco GP</title>
+      <link>https://news.example.org/story/abc</link>
+      <description>The Dutchman held on.</description>
+      <pubDate>Sun, 25 May 2025 16:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Hamilton quickest in first Bahrain practice session</title>
+      <link>https://feeds.example.com/news/2?utm_medium=social&amp;fbclid=xyz</link>
+      <pubDate>Fri, 11 Apr 2025 12:05:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Norris signs contract extension</title>
+      <link>https://news.example.org/story/norris</link>
+      <pubDate>Tue, 15 Apr 2025 10:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Hostile</title>
+    <link>https://hostile.example.net/</link>
+    <description>Fixture feed with hostile content</description>
+    <item>
+      <title>&lt;script&gt;alert(1)&lt;/script&gt;Leclerc on pole &lt;b onmouseover="x()"&gt;again&lt;/b&gt;</title>
+      <link>https://hostile.example.net/a</link>
+      <description>&lt;img src=x onerror=alert(1)&gt;Great lap&lt;script&gt;evil()&lt;/script&gt; &lt;a href="javascript:alert(2)"&gt;more&lt;/a&gt;</description>
+      <pubDate>Sat, 24 May 2025 14:00:00 GMT</pubDate>
+      <media:content url="javascript:alert(3)" medium="image"/>
+    </item>
+    <item>
+      <title>Click me</title>
+      <link>javascript:alert(1)</link>
+      <pubDate>Sat, 24 May 2025 14:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Data link</title>
+      <link>data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==</link>
+    </item>
+    <item>
+      <title>FTP link</title>
+      <link>ftp://hostile.example.net/file</link>
+    </item>
+    <item>
+      <title>Tracking pixel image</title>
+      <link>https://hostile.example.net/b</link>
+      <pubDate>Sat, 24 May 2025 15:00:00 GMT</pubDate>
+      <media:content url="https://pixel.wp.com/g.gif" medium="image"/>
+    </item>
+  </channel>
+</rss>

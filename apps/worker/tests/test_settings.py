@@ -1,4 +1,4 @@
-from f1_worker.settings import WorkerSettings, predictions_weekly_task, standings_task
+from f1_worker.settings import WorkerSettings, news_task, predictions_weekly_task, standings_task
 
 
 def test_standings_scheduled_every_30_minutes_and_unique() -> None:
@@ -22,3 +22,9 @@ def test_fantasy_tick_every_5_minutes() -> None:
 
     job = next(j for j in WorkerSettings.cron_jobs if j.coroutine is tick_fantasy)
     assert job.minute == set(range(0, 60, 5)) and job.unique is True
+
+
+def test_news_scheduled_every_10_minutes_and_unique() -> None:
+    job = next(j for j in WorkerSettings.cron_jobs if j.coroutine is news_task)
+    assert job.minute == {0, 10, 20, 30, 40, 50}
+    assert job.unique is True

@@ -15,6 +15,7 @@ from f1_worker.jobs.constructors import ingest_constructor_standings
 from f1_worker.jobs.fantasy_scoring import score_race, tick_fantasy
 from f1_worker.jobs.live_flush import flush_live_session
 from f1_worker.jobs.live_poll import poll_live_session
+from f1_worker.jobs.news import ingest_news, load_aliases
 from f1_worker.jobs.predictions import next_race_id, predict_race
 from f1_worker.jobs.results import ingest_results
 from f1_worker.jobs.standings import ingest_driver_standings
@@ -25,6 +26,7 @@ from f1_worker.sources.jolpica import JolpicaClient
 from f1_worker.sources.openf1 import OpenF1Client
 from f1_worker.sources.openf1_telemetry import OpenF1TelemetryLoader
 from f1_worker.sources.openmeteo import OpenMeteoClient
+from f1_worker.sources.rss import RssClient
 
 log = structlog.get_logger()
 
@@ -109,6 +111,11 @@ async def predictions_weekly_task(ctx: dict[str, Any]) -> int:
     return 1
 
 
+async def news_task(ctx: dict[str, Any]) -> int:
+    aliases = await load_aliases(ctx["session_factory"])
+    return await ingest_news(ctx["session_factory"], ctx["rss"], aliases)
+
+
 async def on_startup(ctx: dict[str, Any]) -> None:
     cfg = Config()
     if cfg.sentry_dsn:
@@ -126,6 +133,7 @@ async def on_startup(ctx: dict[str, Any]) -> None:
     ctx["openf1"] = OpenF1Client()
     ctx["openmeteo"] = OpenMeteoClient()
     ctx["telemetry_loader"] = OpenF1TelemetryLoader()
+    ctx["rss"] = RssClient()
     ctx["store"] = (
         ObjectStore(cfg.s3_endpoint or None, cfg.s3_access_key, cfg.s3_secret_key, cfg.s3_bucket)
         if cfg.s3_bucket
@@ -139,6 +147,7 @@ async def on_shutdown(ctx: dict[str, Any]) -> None:
     await ctx["openf1"].client.aclose()
     await ctx["openmeteo"].client.aclose()
     await ctx["telemetry_loader"].client.aclose()
+    await ctx["rss"].client.aclose()
     await ctx["engine"].dispose()
 
 
@@ -164,6 +173,7 @@ class WorkerSettings:
         cron(weather_task, hour={0, 3, 6, 9, 12, 15, 18, 21}, minute={40}, unique=True),
         cron(predictions_weekly_task, weekday={1}, hour={6}, minute={0}, unique=True),  # Tuesday
         cron(tick_fantasy, minute=set(range(0, 60, 5)), unique=True),
+        cron(news_task, minute=set(range(0, 60, 10)), unique=True),
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown
