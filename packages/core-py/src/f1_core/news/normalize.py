@@ -8,9 +8,13 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import bleach
 
 TRACKING_PARAMS = frozenset({"fbclid", "gclid", "ref"})
-# bleach strip=True keeps the text inside <script>/<style>; drop those blocks first.
-_BLOCKS = re.compile(r"<(script|style)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
-_TAG = re.compile(r"<[^>]*>")
+# An excerpt needs ~280 chars; the cap bounds html5lib (bleach) work on hostile 2 MB feeds
+# (~0.9 s per 64 KB of "<").
+MAX_INPUT = 8 * 1024
+_OPEN_BLOCK = re.compile(r"<(script|style)\b", re.IGNORECASE)
+_CLOSE_BLOCK = {name: re.compile(rf"</{name}\s*>", re.IGNORECASE) for name in ("script", "style")}
+# Complete or unterminated tags ("</script</script"); [^<>] keeps the scan linear. "a < b" stays.
+_TAG = re.compile(r"<[A-Za-z/!?][^<>]*>?")
 _WS = re.compile(r"\s+")
 
 
@@ -35,10 +39,28 @@ def fold_accents(text: str) -> str:
     return "".join(c for c in decomposed if not unicodedata.combining(c))
 
 
+def _drop_blocks(text: str) -> str:
+    """Remove <script>/<style> blocks with their content (bleach strip=True keeps the text).
+    Single forward pass, so it stays linear; an unclosed block swallows the rest, as in a
+    browser."""
+    out: list[str] = []
+    pos = 0
+    while (m := _OPEN_BLOCK.search(text, pos)) is not None:
+        out.append(text[pos : m.start()])
+        close = _CLOSE_BLOCK[m.group(1).lower()].search(text, m.end())
+        if close is None:
+            return " ".join(out)
+        out.append(" ")
+        pos = close.end()
+    out.append(text[pos:])
+    return "".join(out)
+
+
 def clean_text(html_or_text: str, max_len: int = 280) -> str:
-    text = html.unescape(bleach.clean(_BLOCKS.sub(" ", html_or_text), tags=set(), strip=True))
+    raw = _drop_blocks(html_or_text[:MAX_INPUT])
+    text = html.unescape(bleach.clean(raw, tags=set(), strip=True))
     # Entity-encoded markup ("&lt;img ...&gt;") becomes a tag after unescaping; drop it too.
-    text = _WS.sub(" ", _TAG.sub(" ", _BLOCKS.sub(" ", text))).strip()
+    text = _WS.sub(" ", _TAG.sub(" ", _drop_blocks(text))).strip()
     if len(text) <= max_len:
         return text
     cut = text[: max_len - 1]

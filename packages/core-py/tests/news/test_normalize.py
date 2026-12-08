@@ -1,5 +1,8 @@
+import re
+import time
+
 import pytest
-from f1_core.news.normalize import canonical_url, clean_text
+from f1_core.news.normalize import MAX_INPUT, canonical_url, clean_text
 
 
 @pytest.mark.parametrize(
@@ -45,6 +48,23 @@ def test_clean_text_short_text_is_unchanged() -> None:
 
 def test_clean_text_single_long_word_is_hard_cut() -> None:
     assert clean_text("x" * 50, max_len=10) == "x" * 9 + "…"
+
+
+@pytest.mark.parametrize("chunk", ["<script>", "<style>", "<", "<script x", "</script"])
+def test_hostile_repetition_is_fast(chunk: str) -> None:
+    payload = chunk * (200 * 1024 // len(chunk))
+    start = time.perf_counter()
+    out = clean_text(payload)
+    assert time.perf_counter() - start < 0.5
+    assert re.search(r"<[A-Za-z/!?]", out) is None  # a lone "<" is plain text, not a tag
+
+
+def test_unclosed_script_swallows_rest() -> None:
+    assert clean_text("before <script>alert(1) after") == "before"
+
+
+def test_input_is_capped() -> None:
+    assert clean_text("a " * 200_000, max_len=10**6) == " ".join(["a"] * (MAX_INPUT // 2))
 
 
 def test_javascript_urls_are_not_preserved() -> None:
