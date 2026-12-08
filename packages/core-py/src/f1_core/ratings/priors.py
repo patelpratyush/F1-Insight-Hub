@@ -1,8 +1,10 @@
 """Rating state, model parameters and the between-season prior (regulation-reset aware)."""
 
 import math
-from dataclasses import dataclass, replace
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, replace
 from statistics import fmean
+from typing import Any
 
 # Seasons that start a new technical regulation cycle: car order does not carry across them.
 # Data, never inferred; extend when a new cycle is announced.
@@ -50,6 +52,23 @@ class RatingParams:
     reset_boost_rounds: int = 4
     quali_weight: float = 0.5  # qualifying update relative to a race
     quali_weight_reset: float = 1.0  # in the boosted rounds of a reset season
+
+
+def ratings_to_json(r: Ratings) -> dict[str, dict[str, dict[str, float | int]]]:
+    return {
+        "drivers": {k: asdict(v) for k, v in r.drivers.items()},
+        "teams": {k: asdict(v) for k, v in r.teams.items()},
+    }
+
+
+def ratings_from_json(data: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> Ratings:
+    def load(group: str) -> dict[str, Rating]:
+        return {
+            k: Rating(float(v["mu"]), float(v["sigma"]), int(v["races"]))
+            for k, v in data.get(group, {}).items()
+        }
+
+    return Ratings(drivers=load("drivers"), teams=load("teams"))
 
 
 def new_season_prior(end: Ratings, params: RatingParams, season: int) -> Ratings:

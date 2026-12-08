@@ -1,7 +1,7 @@
 """Pure team-plus-driver rating engine."""
 
 from f1_core.ratings.elo import DnfReason, Entry, RaceOutcome, update_ratings, win_strength
-from f1_core.ratings.features import qualifying_update
+from f1_core.ratings.features import dnf_reason, qualifying_update
 from f1_core.ratings.priors import (
     REGULATION_RESETS,
     TEAM_LINEAGE,
@@ -9,6 +9,8 @@ from f1_core.ratings.priors import (
     RatingParams,
     Ratings,
     new_season_prior,
+    ratings_from_json,
+    ratings_to_json,
 )
 
 __all__ = [
@@ -20,8 +22,11 @@ __all__ = [
     "Rating",
     "RatingParams",
     "Ratings",
+    "dnf_reason",
     "new_season_prior",
     "qualifying_update",
+    "ratings_from_json",
+    "ratings_to_json",
     "update_ratings",
     "win_strength",
 ]

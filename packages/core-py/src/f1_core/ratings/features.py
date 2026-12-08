@@ -1,8 +1,28 @@
 """Signals beyond the race result. Qualifying order is the strongest early signal of a new car
 order, so it is weighted up in the first rounds of a regulation-reset season."""
 
-from f1_core.ratings.elo import RaceOutcome, update_ratings
+from f1_core.ratings.elo import DnfReason, RaceOutcome, update_ratings
 from f1_core.ratings.priors import REGULATION_RESETS, RatingParams, Ratings
+
+_ACCIDENT = ("accident", "collision", "spun", "crash")
+_MECHANICAL = (
+    "engine", "gearbox", "transmission", "hydraulic", "brake", "suspension", "electric",
+    "power", "oil", "water", "fuel", "overheat", "wheel", "exhaust", "turbo", "ers", "mechanical",
+    "clutch", "driveshaft", "battery", "radiator", "throttle", "steering", "cooling", "pneumatic",
+    "differential", "halfshaft", "vibration", "drivetrain", "tyre", "puncture",
+)  # fmt: skip
+
+
+def dnf_reason(status: str | None) -> DnfReason | None:
+    """Classify a Jolpica result status. None for finishers (incl. "+n Laps", "Lapped")."""
+    if status is None or status in ("Finished", "Lapped") or status.startswith("+"):
+        return None
+    s = status.lower()
+    if any(word in s for word in _ACCIDENT):
+        return "accident"
+    if any(word in s for word in _MECHANICAL):
+        return "mechanical"
+    return "other"
 
 
 def qualifying_update(

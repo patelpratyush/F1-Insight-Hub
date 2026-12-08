@@ -8,6 +8,10 @@ import numpy.typing as npt
 
 from f1_core.ratings import Ratings
 
+# Version of the whole prediction model (ratings + simulation). Bump on any change to
+# f1_core.ratings or f1_core.race_sim that can change an output; stored on every run/snapshot.
+MODEL_VERSION = "1.0.0"
+
 # Grid advantage of pole over last on a track where overtaking is impossible (difficulty 1.0).
 GRID_WEIGHT = 0.6
 # Race-day pace noise every driver has on top of rating uncertainty (setup, starts, strategy).

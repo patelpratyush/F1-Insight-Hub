@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from f1_core.ratings import (
     REGULATION_RESETS,
@@ -8,6 +10,8 @@ from f1_core.ratings import (
     Ratings,
     new_season_prior,
     qualifying_update,
+    ratings_from_json,
+    ratings_to_json,
     update_ratings,
 )
 
@@ -17,6 +21,12 @@ END_2025 = Ratings(
     drivers={"ver": Rating(1.0, 0.3, 200), "sai": Rating(-1.0, 0.3, 200)},
     teams={"red_bull": Rating(2.0, 0.3, 200), "sauber": Rating(-2.0, 0.3, 200)},
 )
+
+
+def test_ratings_json_round_trip() -> None:
+    data = ratings_to_json(END_2025)
+    assert data["drivers"]["ver"] == {"mu": 1.0, "sigma": 0.3, "races": 200}
+    assert ratings_from_json(json.loads(json.dumps(data))) == END_2025
 
 
 def test_regulation_resets_are_data() -> None:

@@ -1,6 +1,7 @@
 from f1_db.models.circuits import Circuit
 from f1_db.models.constructors import ConstructorStanding, DriverTeamStint
 from f1_db.models.ops import IngestionRun
+from f1_db.models.predictions import BacktestResult, PredictionRun, RatingSnapshot
 from f1_db.models.reference import Driver, Race, Season, Team
 from f1_db.models.results import SessionResult
 from f1_db.models.sessions import LapRecord, PitStop, RaceSession, Stint
@@ -9,6 +10,7 @@ from f1_db.models.telemetry import TelemetryIndex, TelemetryStatus
 from f1_db.models.weather import WeatherSample
 
 __all__ = [
+    "BacktestResult",
     "Circuit",
     "ConstructorStanding",
     "Driver",
@@ -17,8 +19,10 @@ __all__ = [
     "IngestionRun",
     "LapRecord",
     "PitStop",
+    "PredictionRun",
     "Race",
     "RaceSession",
+    "RatingSnapshot",
     "Season",
     "SessionResult",
     "Stint",
