@@ -24,6 +24,7 @@ dev = [
   "testcontainers[postgres,redis]>=4.8",
   "asgi-lifespan>=2.1",
   "pydantic>=2.9",
+  "types-bleach>=6.4.0.20260728",
 ]
 
 [tool.ruff]
