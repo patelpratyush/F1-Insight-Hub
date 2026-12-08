@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
 from urllib.parse import urljoin, urlsplit
+from zlib import decompressobj
 
 import feedparser
 import httpx
@@ -85,11 +86,41 @@ def parse_feed(body: bytes) -> FeedItems:
     return items
 
 
+async def _read_capped(resp: httpx.Response) -> bytes:
+    """Read raw bytes and decode them ourselves so neither the wire size nor the decoded size
+    can pass MAX_BYTES (httpx's own decoding would inflate a whole chunk before any check)."""
+    too_big = FeedError(f"feed larger than {MAX_BYTES} bytes")
+    encoding = resp.headers.get("content-encoding", "identity").strip().lower()
+    if encoding in ("", "identity"):
+        inflater = None
+    elif encoding in ("gzip", "x-gzip", "deflate"):
+        inflater = decompressobj(wbits=47)  # 32 + 15: auto-detect gzip or zlib header
+    else:
+        raise FeedError(f"unsupported content-encoding {encoding}")
+    raw_total = 0
+    body = bytearray()
+    async for raw in resp.aiter_raw():
+        raw_total += len(raw)
+        if raw_total > MAX_BYTES:
+            raise too_big
+        if inflater is None:
+            body += raw
+        else:
+            body += inflater.decompress(raw, MAX_BYTES + 1 - len(body))
+            if inflater.unconsumed_tail:  # output was capped: the feed is larger
+                raise too_big
+        if len(body) > MAX_BYTES:
+            raise too_big
+    return bytes(body)
+
+
 class RssClient:
     def __init__(self, client: httpx.AsyncClient | None = None) -> None:
         # Redirects are followed by hand so every hop is checked against the allowlist.
         self.client = client or httpx.AsyncClient(
-            timeout=TIMEOUT_S, follow_redirects=False, headers={"User-Agent": USER_AGENT}
+            timeout=TIMEOUT_S,
+            follow_redirects=False,
+            headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"},
         )
         self.breakers: dict[str, CircuitBreaker] = {}
 
@@ -113,12 +144,7 @@ class RssClient:
                 declared = resp.headers.get("content-length", "")
                 if declared.isdigit() and int(declared) > MAX_BYTES:
                     raise FeedError(f"feed larger than {MAX_BYTES} bytes")
-                body = bytearray()
-                async for chunk in resp.aiter_bytes():
-                    body += chunk
-                    if len(body) > MAX_BYTES:
-                        raise FeedError(f"feed larger than {MAX_BYTES} bytes")
-                return bytes(body)
+                return await _read_capped(resp)
         raise FeedError("too many redirects")
 
     async def fetch(self, source: FeedSource) -> list[RawItem]:

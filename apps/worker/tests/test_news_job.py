@@ -1,3 +1,5 @@
+import gzip
+import zlib
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -280,6 +282,68 @@ async def test_inactive_sources_and_open_circuit_are_skipped(
     assert not other.called
     assert bad.call_count == 3  # breaker opens after 3 consecutive failures
     assert await status(sf, "a") == "error: circuit open"
+
+
+REAL_DECOMPRESSOBJ = zlib.decompressobj  # saved before monkeypatching the module
+
+
+class SpyInflater:
+    """Wraps zlib's decompressor to record the largest decoded size ever held."""
+
+    peak = 0
+
+    def __init__(self, wbits: int) -> None:
+        self.inner = REAL_DECOMPRESSOBJ(wbits=wbits)
+        self.total = 0
+
+    def decompress(self, data: bytes, max_length: int = 0) -> bytes:
+        out = self.inner.decompress(data, max_length)
+        self.total += len(out)
+        SpyInflater.peak = max(SpyInflater.peak, self.total)
+        return out
+
+    @property
+    def unconsumed_tail(self) -> bytes:
+        return self.inner.unconsumed_tail
+
+
+@respx.mock
+async def test_gzip_bomb_is_aborted_within_cap(
+    sf: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import f1_worker.sources.rss as rss_mod
+
+    monkeypatch.setattr(rss_mod, "decompressobj", SpyInflater)
+    await add_sources(sf, "a")
+    bomb = gzip.compress(b"\0" * (50 * 1024 * 1024))
+    assert len(bomb) < MAX_BYTES
+    route = respx.get(SOURCES["a"][1]).mock(
+        return_value=httpx.Response(200, headers={**RSS, "content-encoding": "gzip"}, content=bomb)
+    )
+    assert await ingest_news(sf, RssClient(), ALIASES) == 0
+    assert route.calls[0].request.headers["accept-encoding"] == "identity"
+    assert (await status(sf, "a") or "").startswith("error: feed larger than")
+    assert 0 < SpyInflater.peak <= MAX_BYTES + 1
+
+
+@respx.mock
+async def test_gzip_feed_within_cap_is_decoded(sf: async_sessionmaker[AsyncSession]) -> None:
+    await add_sources(sf, "a")
+    body = gzip.compress((FIX / "feed_ok.xml").read_bytes())
+    respx.get(SOURCES["a"][1]).mock(
+        return_value=httpx.Response(200, headers={**RSS, "content-encoding": "gzip"}, content=body)
+    )
+    assert await ingest_news(sf, RssClient(), ALIASES) == 3
+
+
+@respx.mock
+async def test_unknown_content_encoding_is_rejected(sf: async_sessionmaker[AsyncSession]) -> None:
+    await add_sources(sf, "a")
+    respx.get(SOURCES["a"][1]).mock(
+        return_value=httpx.Response(200, headers={**RSS, "content-encoding": "br"}, content=b"x")
+    )
+    assert await ingest_news(sf, RssClient(), ALIASES) == 0
+    assert await status(sf, "a") == "error: unsupported content-encoding br"
 
 
 def test_body_that_looks_like_a_path_is_not_opened(tmp_path: Path) -> None:
