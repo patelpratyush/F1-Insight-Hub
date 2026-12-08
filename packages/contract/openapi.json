@@ -804,6 +804,69 @@
         "title": "DriverTimingOut",
         "type": "object"
       },
+      "FantasyTeamState": {
+        "properties": {
+          "budget": {
+            "title": "Budget",
+            "type": "integer"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "locks_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locks At"
+          },
+          "prices": {
+            "$ref": "#/components/schemas/PricesOut"
+          },
+          "round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "season",
+          "round",
+          "locks_at",
+          "locked",
+          "budget",
+          "team",
+          "prices"
+        ],
+        "title": "FantasyTeamState",
+        "type": "object"
+      },
       "FreshnessOut": {
         "properties": {
           "job": {
@@ -1190,6 +1253,70 @@
           "grid_source"
         ],
         "title": "PredictionRunSummary",
+        "type": "object"
+      },
+      "PriceOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "integer"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "name",
+          "price"
+        ],
+        "title": "PriceOut",
+        "type": "object"
+      },
+      "PricesOut": {
+        "properties": {
+          "constructors": {
+            "items": {
+              "$ref": "#/components/schemas/PriceOut"
+            },
+            "title": "Constructors",
+            "type": "array"
+          },
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/PriceOut"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "season",
+          "round",
+          "drivers",
+          "constructors"
+        ],
+        "title": "PricesOut",
         "type": "object"
       },
       "ProcessingOut": {
@@ -1747,6 +1874,103 @@
         "title": "StrategyIn",
         "type": "object"
       },
+      "TeamIn": {
+        "properties": {
+          "captain_ref": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Captain Ref",
+            "type": "string"
+          },
+          "constructor_refs": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Constructor Refs",
+            "type": "array"
+          },
+          "driver_refs": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Driver Refs",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 30,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          },
+          "season": {
+            "maximum": 2100.0,
+            "minimum": 1950.0,
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "season",
+          "name",
+          "driver_refs",
+          "constructor_refs",
+          "captain_ref"
+        ],
+        "title": "TeamIn",
+        "type": "object"
+      },
+      "TeamOut": {
+        "properties": {
+          "captain_ref": {
+            "title": "Captain Ref",
+            "type": "string"
+          },
+          "constructor_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Constructor Refs",
+            "type": "array"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "driver_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Driver Refs",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "driver_refs",
+          "constructor_refs",
+          "captain_ref",
+          "cost"
+        ],
+        "title": "TeamOut",
+        "type": "object"
+      },
       "TeamProfile": {
         "properties": {
           "color": {
@@ -2230,6 +2454,151 @@
         "summary": "Driver",
         "tags": [
           "drivers"
+        ]
+      }
+    },
+    "/v1/fantasy/me/team": {
+      "get": {
+        "operationId": "getMyFantasyTeam",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1950,
+              "title": "Season",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FantasyTeamState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Team",
+        "tags": [
+          "fantasy"
+        ]
+      },
+      "put": {
+        "operationId": "saveMyFantasyTeam",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FantasyTeamState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Team",
+        "tags": [
+          "fantasy"
+        ]
+      }
+    },
+    "/v1/fantasy/prices": {
+      "get": {
+        "operationId": "getFantasyPrices",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1950,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "round",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 30,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Round"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prices",
+        "tags": [
+          "fantasy"
         ]
       }
     },

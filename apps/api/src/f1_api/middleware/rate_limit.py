@@ -1,9 +1,11 @@
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from typing import Annotated
 
-from fastapi import Request
+from fastapi import Depends, Request
 
+from f1_api.auth.jwt import Principal, current_principal
 from f1_api.errors import ProblemError
 
 log = logging.getLogger(__name__)
@@ -24,25 +26,44 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+async def _hit(request: Request, key_base: str, limit: int, window_seconds: int) -> None:
+    bucket = int(time.time()) // window_seconds
+    key = f"{key_base}:{bucket}"
+    try:
+        redis = request.app.state.redis
+        count = await redis.incr(key)
+        if count == 1:
+            await redis.expire(key, window_seconds)
+    except Exception:
+        log.warning("rate limiter unavailable, failing open")
+        return
+    if count > limit:
+        retry_after = window_seconds - (int(time.time()) % window_seconds)
+        err = ProblemError(429, "Too many requests", f"Retry in {retry_after}s")
+        err.headers = {"Retry-After": str(retry_after)}
+        raise err
+
+
 def rate_limit(limit: int, window_seconds: int) -> Callable[[Request], Awaitable[None]]:
     async def dependency(request: Request) -> None:
-        client = client_ip(request)
-        bucket = int(time.time()) // window_seconds
         # Route template (/v1/drivers/{ref}), not the concrete URL: one bucket per route.
         path = getattr(request.scope.get("route"), "path", request.url.path)
-        key = f"rl:{path}:{client}:{bucket}"
-        try:
-            redis = request.app.state.redis
-            count = await redis.incr(key)
-            if count == 1:
-                await redis.expire(key, window_seconds)
-        except Exception:
-            log.warning("rate limiter unavailable, failing open")
-            return
-        if count > limit:
-            retry_after = window_seconds - (int(time.time()) % window_seconds)
-            err = ProblemError(429, "Too many requests", f"Retry in {retry_after}s")
-            err.headers = {"Retry-After": str(retry_after)}
-            raise err
+        await _hit(request, f"rl:{path}:{client_ip(request)}", limit, window_seconds)
+
+    return dependency
+
+
+def user_rate_limit(
+    limit: int, window_seconds: int
+) -> Callable[[Request, Principal], Awaitable[Principal]]:
+    """Authenticates and limits per user per route; use it as the route's principal."""
+
+    async def dependency(
+        request: Request, principal: Annotated[Principal, Depends(current_principal)]
+    ) -> Principal:
+        route = request.scope.get("route")
+        path = getattr(route, "path", request.url.path)  # template, so ids cannot dodge it
+        await _hit(request, f"rlu:{path}:{principal.user_id}", limit, window_seconds)
+        return principal
 
     return dependency

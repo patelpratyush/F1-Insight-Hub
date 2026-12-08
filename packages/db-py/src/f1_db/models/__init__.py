@@ -1,5 +1,13 @@
 from f1_db.models.circuits import Circuit
 from f1_db.models.constructors import ConstructorStanding, DriverTeamStint
+from f1_db.models.fantasy import (
+    FantasyPick,
+    FantasyPickHistory,
+    FantasyPrice,
+    FantasyScore,
+    FantasyTeam,
+    ScoringRule,
+)
 from f1_db.models.ops import IngestionRun
 from f1_db.models.predictions import (
     BacktestResult,
@@ -21,6 +29,11 @@ __all__ = [
     "Driver",
     "DriverStanding",
     "DriverTeamStint",
+    "FantasyPick",
+    "FantasyPickHistory",
+    "FantasyPrice",
+    "FantasyScore",
+    "FantasyTeam",
     "IngestionRun",
     "LapRecord",
     "PitStop",
@@ -28,6 +41,7 @@ __all__ = [
     "Race",
     "RaceSession",
     "RatingSnapshot",
+    "ScoringRule",
     "Season",
     "SessionResult",
     "Stint",

@@ -72,6 +72,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/fantasy/me/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Team */
+        get: operations["getMyFantasyTeam"];
+        /** Save Team */
+        put: operations["saveMyFantasyTeam"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/fantasy/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Prices */
+        get: operations["getFantasyPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/live/{session_key}/snapshot": {
         parameters: {
             query?: never;
@@ -688,6 +723,21 @@ export interface components {
             /** Tyre Age Laps */
             tyre_age_laps: number | null;
         };
+        /** FantasyTeamState */
+        FantasyTeamState: {
+            /** Budget */
+            budget: number;
+            /** Locked */
+            locked: boolean;
+            /** Locks At */
+            locks_at: string | null;
+            prices: components["schemas"]["PricesOut"];
+            /** Round */
+            round: number | null;
+            /** Season */
+            season: number;
+            team: components["schemas"]["TeamOut"] | null;
+        };
         /** FreshnessOut */
         FreshnessOut: {
             /** Job */
@@ -819,6 +869,26 @@ export interface components {
             id: string;
             /** Model Version */
             model_version: string;
+        };
+        /** PriceOut */
+        PriceOut: {
+            /** Name */
+            name: string;
+            /** Price */
+            price: number;
+            /** Ref */
+            ref: string;
+        };
+        /** PricesOut */
+        PricesOut: {
+            /** Constructors */
+            constructors: components["schemas"]["PriceOut"][];
+            /** Drivers */
+            drivers: components["schemas"]["PriceOut"][];
+            /** Round */
+            round: number | null;
+            /** Season */
+            season: number;
         };
         /** ProcessingOut */
         ProcessingOut: {
@@ -1010,6 +1080,32 @@ export interface components {
             name: string;
             /** Stints */
             stints: components["schemas"]["StintIn"][];
+        };
+        /** TeamIn */
+        TeamIn: {
+            /** Captain Ref */
+            captain_ref: string;
+            /** Constructor Refs */
+            constructor_refs: string[];
+            /** Driver Refs */
+            driver_refs: string[];
+            /** Name */
+            name: string;
+            /** Season */
+            season: number;
+        };
+        /** TeamOut */
+        TeamOut: {
+            /** Captain Ref */
+            captain_ref: string;
+            /** Constructor Refs */
+            constructor_refs: string[];
+            /** Cost */
+            cost: number | null;
+            /** Driver Refs */
+            driver_refs: string[];
+            /** Name */
+            name: string;
         };
         /** TeamProfile */
         TeamProfile: {
@@ -1227,6 +1323,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getMyFantasyTeam: {
+        parameters: {
+            query: {
+                season: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FantasyTeamState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveMyFantasyTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FantasyTeamState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getFantasyPrices: {
+        parameters: {
+            query: {
+                season: number;
+                round?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PricesOut"];
                 };
             };
             /** @description Validation Error */

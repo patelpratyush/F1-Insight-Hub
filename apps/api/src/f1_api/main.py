@@ -18,6 +18,7 @@ from f1_api.middleware.request_id import RequestIdMiddleware
 from f1_api.routers import (
     calendar,
     drivers,
+    fantasy_teams,
     health,
     live,
     me,
@@ -89,4 +90,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(strategy_history.router)
     app.include_router(predictions.router)
     app.include_router(strategy.router)
+    app.include_router(fantasy_teams.router)
     return app

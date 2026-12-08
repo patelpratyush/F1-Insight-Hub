@@ -2,13 +2,13 @@ import time
 
 import jwt
 import pytest
+from auth_fixtures import ISSUER, public_jwk
+from auth_fixtures import make_token as _token
 from cryptography.hazmat.primitives.asymmetric import rsa
 from f1_api.auth.jwt import JwtVerifier, Principal, current_principal
 from f1_api.errors import ProblemError, install_error_handlers
 from fastapi import Depends, FastAPI
 from httpx import ASGITransport, AsyncClient
-
-ISSUER = "http://auth.test"
 
 
 @pytest.fixture(scope="module")
@@ -16,21 +16,8 @@ def key() -> rsa.RSAPrivateKey:
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
-def _token(key: rsa.RSAPrivateKey, **over: object) -> str:
-    claims = {
-        "sub": "u1",
-        "email": "a@b.c",
-        "iss": ISSUER,
-        "aud": ISSUER,
-        "exp": int(time.time()) + 300,
-    }
-    claims |= over
-    return jwt.encode(claims, key, algorithm="RS256", headers={"kid": "k1"})
-
-
 def _app(key: rsa.RSAPrivateKey) -> FastAPI:
-    jwk = jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key(), as_dict=True)
-    jwk.update({"kid": "k1", "alg": "RS256", "use": "sig"})
+    jwk = public_jwk(key)
     verifier = JwtVerifier("http://auth.test/jwks", ISSUER, jwks_loader=lambda: {"keys": [jwk]})
     app = FastAPI()
     app.state.verifier = verifier
@@ -81,8 +68,7 @@ async def test_signed_with_other_key_401(key: rsa.RSAPrivateKey) -> None:
 
 
 def test_unknown_kid_refetch_is_rate_limited(key: rsa.RSAPrivateKey) -> None:
-    jwk = jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key(), as_dict=True)
-    jwk.update({"kid": "k1", "alg": "RS256", "use": "sig"})
+    jwk = public_jwk(key)
     calls = 0
     now = [1000.0]
 
