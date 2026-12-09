@@ -12,6 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from f1_worker.jobs.calendar import ingest_calendar
 from f1_worker.jobs.constructors import ingest_constructor_standings
+from f1_worker.jobs.fantasy_scoring import tick_fantasy
 from f1_worker.jobs.live_flush import flush_live_session
 from f1_worker.jobs.live_poll import poll_live_session
 from f1_worker.jobs.predictions import next_race_id, predict_race
@@ -156,6 +157,7 @@ class WorkerSettings:
         cron(telemetry_backfill_task, hour={4}, minute={30}, unique=True),
         cron(weather_task, hour={0, 3, 6, 9, 12, 15, 18, 21}, minute={40}, unique=True),
         cron(predictions_weekly_task, weekday={1}, hour={6}, minute={0}, unique=True),  # Tuesday
+        cron(tick_fantasy, minute=set(range(0, 60, 5)), unique=True),
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown
