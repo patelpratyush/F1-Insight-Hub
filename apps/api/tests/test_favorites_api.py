@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Callable
 
 import pytest
@@ -141,3 +142,20 @@ async def test_import_respects_limit_and_max_items(
     }
     too_many = {"items": [{"kind": "team", "ref": "alpha"}] * 101}
     assert (await client.post("/v1/favorites/import", headers=h, json=too_many)).status_code == 422
+
+
+async def test_concurrent_puts_cannot_pass_the_cap(
+    client: AsyncClient, user_headers: Headers, seeded: SeedIds, pg_url: str
+) -> None:
+    engine = make_engine(pg_url)
+    async with make_session_factory(engine)() as s:
+        s.add_all(Favorite(user_id="u1", kind="driver", ref=f"x{i}") for i in range(99))
+        await s.commit()
+    h = user_headers("u1")
+    paths = ["driver/steady", "driver/swapper", "driver/dnfer", "team/alpha", "team/beta"]
+    results = await asyncio.gather(*(client.put(f"/v1/favorites/{p}", headers=h) for p in paths))
+    assert sorted(r.status_code for r in results) == [204, 409, 409, 409, 409]
+    async with make_session_factory(engine)() as s:
+        n = await s.scalar(text("select count(*) from favorites where user_id = 'u1'"))
+    await engine.dispose()
+    assert n == 100

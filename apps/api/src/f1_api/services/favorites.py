@@ -2,7 +2,7 @@ import re
 
 from f1_db.models import Driver, Race, Season, Team
 from f1_db.models import Favorite as FavoriteRow
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -46,6 +46,13 @@ class FavoritesService:
             )
         return (await self.session.execute(q.limit(1))).first() is not None
 
+    async def _lock(self) -> None:
+        """Serialise count-then-insert per user so concurrent writes cannot pass the cap;
+        released at commit or rollback."""
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtext("fav:" + self.user_id)))
+        )
+
     async def _keys(self) -> set[tuple[str, str]]:
         rows = await self.session.execute(
             select(FavoriteRow.kind, FavoriteRow.ref).where(FavoriteRow.user_id == self.user_id)
@@ -68,13 +75,12 @@ class FavoritesService:
         )
 
     async def put(self, kind: str, ref: str) -> None:
+        await self._lock()
         existing = await self._keys()
         if (kind, ref) in existing:
             return
         if not await self.ref_exists(kind, ref):
             raise UnknownRefError
-        # shortcut: count-then-insert can overshoot 100 under concurrent requests from one
-        # user; add a per-user advisory lock if that ever matters.
         if len(existing) >= MAX_FAVORITES:
             raise FavoritesLimitError
         await self._insert(kind, ref)
@@ -91,6 +97,7 @@ class FavoritesService:
         await self.session.commit()
 
     async def import_(self, items: list[FavoriteRef]) -> FavoriteImportResult:
+        await self._lock()
         keys = await self._keys()
         imported = present = 0
         skipped: list[SkippedFavorite] = []
