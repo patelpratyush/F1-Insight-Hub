@@ -20,7 +20,7 @@ from f1_db.models import (
     Season,
     Team,
 )
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,10 +45,30 @@ async def _write(s: AsyncSession, season_id: uuid.UUID, rnd: int, prices: Prices
     return written
 
 
+# This season's field: anyone with a result, a driver-team stint or a standings row in it.
+# shortcut: Phase 1 ingests no entry list, so a season is unpriced until its first results
+# land; ingest Jolpica's season driver/constructor lists if pre-season picks are needed.
+FIELD_SQL = """
+select d.ref from drivers d where d.id in (
+    select sr.driver_id from session_results sr join races r on r.id = sr.race_id
+    where r.season_id = :sid
+    union select st.driver_id from driver_team_stints st where st.season_id = :sid
+    union select ds.driver_id from driver_standings ds where ds.season_id = :sid)
+"""
+TEAM_FIELD_SQL = """
+select t.ref from teams t where t.id in (
+    select sr.team_id from session_results sr join races r on r.id = sr.race_id
+    where r.season_id = :sid
+    union select st.team_id from driver_team_stints st where st.season_id = :sid
+    union select cs.team_id from constructor_standings cs where cs.season_id = :sid)
+"""
+
+
 async def seed_initial_prices(session_factory: Factory, year: int) -> int:
-    """Round 1 prices for a season with none yet, from the latest standings points at or
-    before `year`. shortcut: points stand in for Phase 3 rating mu; drivers with no standings
-    (rookies) get no price until they score, so switch to ratings once Phase 3 lands."""
+    """Round 1 prices for a season with none yet. The field is this season's drivers and
+    constructors; strength is their latest standings points at or before `year`, and refs
+    with no standings (rookies, new teams) get the field median. shortcut: points stand in
+    for Phase 3 rating mu; switch to ratings once Phase 3 lands."""
     async with session_factory() as s:
         season_id = (
             await s.execute(select(Season.id).where(Season.year == year))
@@ -59,25 +79,19 @@ async def seed_initial_prices(session_factory: Factory, year: int) -> int:
             await s.execute(select(FantasyPrice.id).where(FantasyPrice.season_id == season_id))
         ).first():
             return 0
-        source = (
-            await s.execute(
-                select(DriverStanding.season_id)
-                .join(Season, Season.id == DriverStanding.season_id)
-                .where(Season.year <= year)
-                .order_by(Season.year.desc())
-                .limit(1)
-            )
-        ).scalar_one_or_none()
-        if source is None:
+        field = (await s.execute(text(FIELD_SQL), {"sid": season_id})).scalars().all()
+        team_field = (await s.execute(text(TEAM_FIELD_SQL), {"sid": season_id})).scalars().all()
+        if not field or not team_field:
             return 0
         drivers = {
             ref: float(pts)
             for ref, pts in await s.execute(
                 select(Driver.ref, DriverStanding.points)
                 .join(Driver, Driver.id == DriverStanding.driver_id)
-                .where(DriverStanding.season_id == source)
+                .join(Season, Season.id == DriverStanding.season_id)
+                .where(Season.year <= year, Driver.ref.in_(field))
                 .ext(distinct_on(Driver.ref))
-                .order_by(Driver.ref, DriverStanding.round.desc())
+                .order_by(Driver.ref, Season.year.desc(), DriverStanding.round.desc())
             )
         }
         teams = {
@@ -85,12 +99,14 @@ async def seed_initial_prices(session_factory: Factory, year: int) -> int:
             for ref, pts in await s.execute(
                 select(Team.ref, ConstructorStanding.points)
                 .join(Team, Team.id == ConstructorStanding.team_id)
-                .where(ConstructorStanding.season_id == source)
+                .join(Season, Season.id == ConstructorStanding.season_id)
+                .where(Season.year <= year, Team.ref.in_(team_field))
                 .ext(distinct_on(Team.ref))
-                .order_by(Team.ref, ConstructorStanding.round.desc())
+                .order_by(Team.ref, Season.year.desc(), ConstructorStanding.round.desc())
             )
         }
-        return await _write(s, season_id, 1, initial_prices({**drivers, **teams}, drivers, teams))
+        prices = initial_prices({**drivers, **teams}, field, team_field)
+        return await _write(s, season_id, 1, prices)
 
 
 async def update_round_prices(session_factory: Factory, race_id: uuid.UUID) -> int:

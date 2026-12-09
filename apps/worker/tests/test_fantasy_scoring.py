@@ -288,6 +288,56 @@ async def test_seed_initial_prices_from_latest_standings(
     assert prices["t1"] == 300 and prices["t3"] == 80
 
 
+async def test_seed_prices_the_current_field_using_last_seasons_strength(
+    session_factory: Factory, world: World
+) -> None:
+    """The field is this season's (from its results); last season only supplies strength.
+    d6 is a rookie and t3 a new team (no history): median. A retired driver gets no price."""
+    async with session_factory() as s:
+        await s.execute(text("delete from fantasy_prices"))
+        prev = Season(year=YEAR - 1)
+        retired = Driver(ref="retired", given_name="Old", family_name="Timer")
+        old_team = Team(ref="oldteam", name="Old Team")
+        s.add_all([prev, retired, old_team])
+        await s.flush()
+        teams = {t.ref: t.id for t in (await s.execute(select(Team))).scalars()}
+        drivers = {d.ref: d.id for d in (await s.execute(select(Driver))).scalars()}
+        driver_pts = {"d1": 60, "d2": 50, "d3": 40, "d4": 30, "d5": 20, "retired": 100}
+        for i, (ref, pts) in enumerate(driver_pts.items()):
+            team = teams[TEAM_OF.get(ref, "oldteam")]
+            s.add(
+                DriverStanding(
+                    season_id=prev.id,
+                    round=22,
+                    driver_id=drivers[ref],
+                    team_id=team,
+                    position=i + 1,
+                    points=Decimal(pts),
+                    wins=0,
+                )
+            )
+        for i, (ref, pts) in enumerate({"t1": 90, "t2": 60, "oldteam": 30}.items()):
+            s.add(
+                ConstructorStanding(
+                    season_id=prev.id,
+                    round=22,
+                    team_id=teams[ref],
+                    position=i + 1,
+                    points=Decimal(pts),
+                    wins=0,
+                )
+            )
+        await s.commit()
+    assert await seed_initial_prices(session_factory, YEAR) == 9
+    async with session_factory() as s:
+        prices = {r: p for r, p in await s.execute(select(FantasyPrice.ref, FantasyPrice.price))}
+    assert "retired" not in prices and "oldteam" not in prices
+    assert prices["d1"] == 300 and prices["d5"] == 50
+    assert prices["d6"] == 175  # rookie: median of the rated field
+    assert prices["t1"] == 300 and prices["t2"] == 80
+    assert prices["t3"] == 190  # new team: median of the rated constructors
+
+
 async def test_tick_snapshots_at_lock_then_scores_and_reprices(
     session_factory: Factory, world: World
 ) -> None:
