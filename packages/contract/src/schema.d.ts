@@ -244,6 +244,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Favorites */
+        get: operations["listFavorites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/favorites/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Favorites */
+        post: operations["importFavorites"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/favorites/{kind}/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Favorite */
+        put: operations["putFavorite"];
+        post?: never;
+        /** Delete Favorite */
+        delete: operations["deleteFavorite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/live/{session_key}/snapshot": {
         parameters: {
             query?: never;
@@ -304,6 +356,23 @@ export interface paths {
         };
         /** Freshness */
         get: operations["getFreshness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** News */
+        get: operations["listNews"];
         put?: never;
         post?: never;
         delete?: never;
@@ -875,6 +944,50 @@ export interface components {
             season: number;
             team: components["schemas"]["TeamOut"] | null;
         };
+        /** Favorite */
+        Favorite: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "driver" | "team" | "race";
+            /** Ref */
+            ref: string;
+        };
+        /** FavoriteImport */
+        FavoriteImport: {
+            /** Items */
+            items: components["schemas"]["FavoriteRef"][];
+        };
+        /** FavoriteImportResult */
+        FavoriteImportResult: {
+            /** Already Present */
+            already_present: number;
+            /** Imported */
+            imported: number;
+            /** Skipped */
+            skipped: components["schemas"]["SkippedFavorite"][];
+        };
+        /** FavoriteList */
+        FavoriteList: {
+            /** Items */
+            items: components["schemas"]["Favorite"][];
+        };
+        /** FavoriteRef */
+        FavoriteRef: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "driver" | "team" | "race";
+            /** Ref */
+            ref: string;
+        };
         /** FreshnessOut */
         FreshnessOut: {
             /** Job */
@@ -1069,6 +1182,49 @@ export interface components {
             email: string | null;
             /** User Id */
             user_id: string;
+        };
+        /** NewsItem */
+        NewsItem: {
+            /** Excerpt */
+            excerpt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Image Url */
+            image_url: string | null;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Sources */
+            sources: components["schemas"]["NewsSourceLink"][];
+            tags: components["schemas"]["NewsTags"];
+            /** Title */
+            title: string;
+        };
+        /** NewsPage */
+        NewsPage: {
+            /** Items */
+            items: components["schemas"]["NewsItem"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** NewsSourceLink */
+        NewsSourceLink: {
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+        };
+        /** NewsTags */
+        NewsTags: {
+            /** Drivers */
+            drivers: string[];
+            /** Teams */
+            teams: string[];
         };
         /** PitStopOut */
         PitStopOut: {
@@ -1341,6 +1497,21 @@ export interface components {
             id: string;
             /** Params Hash */
             params_hash: string;
+        };
+        /** SkippedFavorite */
+        SkippedFavorite: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "driver" | "team" | "race";
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "unknown" | "limit";
+            /** Ref */
+            ref: string;
         };
         /** StintIn */
         StintIn: {
@@ -2012,6 +2183,119 @@ export interface operations {
             };
         };
     };
+    listFavorites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavoriteList"];
+                };
+            };
+        };
+    };
+    importFavorites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavoriteImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavoriteImportResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    putFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "driver" | "team" | "race";
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "driver" | "team" | "race";
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getLiveSnapshot: {
         parameters: {
             query?: never;
@@ -2118,6 +2402,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FreshnessOut"][];
+                };
+            };
+        };
+    };
+    listNews: {
+        parameters: {
+            query?: {
+                driver?: string | null;
+                team?: string | null;
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

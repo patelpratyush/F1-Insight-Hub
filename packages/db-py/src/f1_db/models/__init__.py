@@ -22,6 +22,7 @@ from f1_db.models.predictions import (
 from f1_db.models.reference import Driver, Race, Season, Team
 from f1_db.models.results import SessionResult
 from f1_db.models.sessions import LapRecord, PitStop, RaceSession, Stint
+from f1_db.models.social import Favorite
 from f1_db.models.standings import DriverStanding
 from f1_db.models.telemetry import TelemetryIndex, TelemetryStatus
 from f1_db.models.weather import WeatherSample
@@ -42,6 +43,7 @@ __all__ = [
     "FantasyPrice",
     "FantasyScore",
     "FantasyTeam",
+    "Favorite",
     "IngestionRun",
     "LapRecord",
     "League",
