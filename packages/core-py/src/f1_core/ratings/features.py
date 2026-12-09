@@ -13,6 +13,18 @@ _MECHANICAL = (
 )  # fmt: skip
 
 
+def apply_round(
+    prior: Ratings,
+    qualifying: RaceOutcome | None,
+    race: RaceOutcome,
+    params: RatingParams = RatingParams(),  # noqa: B008 - frozen, safe as a default
+) -> Ratings:
+    """One race weekend: qualifying (if any) then the race."""
+    if qualifying is not None and qualifying.finishing:
+        prior = qualifying_update(prior, qualifying, params)
+    return update_ratings(prior, race, params)
+
+
 def dnf_reason(status: str | None) -> DnfReason | None:
     """Classify a Jolpica result status. None for finishers (incl. "+n Laps", "Lapped")."""
     if status is None or status in ("Finished", "Lapped") or status.startswith("+"):

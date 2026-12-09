@@ -4,11 +4,11 @@ from datetime import UTC, datetime
 import pytest
 from f1_core.race_sim import NEUTRAL_TRACK, RaceContext, replay_run, run_inputs
 from f1_core.ratings import Rating, Ratings
-from f1_db.models import PredictionRun, Race, Season
+from f1_db.models import BacktestResult, PredictionRun, Race, Season
 from f1_db.session import make_engine, make_session_factory
 from httpx import AsyncClient
 from seed import YEAR, seed_season
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 
 def ctx(grid: dict[str, int]) -> RaceContext:
@@ -89,6 +89,45 @@ async def test_history_newest_first_and_run_by_id(
     assert r.status_code == 200
     assert r.json()["grid_source"] == "predicted"
     assert "immutable" in r.headers["cache-control"]
+
+
+async def test_backtests_latest_model_per_season_with_reset_flag(
+    client: AsyncClient, pg_url: str
+) -> None:
+    engine = make_engine(pg_url)
+    async with make_session_factory(engine)() as s:
+        await s.execute(text("truncate backtest_results"))
+        await s.commit()
+    assert (await client.get("/v1/predictions/backtests")).status_code == 404
+
+    def row(version: str, season: int, brier: float, day: int) -> BacktestResult:
+        return BacktestResult(
+            model_version=version,
+            season=season,
+            brier_win=brier,
+            brier_podium=0.1,
+            rank_corr=0.5,
+            n_races=20,
+            created_at=datetime(2026, 1, day, tzinfo=UTC),
+        )
+
+    async with make_session_factory(engine)() as s:
+        s.add_all(
+            [
+                row("0.9.0", 2021, 0.09, 1),
+                row("1.0.0", 2021, 0.05, 2),
+                row("1.0.0", 2022, 0.04, 2),
+                row("1.0.0", 2022, 0.03, 3),  # re-run: newest row per season wins
+            ]
+        )
+        await s.commit()
+    await engine.dispose()
+    body = (await client.get("/v1/predictions/backtests")).json()
+    assert body["model_version"] == "1.0.0"
+    assert [(x["season"], x["reset"], x["brier_win"]) for x in body["seasons"]] == [
+        (2021, False, 0.05),
+        (2022, True, 0.03),
+    ]
 
 
 async def test_missing_run_is_a_404_problem(

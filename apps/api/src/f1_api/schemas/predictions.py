@@ -38,3 +38,18 @@ class PredictionRunSummary(BaseModel):
     model_version: str
     created_at: datetime
     grid_source: GridSource
+
+
+class BacktestSeasonOut(BaseModel):
+    season: int
+    reset: bool = Field(description="First season of a new technical regulation cycle")
+    brier_win: float
+    brier_podium: float
+    rank_corr: float = Field(description="Mean Spearman correlation, predicted vs actual order")
+    n_races: int
+
+
+class BacktestsOut(BaseModel):
+    model_version: str
+    created_at: datetime
+    seasons: list[BacktestSeasonOut]

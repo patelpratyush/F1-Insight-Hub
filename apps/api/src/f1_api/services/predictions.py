@@ -2,11 +2,18 @@
 
 import uuid
 
-from f1_db.models import Driver, PredictionRun, Race, Season
+from f1_core.ratings import REGULATION_RESETS
+from f1_db.models import BacktestResult, Driver, PredictionRun, Race, Season
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from f1_api.schemas.predictions import DriverPredictionOut, PredictionRunOut, PredictionRunSummary
+from f1_api.schemas.predictions import (
+    BacktestSeasonOut,
+    BacktestsOut,
+    DriverPredictionOut,
+    PredictionRunOut,
+    PredictionRunSummary,
+)
 from f1_api.schemas.standings import DriverRef
 
 
@@ -42,6 +49,45 @@ class PredictionsService:
             )
             for r in runs
         ]
+
+    async def backtests(self) -> BacktestsOut | None:
+        """Published metrics of the most recently backtested model: newest row per season."""
+        version = (
+            await self.session.execute(
+                select(BacktestResult.model_version)
+                .order_by(BacktestResult.created_at.desc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if version is None:
+            return None
+        rows = (
+            (
+                await self.session.execute(
+                    select(BacktestResult)
+                    .where(BacktestResult.model_version == version)
+                    .order_by(BacktestResult.season, BacktestResult.created_at.desc())
+                    .distinct(BacktestResult.season)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        return BacktestsOut(
+            model_version=version,
+            created_at=max(r.created_at for r in rows),
+            seasons=[
+                BacktestSeasonOut(
+                    season=r.season,
+                    reset=r.season in REGULATION_RESETS,
+                    brier_win=r.brier_win,
+                    brier_podium=r.brier_podium,
+                    rank_corr=r.rank_corr,
+                    n_races=r.n_races,
+                )
+                for r in rows
+            ],
+        )
 
     async def _out(self, run: PredictionRun) -> PredictionRunOut:
         year, rnd = (

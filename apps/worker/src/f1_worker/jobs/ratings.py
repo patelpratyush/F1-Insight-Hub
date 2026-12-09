@@ -10,12 +10,11 @@ from f1_core.ratings import (
     RaceOutcome,
     RatingParams,
     Ratings,
+    apply_round,
     dnf_reason,
     new_season_prior,
-    qualifying_update,
     ratings_from_json,
     ratings_to_json,
-    update_ratings,
 )
 from f1_db.base import utcnow
 from f1_db.models import Driver, Race, RatingSnapshot, Season, SessionResult, Team
@@ -75,9 +74,8 @@ async def rebuild_ratings(
             if current is not None and year != current:
                 ratings = new_season_prior(ratings, PARAMS, year)
             current = year
-            if "Q" in sessions:
-                ratings = qualifying_update(ratings, RaceOutcome(year, rnd, sessions["Q"]), PARAMS)
-            ratings = update_ratings(ratings, RaceOutcome(year, rnd, sessions["R"]), PARAMS)
+            quali = RaceOutcome(year, rnd, sessions.get("Q", []))
+            ratings = apply_round(ratings, quali, RaceOutcome(year, rnd, sessions["R"]), PARAMS)
             data = ratings_to_json(ratings)
             await s.execute(
                 insert(RatingSnapshot)

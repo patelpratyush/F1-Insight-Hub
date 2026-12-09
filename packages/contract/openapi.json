@@ -1,6 +1,73 @@
 {
   "components": {
     "schemas": {
+      "BacktestSeasonOut": {
+        "properties": {
+          "brier_podium": {
+            "title": "Brier Podium",
+            "type": "number"
+          },
+          "brier_win": {
+            "title": "Brier Win",
+            "type": "number"
+          },
+          "n_races": {
+            "title": "N Races",
+            "type": "integer"
+          },
+          "rank_corr": {
+            "description": "Mean Spearman correlation, predicted vs actual order",
+            "title": "Rank Corr",
+            "type": "number"
+          },
+          "reset": {
+            "description": "First season of a new technical regulation cycle",
+            "title": "Reset",
+            "type": "boolean"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "season",
+          "reset",
+          "brier_win",
+          "brier_podium",
+          "rank_corr",
+          "n_races"
+        ],
+        "title": "BacktestSeasonOut",
+        "type": "object"
+      },
+      "BacktestsOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "seasons": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestSeasonOut"
+            },
+            "title": "Seasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model_version",
+          "created_at",
+          "seasons"
+        ],
+        "title": "BacktestsOut",
+        "type": "object"
+      },
       "ChannelsOut": {
         "properties": {
           "brake": {
@@ -2023,6 +2090,27 @@
         "summary": "Freshness",
         "tags": [
           "meta"
+        ]
+      }
+    },
+    "/v1/predictions/backtests": {
+      "get": {
+        "operationId": "getBacktests",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Backtests",
+        "tags": [
+          "predictions"
         ]
       }
     },
