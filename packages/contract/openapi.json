@@ -184,6 +184,70 @@
         "title": "ConstructorStandingOut",
         "type": "object"
       },
+      "DriverPredictionOut": {
+        "properties": {
+          "dnf_prob": {
+            "title": "Dnf Prob",
+            "type": "number"
+          },
+          "driver": {
+            "$ref": "#/components/schemas/DriverRef"
+          },
+          "expected_position": {
+            "title": "Expected Position",
+            "type": "number"
+          },
+          "grid": {
+            "description": "Grid slot used by the simulation (1 = pole)",
+            "title": "Grid",
+            "type": "integer"
+          },
+          "podium_prob": {
+            "title": "Podium Prob",
+            "type": "number"
+          },
+          "points_prob": {
+            "title": "Points Prob",
+            "type": "number"
+          },
+          "position_ci95": {
+            "description": "95% interval of finishing position",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Position Ci95",
+            "type": "array"
+          },
+          "team_ref": {
+            "title": "Team Ref",
+            "type": "string"
+          },
+          "win_prob": {
+            "title": "Win Prob",
+            "type": "number"
+          }
+        },
+        "required": [
+          "driver",
+          "team_ref",
+          "grid",
+          "win_prob",
+          "podium_prob",
+          "points_prob",
+          "expected_position",
+          "position_ci95",
+          "dnf_prob"
+        ],
+        "title": "DriverPredictionOut",
+        "type": "object"
+      },
       "DriverProfile": {
         "properties": {
           "code": {
@@ -927,6 +991,93 @@
           "duration_ms"
         ],
         "title": "PitStopOut",
+        "type": "object"
+      },
+      "PredictionRunOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/DriverPredictionOut"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "grid_source": {
+            "description": "official = qualifying result; predicted = grid estimated from ratings",
+            "enum": [
+              "official",
+              "predicted"
+            ],
+            "title": "Grid Source",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "season",
+          "round",
+          "model_version",
+          "created_at",
+          "grid_source",
+          "drivers"
+        ],
+        "title": "PredictionRunOut",
+        "type": "object"
+      },
+      "PredictionRunSummary": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "grid_source": {
+            "enum": [
+              "official",
+              "predicted"
+            ],
+            "title": "Grid Source",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "model_version",
+          "created_at",
+          "grid_source"
+        ],
+        "title": "PredictionRunSummary",
         "type": "object"
       },
       "ProcessingOut": {
@@ -1872,6 +2023,163 @@
         "summary": "Freshness",
         "tags": [
           "meta"
+        ]
+      }
+    },
+    "/v1/predictions/runs/{run_id}": {
+      "get": {
+        "operationId": "getPredictionRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run By Id",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
+    "/v1/predictions/{season}/{round}": {
+      "get": {
+        "operationId": "getLatestPrediction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1950,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "round",
+            "required": true,
+            "schema": {
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Round",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Latest",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
+    "/v1/predictions/{season}/{round}/history": {
+      "get": {
+        "operationId": "getPredictionHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1950,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "round",
+            "required": true,
+            "schema": {
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Round",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PredictionRunSummary"
+                  },
+                  "title": "Response 200 Getpredictionhistory",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "History",
+        "tags": [
+          "predictions"
         ]
       }
     },

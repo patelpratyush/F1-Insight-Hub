@@ -158,6 +158,32 @@ async def test_tick_marks_live_resolves_key_and_enqueues_poll(
     )
 
 
+async def test_finished_fp3_enqueues_a_prediction(
+    session_factory: async_sessionmaker[AsyncSession], race_id: uuid.UUID
+) -> None:
+    async with session_factory() as s:
+        s.add(
+            RaceSession(
+                race_id=race_id,
+                type="FP3",
+                starts_at=NOW - timedelta(hours=2),
+                ends_at=NOW - timedelta(hours=1),
+            )
+        )
+        await s.commit()
+    arq = FakeArq()
+    ctx = {"session_factory": session_factory, "redis": arq, "openf1": FakeOpenF1([])}
+    await tick_sessions(ctx, now=NOW - timedelta(minutes=40))
+    predict = [j for j in arq.jobs if j[0] == "predictions_task"]
+    assert predict == [
+        (
+            "predictions_task",
+            (race_id,),
+            {"_job_id": f"predict:{race_id}:FP3", "_defer_by": timedelta(hours=2)},
+        )
+    ]
+
+
 async def test_tick_skips_openf1_when_nothing_is_near(
     session_factory: async_sessionmaker[AsyncSession], race_id: uuid.UUID
 ) -> None:

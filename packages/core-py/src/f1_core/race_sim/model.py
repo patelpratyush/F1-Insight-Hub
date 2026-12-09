@@ -23,6 +23,8 @@ BASE_DNF = 0.06
 RAIN_DNF_BUMP = 0.08
 # A safety car keeps this fraction of the pace gaps (compresses the field by 40%).
 SC_GAP_KEEP = 0.6
+# Share of races with at least one safety car when no track-specific rate is known.
+DEFAULT_SAFETY_CAR_RATE = 0.5
 
 
 @dataclass(frozen=True)

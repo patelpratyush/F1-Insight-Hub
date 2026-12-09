@@ -140,6 +140,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/predictions/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run By Id */
+        get: operations["getPredictionRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/predictions/{season}/{round}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latest */
+        get: operations["getLatestPrediction"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/predictions/{season}/{round}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["getPredictionHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/races/{season}/{round}": {
         parameters: {
             query?: never;
@@ -379,6 +430,35 @@ export interface components {
             /** Wins */
             wins: number;
         };
+        /** DriverPredictionOut */
+        DriverPredictionOut: {
+            /** Dnf Prob */
+            dnf_prob: number;
+            driver: components["schemas"]["DriverRef"];
+            /** Expected Position */
+            expected_position: number;
+            /**
+             * Grid
+             * @description Grid slot used by the simulation (1 = pole)
+             */
+            grid: number;
+            /** Podium Prob */
+            podium_prob: number;
+            /** Points Prob */
+            points_prob: number;
+            /**
+             * Position Ci95
+             * @description 95% interval of finishing position
+             */
+            position_ci95: [
+                number,
+                number
+            ];
+            /** Team Ref */
+            team_ref: string;
+            /** Win Prob */
+            win_prob: number;
+        };
         /** DriverProfile */
         DriverProfile: {
             /** Code */
@@ -585,6 +665,53 @@ export interface components {
             duration_ms: number | null;
             /** Lap */
             lap: number;
+        };
+        /** PredictionRunOut */
+        PredictionRunOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Drivers */
+            drivers: components["schemas"]["DriverPredictionOut"][];
+            /**
+             * Grid Source
+             * @description official = qualifying result; predicted = grid estimated from ratings
+             * @enum {string}
+             */
+            grid_source: "official" | "predicted";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model Version */
+            model_version: string;
+            /** Round */
+            round: number;
+            /** Season */
+            season: number;
+        };
+        /** PredictionRunSummary */
+        PredictionRunSummary: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Grid Source
+             * @enum {string}
+             */
+            grid_source: "official" | "predicted";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model Version */
+            model_version: string;
         };
         /** ProcessingOut */
         ProcessingOut: {
@@ -1034,6 +1161,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FreshnessOut"][];
+                };
+            };
+        };
+    };
+    getPredictionRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getLatestPrediction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                season: number;
+                round: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPredictionHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                season: number;
+                round: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionRunSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -21,6 +21,7 @@ from f1_api.routers import (
     live,
     me,
     meta,
+    predictions,
     races,
     search,
     standings,
@@ -83,4 +84,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(live.router)
     app.include_router(telemetry.router)
     app.include_router(strategy_history.router)
+    app.include_router(predictions.router)
     return app

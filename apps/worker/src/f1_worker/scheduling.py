@@ -15,6 +15,8 @@ MAX_DURATION = timedelta(hours=3)  # finished at starts_at + 3 h if OpenF1 gave 
 NEAR = timedelta(minutes=30)
 MATCH_WINDOW = timedelta(hours=2)  # OpenF1 start must be this close to ours
 FLUSH_DELAY = timedelta(minutes=45)  # free OpenF1 data is available 30 min after the end
+PREDICT_AFTER = ("FP3", "Q")  # sessions that refresh the race prediction
+PREDICT_DELAY = timedelta(hours=2)  # Jolpica publishes qualifying within a couple of hours
 
 # Our session type -> OpenF1 session_name(s)
 OPENF1_NAMES: dict[str, tuple[str, ...]] = {
@@ -90,6 +92,7 @@ async def tick_sessions(ctx: dict[str, Any], now: datetime | None = None) -> int
     now = now or datetime.now(UTC)
     session_factory = ctx["session_factory"]
     finished: list[uuid.UUID] = []
+    predict: list[tuple[uuid.UUID, str]] = []
     live_keys: list[int] = []
     changed = 0
     async with session_factory() as s:
@@ -138,6 +141,8 @@ async def tick_sessions(ctx: dict[str, Any], now: datetime | None = None) -> int
                 changed += 1
                 if new == "finished":
                     finished.append(rs.id)
+                    if rs.type in PREDICT_AFTER:
+                        predict.append((rs.race_id, rs.type))
             if rs.status == "live" and rs.openf1_session_key is not None:
                 live_keys.append(rs.openf1_session_key)
         await s.commit()
@@ -151,6 +156,13 @@ async def tick_sessions(ctx: dict[str, Any], now: datetime | None = None) -> int
         # FastF1 publishes processed timing after the session, like OpenF1's free tier.
         await arq.enqueue_job(
             "telemetry_task", sid, _job_id=f"telemetry:{sid}", _defer_by=FLUSH_DELAY
+        )
+    for race_id, kind in predict:
+        await arq.enqueue_job(
+            "predictions_task",
+            race_id,
+            _job_id=f"predict:{race_id}:{kind}",
+            _defer_by=PREDICT_DELAY,
         )
     return changed
 
