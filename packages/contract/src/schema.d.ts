@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/fantasy/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Leaderboard */
+        get: operations["getFantasyLeaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/fantasy/leagues": {
         parameters: {
             query?: never;
@@ -856,6 +873,45 @@ export interface components {
              */
             status: "ready";
         };
+        /** Leaderboard */
+        Leaderboard: {
+            /** Entries */
+            entries: components["schemas"]["LeaderboardEntry"][];
+            me: components["schemas"]["LeaderboardEntry"] | null;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Scope */
+            scope: string;
+            /** Season */
+            season: number;
+            /** Total Entries */
+            total_entries: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** LeaderboardEntry */
+        LeaderboardEntry: {
+            /** Last Round */
+            last_round: number | null;
+            /** Rank */
+            rank: number;
+            /** Team Name */
+            team_name: string;
+            /** Total */
+            total: number;
+            /**
+             * Trend
+             * @enum {string}
+             */
+            trend: "up" | "down" | "same";
+            /** User Display */
+            user_display: string;
+        };
         /** LeagueDetail */
         LeagueDetail: {
             /**
@@ -1470,6 +1526,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getFantasyLeaderboard: {
+        parameters: {
+            query: {
+                season: number;
+                scope?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Leaderboard"];
                 };
             };
             /** @description Validation Error */

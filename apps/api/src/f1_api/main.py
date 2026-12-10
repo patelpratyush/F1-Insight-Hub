@@ -20,6 +20,7 @@ from f1_api.routers import (
     drivers,
     fantasy_teams,
     health,
+    leaderboards,
     leagues,
     live,
     me,
@@ -93,4 +94,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(strategy.router)
     app.include_router(fantasy_teams.router)
     app.include_router(leagues.router)
+    app.include_router(leaderboards.router)
     return app
