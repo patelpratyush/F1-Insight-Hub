@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     s3_secret_key: str = ""
     s3_bucket: str = ""
     otlp_endpoint: str = Field(default="", validation_alias="OTEL_EXPORTER_OTLP_ENDPOINT")
+    # Claude strategy explanations. Empty key = deterministic summaries only (cost-free).
+    anthropic_api_key: str = ""
+    ai_model: str = "claude-opus-5-5"
+    ai_daily_budget_calls: int = 200
 
 
 @lru_cache
