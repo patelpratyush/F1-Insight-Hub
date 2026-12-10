@@ -123,7 +123,7 @@ export default function MethodologyPage() {
           The written explanation next to a strategy result can come from Claude. It is off unless configured, and the prompt contains only
           the simulation&apos;s numbers, so it cannot invent data the model did not produce. When AI is off, over its daily budget, slow
           or returns something malformed, a deterministic summary written from the same numbers is shown instead and labelled
-          &quot;Auto-generated summary&quot;. The simulation result never waits on the AI.
+          &quot;Auto-generated summary&quot;. The simulation result waits at most 10 seconds for the AI.
         </p>
       </Section>
 
