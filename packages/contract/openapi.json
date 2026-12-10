@@ -1,6 +1,73 @@
 {
   "components": {
     "schemas": {
+      "BacktestSeasonOut": {
+        "properties": {
+          "brier_podium": {
+            "title": "Brier Podium",
+            "type": "number"
+          },
+          "brier_win": {
+            "title": "Brier Win",
+            "type": "number"
+          },
+          "n_races": {
+            "title": "N Races",
+            "type": "integer"
+          },
+          "rank_corr": {
+            "description": "Mean Spearman correlation, predicted vs actual order",
+            "title": "Rank Corr",
+            "type": "number"
+          },
+          "reset": {
+            "description": "First season of a new technical regulation cycle",
+            "title": "Reset",
+            "type": "boolean"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "season",
+          "reset",
+          "brier_win",
+          "brier_podium",
+          "rank_corr",
+          "n_races"
+        ],
+        "title": "BacktestSeasonOut",
+        "type": "object"
+      },
+      "BacktestsOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "seasons": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestSeasonOut"
+            },
+            "title": "Seasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model_version",
+          "created_at",
+          "seasons"
+        ],
+        "title": "BacktestsOut",
+        "type": "object"
+      },
       "ChannelsOut": {
         "properties": {
           "brake": {
@@ -141,6 +208,51 @@
         "title": "CompareOut",
         "type": "object"
       },
+      "ComparisonOut": {
+        "properties": {
+          "delta_to_best_s": {
+            "title": "Delta To Best S",
+            "type": "number"
+          },
+          "index": {
+            "description": "Position of the strategy in the request",
+            "title": "Index",
+            "type": "integer"
+          },
+          "mean_time_s": {
+            "title": "Mean Time S",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "p10_s": {
+            "title": "P10 S",
+            "type": "number"
+          },
+          "p90_s": {
+            "title": "P90 S",
+            "type": "number"
+          },
+          "win_prob_vs_best": {
+            "description": "Share of simulations where this strategy is fastest of the set",
+            "title": "Win Prob Vs Best",
+            "type": "number"
+          }
+        },
+        "required": [
+          "index",
+          "name",
+          "mean_time_s",
+          "p10_s",
+          "p90_s",
+          "win_prob_vs_best",
+          "delta_to_best_s"
+        ],
+        "title": "ComparisonOut",
+        "type": "object"
+      },
       "ConstructorStandingOut": {
         "properties": {
           "points": {
@@ -182,6 +294,70 @@
           "updated_at"
         ],
         "title": "ConstructorStandingOut",
+        "type": "object"
+      },
+      "DriverPredictionOut": {
+        "properties": {
+          "dnf_prob": {
+            "title": "Dnf Prob",
+            "type": "number"
+          },
+          "driver": {
+            "$ref": "#/components/schemas/DriverRef"
+          },
+          "expected_position": {
+            "title": "Expected Position",
+            "type": "number"
+          },
+          "grid": {
+            "description": "Grid slot used by the simulation (1 = pole)",
+            "title": "Grid",
+            "type": "integer"
+          },
+          "podium_prob": {
+            "title": "Podium Prob",
+            "type": "number"
+          },
+          "points_prob": {
+            "title": "Points Prob",
+            "type": "number"
+          },
+          "position_ci95": {
+            "description": "95% interval of finishing position",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Position Ci95",
+            "type": "array"
+          },
+          "team_ref": {
+            "title": "Team Ref",
+            "type": "string"
+          },
+          "win_prob": {
+            "title": "Win Prob",
+            "type": "number"
+          }
+        },
+        "required": [
+          "driver",
+          "team_ref",
+          "grid",
+          "win_prob",
+          "podium_prob",
+          "points_prob",
+          "expected_position",
+          "position_ci95",
+          "dnf_prob"
+        ],
+        "title": "DriverPredictionOut",
         "type": "object"
       },
       "DriverProfile": {
@@ -929,6 +1105,93 @@
         "title": "PitStopOut",
         "type": "object"
       },
+      "PredictionRunOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/DriverPredictionOut"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "grid_source": {
+            "description": "official = qualifying result; predicted = grid estimated from ratings",
+            "enum": [
+              "official",
+              "predicted"
+            ],
+            "title": "Grid Source",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "season",
+          "round",
+          "model_version",
+          "created_at",
+          "grid_source",
+          "drivers"
+        ],
+        "title": "PredictionRunOut",
+        "type": "object"
+      },
+      "PredictionRunSummary": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "grid_source": {
+            "enum": [
+              "official",
+              "predicted"
+            ],
+            "title": "Grid Source",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "model_version",
+          "created_at",
+          "grid_source"
+        ],
+        "title": "PredictionRunSummary",
+        "type": "object"
+      },
       "ProcessingOut": {
         "properties": {
           "status": {
@@ -1224,6 +1487,169 @@
         "title": "SessionOut",
         "type": "object"
       },
+      "SimulateIn": {
+        "properties": {
+          "n": {
+            "default": 5000,
+            "maximum": 20000.0,
+            "minimum": 500.0,
+            "title": "N",
+            "type": "integer"
+          },
+          "pit_loss_s": {
+            "maximum": 40.0,
+            "minimum": 10.0,
+            "title": "Pit Loss S",
+            "type": "number"
+          },
+          "round": {
+            "anyOf": [
+              {
+                "maximum": 40.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round"
+          },
+          "safety_car_probability": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Safety Car Probability",
+            "type": "number"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1950.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null = 0",
+            "title": "Seed"
+          },
+          "strategies": {
+            "items": {
+              "$ref": "#/components/schemas/StrategyIn"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Strategies",
+            "type": "array"
+          },
+          "total_laps": {
+            "maximum": 80.0,
+            "minimum": 20.0,
+            "title": "Total Laps",
+            "type": "integer"
+          },
+          "wet": {
+            "default": false,
+            "title": "Wet",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "total_laps",
+          "pit_loss_s",
+          "safety_car_probability",
+          "strategies"
+        ],
+        "title": "SimulateIn",
+        "type": "object"
+      },
+      "SimulationOut": {
+        "properties": {
+          "cached": {
+            "title": "Cached",
+            "type": "boolean"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonOut"
+            },
+            "title": "Comparisons",
+            "type": "array"
+          },
+          "explanation": {
+            "$ref": "#/components/schemas/StrategyExplanation"
+          },
+          "explanation_source": {
+            "enum": [
+              "ai",
+              "fallback"
+            ],
+            "title": "Explanation Source",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "params_hash": {
+            "title": "Params Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "params_hash",
+          "cached",
+          "comparisons",
+          "explanation",
+          "explanation_source"
+        ],
+        "title": "SimulationOut",
+        "type": "object"
+      },
+      "StintIn": {
+        "properties": {
+          "compound": {
+            "enum": [
+              "SOFT",
+              "MEDIUM",
+              "HARD",
+              "INTERMEDIATE",
+              "WET"
+            ],
+            "title": "Compound",
+            "type": "string"
+          },
+          "laps": {
+            "maximum": 80.0,
+            "minimum": 0.0,
+            "title": "Laps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "compound",
+          "laps"
+        ],
+        "title": "StintIn",
+        "type": "object"
+      },
       "StintOut": {
         "properties": {
           "compound": {
@@ -1255,6 +1681,70 @@
           "laps"
         ],
         "title": "StintOut",
+        "type": "object"
+      },
+      "StrategyExplanation": {
+        "properties": {
+          "headline": {
+            "maxLength": 120,
+            "title": "Headline",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Reasons",
+            "type": "array"
+          },
+          "recommendation": {
+            "title": "Recommendation",
+            "type": "string"
+          },
+          "risks": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Risks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "headline",
+          "reasons",
+          "risks",
+          "recommendation"
+        ],
+        "title": "StrategyExplanation",
+        "type": "object"
+      },
+      "StrategyIn": {
+        "properties": {
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "stints": {
+            "items": {
+              "$ref": "#/components/schemas/StintIn"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Stints",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "stints"
+        ],
+        "title": "StrategyIn",
         "type": "object"
       },
       "TeamProfile": {
@@ -1875,6 +2365,184 @@
         ]
       }
     },
+    "/v1/predictions/backtests": {
+      "get": {
+        "operationId": "getBacktests",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Backtests",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
+    "/v1/predictions/runs/{run_id}": {
+      "get": {
+        "operationId": "getPredictionRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run By Id",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
+    "/v1/predictions/{season}/{round}": {
+      "get": {
+        "operationId": "getLatestPrediction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1950,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "round",
+            "required": true,
+            "schema": {
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Round",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Latest",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
+    "/v1/predictions/{season}/{round}/history": {
+      "get": {
+        "operationId": "getPredictionHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1950,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "round",
+            "required": true,
+            "schema": {
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Round",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PredictionRunSummary"
+                  },
+                  "title": "Response 200 Getpredictionhistory",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "History",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
     "/v1/races/{season}/{round}": {
       "get": {
         "operationId": "getRace",
@@ -2138,6 +2806,90 @@
         "summary": "Driver Standings",
         "tags": [
           "standings"
+        ]
+      }
+    },
+    "/v1/strategy/simulate": {
+      "post": {
+        "operationId": "simulateStrategies",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulate",
+        "tags": [
+          "strategy"
+        ]
+      }
+    },
+    "/v1/strategy/simulations/{sim_id}": {
+      "get": {
+        "operationId": "getStrategySimulation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sim Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulation",
+        "tags": [
+          "strategy"
         ]
       }
     },

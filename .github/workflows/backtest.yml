@@ -1,0 +1,41 @@
+name: backtest
+# Model gate: Brier(win) may worsen at most 2% vs the baseline and rank correlation must stay
+# above its floor, for normal and regulation-reset seasons alike.
+on:
+  pull_request:
+    paths:
+      - packages/core-py/src/f1_core/ratings/**
+      - packages/core-py/src/f1_core/race_sim/**
+      - packages/core-py/src/f1_core/tracks.py
+      - packages/core-py/src/f1_core/backtest/**
+      - baselines/backtest_baseline.json
+      - apps/worker/tests/data/backtest_2014_2025.parquet
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with: { enable-cache: true }
+      - run: uv sync --all-packages --frozen
+      - name: Backtest (fixture 2014-2025, 2000 sims per race)
+        id: run
+        run: |
+          set +e
+          uv run python apps/worker/scripts/run_backtest.py --seasons 2014-2025 --n-sims 2000 \
+            --markdown backtest.md | tee backtest.log
+          echo "code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+      - name: Comment metrics on the PR
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { cat backtest.md; echo; echo '```'; tail -n 5 backtest.log; echo '```'; } > comment.md
+          gh pr comment ${{ github.event.pull_request.number }} --body-file comment.md \
+            --edit-last || gh pr comment ${{ github.event.pull_request.number }} --body-file comment.md
+      - name: Fail when the gate fails
+        if: steps.run.outputs.code != '0'
+        run: exit 1

@@ -1,0 +1,23 @@
+{
+  "model_version": "1.0.0",
+  "groups": {
+    "normal": {
+      "brier_win": 0.03375501456058242,
+      "brier_podium": 0.07825873192927718,
+      "log_loss_win": 0.11798860091873567,
+      "rank_corr": 0.7356300280915785,
+      "n_races": 191
+    },
+    "reset": {
+      "brier_win": 0.03531893966210781,
+      "brier_podium": 0.08135330370072405,
+      "log_loss_win": 0.12573299613091043,
+      "rank_corr": 0.7348229542032516,
+      "n_races": 61
+    }
+  },
+  "rank_corr_floor": {
+    "normal": 0.7156,
+    "reset": 0.7148
+  }
+}

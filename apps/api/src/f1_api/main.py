@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
+from f1_api.ai import make_explainer
 from f1_api.auth.jwt import JwtVerifier
 from f1_api.cache import AsyncLRU
 from f1_api.config import Settings, get_settings
@@ -21,9 +22,11 @@ from f1_api.routers import (
     live,
     me,
     meta,
+    predictions,
     races,
     search,
     standings,
+    strategy,
     strategy_history,
     teams,
     telemetry,
@@ -42,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.session_factory = make_session_factory(engine)
         app.state.redis = Redis.from_url(cfg.redis_url, decode_responses=True)
         app.state.settings = cfg
+        app.state.explainer = make_explainer(cfg, app.state.redis)
         app.state.trusted_proxy_hops = cfg.trusted_proxy_hops
         app.state.verifier = JwtVerifier(cfg.auth_jwks_url, cfg.auth_issuer)
         app.state.store = (
@@ -83,4 +87,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(live.router)
     app.include_router(telemetry.router)
     app.include_router(strategy_history.router)
+    app.include_router(predictions.router)
+    app.include_router(strategy.router)
     return app

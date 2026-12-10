@@ -14,6 +14,7 @@ from f1_worker.jobs.calendar import ingest_calendar
 from f1_worker.jobs.constructors import ingest_constructor_standings
 from f1_worker.jobs.live_flush import flush_live_session
 from f1_worker.jobs.live_poll import poll_live_session
+from f1_worker.jobs.predictions import next_race_id, predict_race
 from f1_worker.jobs.results import ingest_results
 from f1_worker.jobs.standings import ingest_driver_standings
 from f1_worker.jobs.telemetry import process_session_telemetry, sessions_needing_telemetry
@@ -89,6 +90,19 @@ async def telemetry_backfill_task(ctx: dict[str, Any]) -> int:
     return len(ids)
 
 
+async def predictions_task(ctx: dict[str, Any], race_id: uuid.UUID) -> str:
+    return str(await predict_race(ctx["session_factory"], ctx["jolpica"], race_id))
+
+
+async def predictions_weekly_task(ctx: dict[str, Any]) -> int:
+    """Tuesday after a race: first prediction for the next race (predicted grid)."""
+    race_id = await next_race_id(ctx["session_factory"], datetime.now(UTC).date())
+    if race_id is None:
+        return 0
+    await ctx["redis"].enqueue_job("predictions_task", race_id, _job_id=f"predict:{race_id}:tue")
+    return 1
+
+
 async def on_startup(ctx: dict[str, Any]) -> None:
     cfg = Config()
     if cfg.sentry_dsn:
@@ -131,6 +145,7 @@ class WorkerSettings:
         flush_live_session,
         # ~44 paced OpenF1 requests per session (free tier): a few minutes.
         func(telemetry_task, timeout=1800, max_tries=2),
+        func(predictions_task, timeout=600),
     ]
     cron_jobs: ClassVar[list[CronJob]] = [
         cron(standings_task, minute={0, 30}, unique=True, run_at_startup=True),
@@ -140,6 +155,7 @@ class WorkerSettings:
         cron(results_task, minute={20}, unique=True),
         cron(telemetry_backfill_task, hour={4}, minute={30}, unique=True),
         cron(weather_task, hour={0, 3, 6, 9, 12, 15, 18, 21}, minute={40}, unique=True),
+        cron(predictions_weekly_task, weekday={1}, hour={6}, minute={0}, unique=True),  # Tuesday
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown

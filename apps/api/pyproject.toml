@@ -20,6 +20,7 @@ dependencies = [
   "opentelemetry-instrumentation-sqlalchemy>=0.49b0",
   "sse-starlette>=2.1",
   "pyarrow>=18",
+  "anthropic>=2.19.0",
 ]
 
 [build-system]

@@ -1,7 +1,9 @@
 import logging
+from types import SimpleNamespace
 
 import pytest
 from f1_api.errors import install_error_handlers
+from f1_api.middleware import rate_limit as rate_limit_module
 from f1_api.middleware.rate_limit import rate_limit
 from fastapi import Depends, FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -17,6 +19,10 @@ def _app(redis: Redis, trusted_proxy_hops: int = 0) -> FastAPI:
     @app.get("/limited", dependencies=[Depends(rate_limit(3, 60))])
     async def limited() -> dict[str, str]:
         return {"ok": "yes"}
+
+    @app.get("/items/{item_id}", dependencies=[Depends(rate_limit(3, 60))])
+    async def item(item_id: str) -> dict[str, str]:
+        return {"id": item_id}
 
     return app
 
@@ -88,4 +94,19 @@ async def test_distinct_real_clients_get_separate_buckets(redis_url: str) -> Non
             await c.get("/limited", headers={"X-Forwarded-For": "203.0.113.7"})
         other = await c.get("/limited", headers={"X-Forwarded-For": "198.51.100.9"})
     assert other.status_code == 200
+    await redis.aclose()
+
+
+async def test_path_params_share_one_bucket_per_route(
+    redis_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Distinct concrete URLs of one route must not each get a fresh bucket (limit bypass)."""
+    monkeypatch.setattr(rate_limit_module, "time", SimpleNamespace(time=lambda: 1_000_020.0))
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    async with AsyncClient(transport=ASGITransport(app=_app(redis)), base_url="http://t") as c:
+        codes = [(await c.get(f"/items/{i}")).status_code for i in range(5)]
+        other_route = await c.get("/limited")
+    assert codes == [200, 200, 200, 429, 429]
+    assert other_route.status_code == 200
     await redis.aclose()
