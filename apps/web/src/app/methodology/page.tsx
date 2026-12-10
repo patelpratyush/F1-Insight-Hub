@@ -1,0 +1,154 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { Card, DataTable } from "@f1/ui";
+import { getApi, PUBLIC } from "@/lib/api";
+
+export const metadata: Metadata = { title: "Methodology" };
+
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <Card id={id} className="space-y-3">
+      <h2 className="font-[var(--font-display)] text-2xl font-bold">{title}</h2>
+      <div className="space-y-3 text-carbon-200">{children}</div>
+    </Card>
+  );
+}
+
+async function Backtests() {
+  // Prerendered at build time, when the API may be unreachable: show the unavailable state then.
+  const { data, response } = await getApi()
+    .GET("/v1/predictions/backtests", PUBLIC)
+    .catch(() => ({ data: undefined, response: undefined }));
+  if (!data) {
+    return <p className="text-carbon-500">{response?.status === 404 ? "Backtest not published yet." : "Backtest metrics are unavailable right now."}</p>;
+  }
+  return (
+    <>
+      <p className="text-sm text-carbon-500">
+        Model {data.model_version}, published {data.created_at.slice(0, 10)}. Lower Brier is better; rank correlation is the mean Spearman
+        correlation of predicted and actual finishing order (1 is perfect).
+      </p>
+      <div className="overflow-x-auto">
+        <DataTable aria-label="Backtest metrics by season" className="tabular">
+          <thead>
+            <tr>
+              <th>Season</th>
+              <th>Type</th>
+              <th className="text-right">Races</th>
+              <th className="text-right">Brier (win)</th>
+              <th className="text-right">Brier (podium)</th>
+              <th className="text-right">Rank correlation</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.seasons.map((s) => (
+              <tr key={s.season} className="border-t border-carbon-800">
+                <td>{s.season}</td>
+                <td>{s.reset ? <span className="rounded bg-timing-purple px-2 py-0.5 text-xs font-bold text-white">Regulation reset</span> : "Normal"}</td>
+                <td className="text-right">{s.n_races}</td>
+                <td className="text-right">{s.brier_win.toFixed(4)}</td>
+                <td className="text-right">{s.brier_podium.toFixed(4)}</td>
+                <td className="text-right">{s.rank_corr.toFixed(3)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+      </div>
+    </>
+  );
+}
+
+export default function MethodologyPage() {
+  return (
+    <section className="max-w-3xl space-y-6">
+      <header>
+        <h1 className="font-[var(--font-display)] text-4xl font-bold">Methodology</h1>
+        <p className="text-carbon-200">How predictions and strategy simulations are made, how well they have done, and where they fall short.</p>
+      </header>
+
+      <Section id="ratings" title="Rating model">
+        <p>
+          Every team and every driver has a rating with an uncertainty, updated after each race from finishing order, Bradley-Terry
+          (Elo-style) pairwise: beating a higher-rated car moves ratings more than beating a lower one. A driver&apos;s strength is their
+          team&apos;s car plus their own skill, so teammates are compared on equal machinery. Drivers with few races are pulled toward
+          their team&apos;s level instead of producing extreme values.
+        </p>
+        <p>
+          Between seasons ratings regress toward the field average and uncertainty grows. Regulation resets (2014, 2017, 2022 and 2026)
+          are treated separately: car performance does not carry over a new rule set, but driver skill mostly does. In a reset season team
+          ratings regress almost fully (95%) with wide uncertainty while driver ratings keep most of their value (20% regression), and the
+          model learns twice as fast for the first four rounds, with qualifying weighted as the strongest early signal of the new order.
+        </p>
+        <p>
+          Teams keep their history across renames through a lineage map (for example Sauber to Audi). A brand-new team with no lineage,
+          such as Cadillac, starts at the field average with maximum uncertainty.
+        </p>
+      </Section>
+
+      <Section id="simulation" title="Race simulation">
+        <p>
+          Each prediction runs 10,000 Monte Carlo races. Every simulated race draws a performance for each driver from their rating and its
+          uncertainty, plus race-day noise and retirements, then records the finishing order. Win, podium and points probabilities are the
+          share of simulations where each happened, so they always sum correctly across the grid.
+        </p>
+        <p>
+          Randomness is seeded and the seed, inputs and model version are stored with every prediction run. Rerunning the same model
+          version on the same inputs reproduces the result exactly, and runs are never edited after the fact.
+        </p>
+      </Section>
+
+      <Section id="uncertainty" title="Uncertainty">
+        <p>
+          Probabilities are shown with 95% intervals. Intervals are wide early in a season, and widest after a regulation reset, then
+          tighten as races accumulate. A forecast of rain widens them further.
+        </p>
+      </Section>
+
+      <Section id="strategy" title="Strategy simulator">
+        <p>
+          Lap time is built from a base pace, a per-compound pace offset, tyre wear that grows with tyre age and falls off a cliff past the
+          compound&apos;s life, the fuel load still on board, and small random noise per lap. Slicks in the wet (or wet tyres on a dry
+          track) carry a large penalty. Each pit stop costs the chosen pit loss plus a little random variation.
+        </p>
+        <p>
+          Safety cars and virtual safety cars are drawn at random; a stop made under one costs less time. All strategies in a comparison
+          run against the same simulated races, so the differences between them are fair. &quot;Fastest in NN% of simulations&quot; is the
+          share of those races in which that strategy beat every other one in the set. The sporting rules are enforced: a dry race must
+          use two different dry compounds, at most five stops, and every stint must be at least one lap.
+        </p>
+      </Section>
+
+      <Section id="ai" title="AI explanations">
+        <p>
+          The written explanation next to a strategy result can come from Claude. It is off unless configured, and the prompt contains only
+          the simulation&apos;s numbers, so it cannot invent data the model did not produce. When AI is off, over its daily budget, slow
+          or returns something malformed, a deterministic summary written from the same numbers is shown instead and labelled
+          &quot;Auto-generated summary&quot;. The simulation result never waits on the AI.
+        </p>
+      </Section>
+
+      <Section id="backtest" title="Backtest">
+        <p>
+          The model is replayed walk-forward over 2014 to 2025: each race is predicted using only what was known before it, then scored.
+          Regulation-reset seasons are scored separately from normal ones. For model 1.0.0 that gave a win Brier score of 0.0338 over 191
+          normal-season races and 0.0353 over 61 reset-season races, with rank correlations of 0.736 and 0.735. A model change that makes
+          these worse beyond a small tolerance fails CI.
+        </p>
+        <Backtests />
+      </Section>
+
+      <Section id="limitations" title="Limitations">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>The backtest uses a rain probability of 0 for every race, because no historical weather forecasts are recorded. Wet-race behaviour is untested against history.</li>
+          <li>
+            Quality varies a lot by season: the win Brier score ranges from 0.017 in 2023 to 0.042 in 2025. 2025 is close to the 0.0475
+            you would get by giving every driver the same chance, so in an open season the model adds little.
+          </li>
+          <li>Round 1 predictions made before qualifying use last season&apos;s entry list. New teams and line-up changes appear only once qualifying results are in.</li>
+          <li>Track profiles (tyre wear, overtaking difficulty) are editorial estimates, not measured values.</li>
+          <li>Predictions never claim accuracy beyond the published backtest above.</li>
+        </ul>
+      </Section>
+    </section>
+  );
+}
