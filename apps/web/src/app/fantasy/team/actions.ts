@@ -1,0 +1,25 @@
+"use server";
+
+import { headers } from "next/headers";
+import type { SaveResult, TeamInput } from "@/components/fantasy/team-builder";
+import { getApi } from "@/lib/api";
+import { auth } from "@/lib/auth";
+
+interface Problem {
+  code?: string;
+  detail?: string | null;
+  locks_at?: string;
+}
+
+/** Saves the signed-in user's team. API errors come back as values, never as throws. */
+export async function saveTeam(input: TeamInput): Promise<SaveResult> {
+  const h = await headers();
+  if (!(await auth.api.getSession({ headers: h }))) {
+    return { ok: false, status: 401, code: null, detail: "Sign in again to save your team.", locks_at: null };
+  }
+  const { token } = await auth.api.getToken({ headers: h });
+  const { data, error, response } = await getApi(token).PUT("/v1/fantasy/me/team", { body: input });
+  if (data) return { ok: true, state: data };
+  const p = (error ?? {}) as unknown as Problem; // problem+json, not the generated 422 shape
+  return { ok: false, status: response.status, code: p.code ?? null, detail: p.detail ?? null, locks_at: p.locks_at ?? null };
+}
