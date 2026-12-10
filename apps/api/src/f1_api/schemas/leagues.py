@@ -18,7 +18,7 @@ class LeagueOut(BaseModel):
     id: uuid.UUID
     name: str
     season: int
-    invite_code: str
+    invite_code: str | None  # owner only: a removed member never learns a rotated code
     is_owner: bool
     member_count: int
     max_members: int

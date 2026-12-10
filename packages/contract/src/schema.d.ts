@@ -869,7 +869,7 @@ export interface components {
              */
             id: string;
             /** Invite Code */
-            invite_code: string;
+            invite_code: string | null;
             /** Is Owner */
             is_owner: boolean;
             /** Max Members */
@@ -917,7 +917,7 @@ export interface components {
              */
             id: string;
             /** Invite Code */
-            invite_code: string;
+            invite_code: string | null;
             /** Is Owner */
             is_owner: boolean;
             /** Max Members */

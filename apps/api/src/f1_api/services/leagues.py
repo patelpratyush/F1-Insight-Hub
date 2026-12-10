@@ -3,8 +3,9 @@ import uuid
 from f1_core.fantasy.invite import new_invite_code, normalise_invite_code
 from f1_core.ids import uuid7
 from f1_db.models import FantasyTeam, League, LeagueMember, Season
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from f1_api.errors import ProblemError
@@ -39,7 +40,7 @@ class LeagueService:
             id=league.id,
             name=league.name,
             season=year,
-            invite_code=league.invite_code,
+            invite_code=league.invite_code if league.owner_user_id == user_id else None,
             is_owner=league.owner_user_id == user_id,
             member_count=count,
             max_members=league.max_members,
@@ -181,4 +182,16 @@ class LeagueService:
         )
         if not getattr(res, "rowcount", 0):
             raise ProblemError(404, "Not found", "No such member")
+        if user_id != target:  # owner removal: retire the code the removed member knows
+            while True:  # a collision is ~1 in 10^12: retry
+                try:
+                    async with self.session.begin_nested():
+                        await self.session.execute(
+                            update(League)
+                            .where(League.id == league.id)
+                            .values(invite_code=new_invite_code())
+                        )
+                    break
+                except IntegrityError:
+                    continue
         await self.session.commit()

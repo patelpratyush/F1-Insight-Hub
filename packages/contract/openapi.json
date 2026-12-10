@@ -1045,8 +1045,15 @@
             "type": "string"
           },
           "invite_code": {
-            "title": "Invite Code",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Code"
           },
           "is_owner": {
             "title": "Is Owner",
@@ -1161,8 +1168,15 @@
             "type": "string"
           },
           "invite_code": {
-            "title": "Invite Code",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Code"
           },
           "is_owner": {
             "title": "Is Owner",

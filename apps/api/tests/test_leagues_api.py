@@ -173,3 +173,50 @@ async def test_join_is_rate_limited(
 ) -> None:
     codes = [(await join(client, auth_headers, "ZZZZZZZZ")).status_code for _ in range(11)]
     assert codes == [404] * 10 + [429]
+
+
+async def test_owner_removal_rotates_code_so_removed_user_cannot_rejoin(
+    client: AsyncClient, auth_headers: dict[str, str], factory: Factory
+) -> None:
+    league = (await create(client, auth_headers)).json()
+    old = league["invite_code"]
+    member = headers_for("kicked-1")
+    await join(client, member, old)
+    url = f"/v1/fantasy/leagues/{league['id']}"
+    assert (await client.delete(f"{url}/members/kicked-1", headers=auth_headers)).status_code == 204
+    again = await join(client, member, old)
+    assert again.status_code == 404
+    assert problem(again) == problem(await join(client, member, "ZZZZZZZZ"))
+    new = (await client.get(url, headers=auth_headers)).json()["invite_code"]
+    assert new and new != old
+    assert (await join(client, headers_for(), new)).status_code == 200
+
+
+async def test_voluntary_leave_keeps_the_code(
+    client: AsyncClient, auth_headers: dict[str, str], factory: Factory
+) -> None:
+    league = (await create(client, auth_headers)).json()
+    await join(client, headers_for("leaver-1"), league["invite_code"])
+    url = f"/v1/fantasy/leagues/{league['id']}"
+    leave = await client.delete(f"{url}/members/leaver-1", headers=headers_for("leaver-1"))
+    assert leave.status_code == 204
+    assert (await client.get(url, headers=auth_headers)).json()["invite_code"] == league[
+        "invite_code"
+    ]
+
+
+async def test_only_the_owner_sees_the_invite_code(
+    client: AsyncClient,
+    auth_headers: dict[str, str],
+    other_headers: dict[str, str],
+    factory: Factory,
+) -> None:
+    league = (await create(client, auth_headers)).json()
+    joined = (await join(client, other_headers, league["invite_code"])).json()
+    assert joined["invite_code"] is None
+    detail = (await client.get(f"/v1/fantasy/leagues/{league['id']}", headers=other_headers)).json()
+    assert detail["invite_code"] is None
+    listed = (await client.get("/v1/fantasy/leagues", headers=other_headers)).json()
+    assert listed[0]["invite_code"] is None
+    owner_list = (await client.get("/v1/fantasy/leagues", headers=auth_headers)).json()
+    assert owner_list[0]["invite_code"] == league["invite_code"]
