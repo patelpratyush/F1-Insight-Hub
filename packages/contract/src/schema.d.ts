@@ -293,6 +293,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/strategy/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulate */
+        post: operations["simulateStrategies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/strategy/simulations/{sim_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Simulation */
+        get: operations["getStrategySimulation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/teams/{ref}": {
         parameters: {
             query?: never;
@@ -460,6 +494,29 @@ export interface components {
             quality: "good" | "degraded";
             /** Truncated */
             truncated: boolean;
+        };
+        /** ComparisonOut */
+        ComparisonOut: {
+            /** Delta To Best S */
+            delta_to_best_s: number;
+            /**
+             * Index
+             * @description Position of the strategy in the request
+             */
+            index: number;
+            /** Mean Time S */
+            mean_time_s: number;
+            /** Name */
+            name: string;
+            /** P10 S */
+            p10_s: number;
+            /** P90 S */
+            p90_s: number;
+            /**
+             * Win Prob Vs Best
+             * @description Share of simulations where this strategy is fastest of the set
+             */
+            win_prob_vs_best: number;
         };
         /** ConstructorStandingOut */
         ConstructorStandingOut: {
@@ -863,6 +920,66 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** SimulateIn */
+        SimulateIn: {
+            /**
+             * N
+             * @default 5000
+             */
+            n: number;
+            /** Pit Loss S */
+            pit_loss_s: number;
+            /** Round */
+            round?: number | null;
+            /** Safety Car Probability */
+            safety_car_probability: number;
+            /** Season */
+            season?: number | null;
+            /**
+             * Seed
+             * @description null = 0
+             */
+            seed?: number | null;
+            /** Strategies */
+            strategies: components["schemas"]["StrategyIn"][];
+            /** Total Laps */
+            total_laps: number;
+            /**
+             * Wet
+             * @default false
+             */
+            wet: boolean;
+        };
+        /** SimulationOut */
+        SimulationOut: {
+            /** Cached */
+            cached: boolean;
+            /** Comparisons */
+            comparisons: components["schemas"]["ComparisonOut"][];
+            explanation: components["schemas"]["StrategyExplanation"];
+            /**
+             * Explanation Source
+             * @enum {string}
+             */
+            explanation_source: "ai" | "fallback";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Params Hash */
+            params_hash: string;
+        };
+        /** StintIn */
+        StintIn: {
+            /**
+             * Compound
+             * @enum {string}
+             */
+            compound: "SOFT" | "MEDIUM" | "HARD" | "INTERMEDIATE" | "WET";
+            /** Laps */
+            laps: number;
+        };
         /** StintOut */
         StintOut: {
             /** Compound */
@@ -875,6 +992,24 @@ export interface components {
             laps: number;
             /** N */
             n: number;
+        };
+        /** StrategyExplanation */
+        StrategyExplanation: {
+            /** Headline */
+            headline: string;
+            /** Reasons */
+            reasons: string[];
+            /** Recommendation */
+            recommendation: string;
+            /** Risks */
+            risks: string[];
+        };
+        /** StrategyIn */
+        StrategyIn: {
+            /** Name */
+            name: string;
+            /** Stints */
+            stints: components["schemas"]["StintIn"][];
         };
         /** TeamProfile */
         TeamProfile: {
@@ -1474,6 +1609,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriverStandingOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    simulateStrategies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getStrategySimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sim_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationOut"];
                 };
             };
             /** @description Validation Error */

@@ -208,6 +208,51 @@
         "title": "CompareOut",
         "type": "object"
       },
+      "ComparisonOut": {
+        "properties": {
+          "delta_to_best_s": {
+            "title": "Delta To Best S",
+            "type": "number"
+          },
+          "index": {
+            "description": "Position of the strategy in the request",
+            "title": "Index",
+            "type": "integer"
+          },
+          "mean_time_s": {
+            "title": "Mean Time S",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "p10_s": {
+            "title": "P10 S",
+            "type": "number"
+          },
+          "p90_s": {
+            "title": "P90 S",
+            "type": "number"
+          },
+          "win_prob_vs_best": {
+            "description": "Share of simulations where this strategy is fastest of the set",
+            "title": "Win Prob Vs Best",
+            "type": "number"
+          }
+        },
+        "required": [
+          "index",
+          "name",
+          "mean_time_s",
+          "p10_s",
+          "p90_s",
+          "win_prob_vs_best",
+          "delta_to_best_s"
+        ],
+        "title": "ComparisonOut",
+        "type": "object"
+      },
       "ConstructorStandingOut": {
         "properties": {
           "points": {
@@ -1442,6 +1487,169 @@
         "title": "SessionOut",
         "type": "object"
       },
+      "SimulateIn": {
+        "properties": {
+          "n": {
+            "default": 5000,
+            "maximum": 20000.0,
+            "minimum": 500.0,
+            "title": "N",
+            "type": "integer"
+          },
+          "pit_loss_s": {
+            "maximum": 40.0,
+            "minimum": 10.0,
+            "title": "Pit Loss S",
+            "type": "number"
+          },
+          "round": {
+            "anyOf": [
+              {
+                "maximum": 40.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round"
+          },
+          "safety_car_probability": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Safety Car Probability",
+            "type": "number"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1950.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null = 0",
+            "title": "Seed"
+          },
+          "strategies": {
+            "items": {
+              "$ref": "#/components/schemas/StrategyIn"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Strategies",
+            "type": "array"
+          },
+          "total_laps": {
+            "maximum": 80.0,
+            "minimum": 20.0,
+            "title": "Total Laps",
+            "type": "integer"
+          },
+          "wet": {
+            "default": false,
+            "title": "Wet",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "total_laps",
+          "pit_loss_s",
+          "safety_car_probability",
+          "strategies"
+        ],
+        "title": "SimulateIn",
+        "type": "object"
+      },
+      "SimulationOut": {
+        "properties": {
+          "cached": {
+            "title": "Cached",
+            "type": "boolean"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonOut"
+            },
+            "title": "Comparisons",
+            "type": "array"
+          },
+          "explanation": {
+            "$ref": "#/components/schemas/StrategyExplanation"
+          },
+          "explanation_source": {
+            "enum": [
+              "ai",
+              "fallback"
+            ],
+            "title": "Explanation Source",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "params_hash": {
+            "title": "Params Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "params_hash",
+          "cached",
+          "comparisons",
+          "explanation",
+          "explanation_source"
+        ],
+        "title": "SimulationOut",
+        "type": "object"
+      },
+      "StintIn": {
+        "properties": {
+          "compound": {
+            "enum": [
+              "SOFT",
+              "MEDIUM",
+              "HARD",
+              "INTERMEDIATE",
+              "WET"
+            ],
+            "title": "Compound",
+            "type": "string"
+          },
+          "laps": {
+            "maximum": 80.0,
+            "minimum": 0.0,
+            "title": "Laps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "compound",
+          "laps"
+        ],
+        "title": "StintIn",
+        "type": "object"
+      },
       "StintOut": {
         "properties": {
           "compound": {
@@ -1473,6 +1681,70 @@
           "laps"
         ],
         "title": "StintOut",
+        "type": "object"
+      },
+      "StrategyExplanation": {
+        "properties": {
+          "headline": {
+            "maxLength": 120,
+            "title": "Headline",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Reasons",
+            "type": "array"
+          },
+          "recommendation": {
+            "title": "Recommendation",
+            "type": "string"
+          },
+          "risks": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Risks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "headline",
+          "reasons",
+          "risks",
+          "recommendation"
+        ],
+        "title": "StrategyExplanation",
+        "type": "object"
+      },
+      "StrategyIn": {
+        "properties": {
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "stints": {
+            "items": {
+              "$ref": "#/components/schemas/StintIn"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Stints",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "stints"
+        ],
+        "title": "StrategyIn",
         "type": "object"
       },
       "TeamProfile": {
@@ -2534,6 +2806,90 @@
         "summary": "Driver Standings",
         "tags": [
           "standings"
+        ]
+      }
+    },
+    "/v1/strategy/simulate": {
+      "post": {
+        "operationId": "simulateStrategies",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulate",
+        "tags": [
+          "strategy"
+        ]
+      }
+    },
+    "/v1/strategy/simulations/{sim_id}": {
+      "get": {
+        "operationId": "getStrategySimulation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sim Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulation",
+        "tags": [
+          "strategy"
         ]
       }
     },

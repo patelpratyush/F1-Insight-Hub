@@ -8,10 +8,16 @@ PROBLEM = "application/problem+json"
 
 class ProblemError(Exception):
     def __init__(
-        self, status: int, title: str, detail: str | None = None, type_: str = "about:blank"
+        self,
+        status: int,
+        title: str,
+        detail: str | None = None,
+        type_: str = "about:blank",
+        extra: dict[str, object] | None = None,
     ) -> None:
         self.status, self.title, self.detail, self.type_ = status, title, detail, type_
         self.headers: dict[str, str] = {}
+        self.extra = extra  # additional problem members, e.g. a machine-readable `code`
 
 
 def _problem(
@@ -38,7 +44,7 @@ def _problem(
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ProblemError)
     async def _problem_error(request: Request, exc: ProblemError) -> JSONResponse:
-        resp = _problem(request, exc.status, exc.title, exc.detail, exc.type_)
+        resp = _problem(request, exc.status, exc.title, exc.detail, exc.type_, exc.extra)
         for k, v in getattr(exc, "headers", {}).items():
             resp.headers[k] = v
         return resp

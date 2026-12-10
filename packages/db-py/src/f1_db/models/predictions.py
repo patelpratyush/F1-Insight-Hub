@@ -33,6 +33,16 @@ class PredictionRun(IdMixin, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class StrategySimulation(IdMixin, Base):
+    """A strategy comparison, cached by the hash of its canonical parameters (seed included)."""
+
+    __tablename__ = "strategy_simulations"
+    params_hash: Mapped[str] = mapped_column(unique=True)
+    params_json: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    result_json: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class BacktestResult(IdMixin, Base):
     __tablename__ = "backtest_results"
     model_version: Mapped[str]
