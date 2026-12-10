@@ -7,6 +7,7 @@ export const NAV: { href: string; label: string; prefetch?: false }[] = [
   { href: "/telemetry", label: "Telemetry" },
   // Auth-gated: a prefetch while signed out caches the sign-in redirect, which then wins after sign-in.
   { href: "/standings", label: "Standings", prefetch: false },
+  { href: "/predictions", label: "Predictions" },
 ];
 
 /** Left rail on desktop; the same nav pins to the bottom of the screen on mobile. */
@@ -20,7 +21,7 @@ export function LeftRail() {
         F1 INSIGHT HUB
       </Link>
       {NAV.map((n) => (
-        <Link key={n.href} href={n.href} prefetch={n.prefetch ?? null} className="px-3 py-3 text-sm text-carbon-200 hover:text-white md:rounded md:py-2 md:hover:bg-carbon-800">
+        <Link key={n.href} href={n.href} prefetch={n.prefetch ?? null} className="px-2 py-3 text-xs text-carbon-200 md:px-3 md:text-sm hover:text-white md:rounded md:py-2 md:hover:bg-carbon-800">
           {n.label}
         </Link>
       ))}
