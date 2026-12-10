@@ -28,7 +28,9 @@ def rate_limit(limit: int, window_seconds: int) -> Callable[[Request], Awaitable
     async def dependency(request: Request) -> None:
         client = client_ip(request)
         bucket = int(time.time()) // window_seconds
-        key = f"rl:{request.url.path}:{client}:{bucket}"
+        # Route template (/v1/drivers/{ref}), not the concrete URL: one bucket per route.
+        path = getattr(request.scope.get("route"), "path", request.url.path)
+        key = f"rl:{path}:{client}:{bucket}"
         try:
             redis = request.app.state.redis
             count = await redis.incr(key)
