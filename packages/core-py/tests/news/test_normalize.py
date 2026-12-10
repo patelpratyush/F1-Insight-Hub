@@ -53,9 +53,9 @@ def test_clean_text_single_long_word_is_hard_cut() -> None:
 @pytest.mark.parametrize("chunk", ["<script>", "<style>", "<", "<script x", "</script"])
 def test_hostile_repetition_is_fast(chunk: str) -> None:
     payload = chunk * (200 * 1024 // len(chunk))
-    start = time.perf_counter()
+    start = time.process_time()  # CPU time: wall time is noisy on a loaded machine
     out = clean_text(payload)
-    assert time.perf_counter() - start < 0.5
+    assert time.process_time() - start < 0.5
     assert re.search(r"<[A-Za-z/!?]", out) is None  # a lone "<" is plain text, not a tag
 
 
