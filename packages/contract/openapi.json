@@ -911,6 +911,20 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "JoinIn": {
+        "properties": {
+          "invite_code": {
+            "maxLength": 64,
+            "title": "Invite Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite_code"
+        ],
+        "title": "JoinIn",
+        "type": "object"
+      },
       "LapOut": {
         "properties": {
           "compound": {
@@ -1016,6 +1030,172 @@
           "laps"
         ],
         "title": "LapsOut",
+        "type": "object"
+      },
+      "LeagueDetail": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invite_code": {
+            "title": "Invite Code",
+            "type": "string"
+          },
+          "is_owner": {
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "max_members": {
+            "title": "Max Members",
+            "type": "integer"
+          },
+          "member_count": {
+            "title": "Member Count",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/LeagueMemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "season",
+          "invite_code",
+          "is_owner",
+          "member_count",
+          "max_members",
+          "created_at",
+          "members"
+        ],
+        "title": "LeagueDetail",
+        "type": "object"
+      },
+      "LeagueIn": {
+        "properties": {
+          "name": {
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          },
+          "season": {
+            "maximum": 2100.0,
+            "minimum": 1950.0,
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "season"
+        ],
+        "title": "LeagueIn",
+        "type": "object"
+      },
+      "LeagueMemberOut": {
+        "properties": {
+          "is_owner": {
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "joined_at": {
+            "format": "date-time",
+            "title": "Joined At",
+            "type": "string"
+          },
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "team_name",
+          "is_owner",
+          "joined_at"
+        ],
+        "title": "LeagueMemberOut",
+        "type": "object"
+      },
+      "LeagueOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invite_code": {
+            "title": "Invite Code",
+            "type": "string"
+          },
+          "is_owner": {
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "max_members": {
+            "title": "Max Members",
+            "type": "integer"
+          },
+          "member_count": {
+            "title": "Member Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "season",
+          "invite_code",
+          "is_owner",
+          "member_count",
+          "max_members",
+          "created_at"
+        ],
+        "title": "LeagueOut",
         "type": "object"
       },
       "LiveStateOut": {
@@ -2454,6 +2634,199 @@
         "summary": "Driver",
         "tags": [
           "drivers"
+        ]
+      }
+    },
+    "/v1/fantasy/leagues": {
+      "get": {
+        "operationId": "listMyLeagues",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LeagueOut"
+                  },
+                  "title": "Response Listmyleagues",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Leagues",
+        "tags": [
+          "fantasy"
+        ]
+      },
+      "post": {
+        "operationId": "createLeague",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeagueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create League",
+        "tags": [
+          "fantasy"
+        ]
+      }
+    },
+    "/v1/fantasy/leagues/join": {
+      "post": {
+        "operationId": "joinLeague",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Join League",
+        "tags": [
+          "fantasy"
+        ]
+      }
+    },
+    "/v1/fantasy/leagues/{league_id}": {
+      "get": {
+        "operationId": "getLeague",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "league_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "League Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "League",
+        "tags": [
+          "fantasy"
+        ]
+      }
+    },
+    "/v1/fantasy/leagues/{league_id}/members/{user_id}": {
+      "delete": {
+        "operationId": "removeLeagueMember",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "league_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "League Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Member",
+        "tags": [
+          "fantasy"
         ]
       }
     },

@@ -86,3 +86,22 @@ class FantasyScore(IdMixin, Base):
     total: Mapped[int]
     breakdown_json: Mapped[dict[str, Any]] = mapped_column(JSONB)
     scored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class League(IdMixin, Base):
+    __tablename__ = "leagues"
+    name: Mapped[str]
+    owner_user_id: Mapped[str] = mapped_column(index=True)
+    invite_code: Mapped[str] = mapped_column(unique=True)
+    season_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("seasons.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    max_members: Mapped[int] = mapped_column(default=50, server_default=text("50"))
+
+
+class LeagueMember(Base):
+    __tablename__ = "league_members"
+    league_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("leagues.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[str] = mapped_column(primary_key=True, index=True)
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

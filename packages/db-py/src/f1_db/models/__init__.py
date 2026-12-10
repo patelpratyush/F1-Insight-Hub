@@ -6,6 +6,8 @@ from f1_db.models.fantasy import (
     FantasyPrice,
     FantasyScore,
     FantasyTeam,
+    League,
+    LeagueMember,
     ScoringRule,
 )
 from f1_db.models.ops import IngestionRun
@@ -36,6 +38,8 @@ __all__ = [
     "FantasyTeam",
     "IngestionRun",
     "LapRecord",
+    "League",
+    "LeagueMember",
     "PitStop",
     "PredictionRun",
     "Race",
