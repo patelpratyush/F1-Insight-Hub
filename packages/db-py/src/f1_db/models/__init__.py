@@ -12,6 +12,7 @@ from f1_db.models.fantasy import (
     ScoringRule,
 )
 from f1_db.models.news import Article, ArticleSource, ArticleTag, NewsSource
+from f1_db.models.notifications import NotificationOutbox, NotificationPrefs, PushSubscription
 from f1_db.models.ops import IngestionRun
 from f1_db.models.predictions import (
     BacktestResult,
@@ -49,8 +50,11 @@ __all__ = [
     "League",
     "LeagueMember",
     "NewsSource",
+    "NotificationOutbox",
+    "NotificationPrefs",
     "PitStop",
     "PredictionRun",
+    "PushSubscription",
     "Race",
     "RaceSession",
     "RatingSnapshot",
