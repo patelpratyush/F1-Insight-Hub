@@ -1681,6 +1681,174 @@
         "title": "NewsTags",
         "type": "object"
       },
+      "NotificationPrefsIn": {
+        "properties": {
+          "email_enabled": {
+            "title": "Email Enabled",
+            "type": "boolean"
+          },
+          "push_enabled": {
+            "title": "Push Enabled",
+            "type": "boolean"
+          },
+          "quiet_end": {
+            "anyOf": [
+              {
+                "examples": [
+                  "22:00"
+                ],
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet End"
+          },
+          "quiet_start": {
+            "anyOf": [
+              {
+                "examples": [
+                  "22:00"
+                ],
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet Start"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "title": "Timezone",
+            "type": "string"
+          },
+          "topics": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "propertyNames": {
+              "enum": [
+                "session_starting",
+                "race_results",
+                "favorite_driver_news",
+                "fantasy_lock_reminder",
+                "fantasy_scored",
+                "prediction_published"
+              ]
+            },
+            "title": "Topics",
+            "type": "object"
+          },
+          "urgent_override": {
+            "title": "Urgent Override",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email_enabled",
+          "push_enabled",
+          "topics",
+          "timezone",
+          "quiet_start",
+          "quiet_end",
+          "urgent_override"
+        ],
+        "title": "NotificationPrefsIn",
+        "type": "object"
+      },
+      "NotificationPrefsOut": {
+        "properties": {
+          "email_available": {
+            "title": "Email Available",
+            "type": "boolean"
+          },
+          "email_enabled": {
+            "title": "Email Enabled",
+            "type": "boolean"
+          },
+          "push_available": {
+            "title": "Push Available",
+            "type": "boolean"
+          },
+          "push_enabled": {
+            "title": "Push Enabled",
+            "type": "boolean"
+          },
+          "quiet_end": {
+            "anyOf": [
+              {
+                "examples": [
+                  "22:00"
+                ],
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet End"
+          },
+          "quiet_start": {
+            "anyOf": [
+              {
+                "examples": [
+                  "22:00"
+                ],
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet Start"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "title": "Timezone",
+            "type": "string"
+          },
+          "topics": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "propertyNames": {
+              "enum": [
+                "session_starting",
+                "race_results",
+                "favorite_driver_news",
+                "fantasy_lock_reminder",
+                "fantasy_scored",
+                "prediction_published"
+              ]
+            },
+            "title": "Topics",
+            "type": "object"
+          },
+          "urgent_override": {
+            "title": "Urgent Override",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email_enabled",
+          "push_enabled",
+          "topics",
+          "timezone",
+          "quiet_start",
+          "quiet_end",
+          "urgent_override",
+          "email_available",
+          "push_available"
+        ],
+        "title": "NotificationPrefsOut",
+        "type": "object"
+      },
       "PitStopOut": {
         "properties": {
           "duration_ms": {
@@ -1872,6 +2040,62 @@
           "status"
         ],
         "title": "ProcessingOut",
+        "type": "object"
+      },
+      "PushKeys": {
+        "properties": {
+          "auth": {
+            "maxLength": 256,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+={0,2}$",
+            "title": "Auth",
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 256,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+={0,2}$",
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "PushKeys",
+        "type": "object"
+      },
+      "PushSubscribe": {
+        "properties": {
+          "endpoint": {
+            "maxLength": 2048,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/PushKeys"
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "title": "PushSubscribe",
+        "type": "object"
+      },
+      "PushUnsubscribe": {
+        "properties": {
+          "endpoint": {
+            "maxLength": 2048,
+            "title": "Endpoint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint"
+        ],
+        "title": "PushUnsubscribe",
         "type": "object"
       },
       "RaceDetail": {
@@ -2899,6 +3123,19 @@
         "title": "TrackOut",
         "type": "object"
       },
+      "UnsubscribeResult": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "UnsubscribeResult",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -2937,6 +3174,26 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VapidKey": {
+        "properties": {
+          "public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Key"
+          }
+        },
+        "required": [
+          "public_key"
+        ],
+        "title": "VapidKey",
         "type": "object"
       },
       "WeatherOut": {
@@ -4100,6 +4357,175 @@
         "summary": "News",
         "tags": [
           "news"
+        ]
+      }
+    },
+    "/v1/notifications/prefs": {
+      "get": {
+        "operationId": "getNotificationPrefs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPrefsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Prefs",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "operationId": "putNotificationPrefs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPrefsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPrefsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Prefs",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/notifications/push/subscribe": {
+      "delete": {
+        "operationId": "unsubscribePush",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushUnsubscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unsubscribe Push",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "post": {
+        "operationId": "subscribePush",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Subscribe Push",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/notifications/unsubscribe": {
+      "post": {
+        "description": "RFC 8058 one-click: public, token from the form body or ?token=. Always the same\nanswer, so the response never reveals whether a token or user exists.",
+        "operationId": "oneClickUnsubscribe",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsubscribeResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "One Click Unsubscribe",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/notifications/vapid-key": {
+      "get": {
+        "operationId": "getVapidKey",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VapidKey"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Vapid Key",
+        "tags": [
+          "notifications"
         ]
       }
     },

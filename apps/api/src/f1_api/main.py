@@ -28,6 +28,7 @@ from f1_api.routers import (
     me,
     meta,
     news,
+    notifications,
     predictions,
     races,
     search,
@@ -101,4 +102,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(fantasy_admin.router)
     app.include_router(news.router)
     app.include_router(favorites.router)
+    app.include_router(notifications.router)
     return app
