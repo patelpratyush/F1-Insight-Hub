@@ -14,6 +14,7 @@ dependencies = [
   "pyarrow>=26.0.1",
   "numpy>=2.5.5",
   "feedparser>=6.0.14",
+  "pywebpush>=2.5.0",
 ]
 
 [build-system]
