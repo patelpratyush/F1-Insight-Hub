@@ -1,0 +1,26 @@
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { CreateLeagueDialog } from "@/components/fantasy/create-league-dialog";
+import { JoinLeagueForm } from "@/components/fantasy/join-league-form";
+import { LeagueList } from "@/components/fantasy/league-card";
+import { getApi } from "@/lib/api";
+import { auth } from "@/lib/auth";
+import { createLeague, joinLeague } from "./actions";
+
+export default async function LeaguesPage({ searchParams }: { searchParams: Promise<{ join?: string }> }) {
+  const h = await headers();
+  if (!(await auth.api.getSession({ headers: h }))) redirect("/sign-in?next=/fantasy/leagues");
+  const { join } = await searchParams;
+  const { token } = await auth.api.getToken({ headers: h });
+  const { data } = await getApi(token).GET("/v1/fantasy/leagues", { cache: "no-store" });
+  return (
+    <section className="space-y-6">
+      <header className="flex items-end justify-between">
+        <h1 className="font-[var(--font-display)] text-4xl font-bold">Leagues</h1>
+        <CreateLeagueDialog create={createLeague} />
+      </header>
+      <JoinLeagueForm join={joinLeague} initialCode={(join ?? "").slice(0, 20)} />
+      <LeagueList leagues={data ?? []} />
+    </section>
+  );
+}

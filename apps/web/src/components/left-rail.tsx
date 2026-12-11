@@ -10,6 +10,7 @@ export const NAV: { href: string; label: string; prefetch?: false }[] = [
   { href: "/predictions", label: "Predictions" },
   { href: "/strategy", label: "Strategy" },
   { href: "/methodology", label: "Methodology" },
+  { href: "/fantasy", label: "Fantasy", prefetch: false },
 ];
 
 /** Left rail on desktop; the same nav pins to the bottom of the screen on mobile. */
