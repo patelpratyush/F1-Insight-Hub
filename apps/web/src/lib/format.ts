@@ -19,3 +19,12 @@ export function formatLocalDateTime(iso: string, locale?: string, timeZone?: str
     hourCycle: "h23",
   }).format(new Date(iso));
 }
+
+/** "3 h ago" style; future instants (clock skew) read as "just now". */
+export function formatRelativeTime(iso: string, now: Date = new Date()): string {
+  const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
+  return `${Math.floor(minutes / 1440)} d ago`;
+}

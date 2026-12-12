@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Card, Tabs, TabsContent, TabsList, TabsTrigger } from "@f1/ui";
 import { SessionList } from "@/components/calendar-grid";
+import { FavoriteToggle } from "@/components/favorite-toggle";
 import { RaceResults } from "@/components/race-results";
 import { getApi, PUBLIC } from "@/lib/api";
 
@@ -43,6 +44,7 @@ export default async function RacePage({ params }: { params: Params }) {
         {race.circuit ? <p className="text-carbon-200">{race.circuit.name}, {race.circuit.locality}, {race.circuit.country}</p> : null}
         <Link href={`/pit-stops/${race.season}/${race.round}`} className="text-sm text-carbon-200 hover:underline">Pit stops and tyre strategy →</Link>
       </header>
+      <FavoriteToggle kind="race" itemRef={`${race.season}-${race.round}`} label={`${race.name} ${race.season}`} />
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <h2 className="mb-2 text-sm uppercase tracking-widest text-carbon-500">Sessions (your local time)</h2>

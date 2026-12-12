@@ -16,6 +16,11 @@ describe("proxy", () => {
     expect(location.searchParams.get("next")).toBe("/standings");
   });
 
+  it.each(["/favorites", "/settings/notifications"])("protects %s too", (path) => {
+    const res = proxy(new NextRequest(`http://localhost:3000${path}`));
+    expect(new URL(res.headers.get("location") ?? "").searchParams.get("next")).toBe(path);
+  });
+
   it("lets a request with a session cookie through", () => {
     const req = new NextRequest("http://localhost:3000/standings", {
       headers: { cookie: "better-auth.session_token=abc.def" },
