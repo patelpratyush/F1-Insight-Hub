@@ -65,7 +65,9 @@ class JwtVerifier:
                 key,
                 algorithms=["EdDSA", "RS256"],
                 issuer=self.issuer,
-                options={"require": ["exp", "iss", "sub"]},
+                # Better Auth's jwt plugin sets aud to its base URL, the same as the issuer.
+                audience=self.issuer,
+                options={"require": ["exp", "iss", "sub", "aud"]},
             )
         except ProblemError:
             raise

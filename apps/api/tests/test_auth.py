@@ -17,7 +17,14 @@ def key() -> rsa.RSAPrivateKey:
 
 
 def _token(key: rsa.RSAPrivateKey, **over: object) -> str:
-    claims = {"sub": "u1", "email": "a@b.c", "iss": ISSUER, "exp": int(time.time()) + 300, **over}
+    claims = {
+        "sub": "u1",
+        "email": "a@b.c",
+        "iss": ISSUER,
+        "aud": ISSUER,
+        "exp": int(time.time()) + 300,
+    }
+    claims |= over
     return jwt.encode(claims, key, algorithm="RS256", headers={"kid": "k1"})
 
 
@@ -44,6 +51,12 @@ async def _get(key: rsa.RSAPrivateKey, header: str | None) -> int:
 
 async def test_valid_token_ok(key: rsa.RSAPrivateKey) -> None:
     assert await _get(key, f"Bearer {_token(key)}") == 200
+
+
+async def test_better_auth_audience_is_accepted_and_others_rejected(key: rsa.RSAPrivateKey) -> None:
+    # Better Auth's jwt plugin sets aud to its base URL, which is also the issuer.
+    assert await _get(key, f"Bearer {_token(key, aud=ISSUER)}") == 200
+    assert await _get(key, f"Bearer {_token(key, aud='http://other-app')}") == 401
 
 
 async def test_missing_header_401(key: rsa.RSAPrivateKey) -> None:
