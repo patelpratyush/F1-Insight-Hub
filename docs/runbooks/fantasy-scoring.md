@@ -53,11 +53,21 @@
 
 ## Admin
 
-- Admin endpoints need a JWT with `role: "admin"`. The web adds it for users whose email is in
-  `ADMIN_EMAILS` (comma-separated, set on the web service only; empty means no admins). The user
-  must sign out and in (or wait up to 10 minutes for the token to refresh) after a change.
+- Admin endpoints need a JWT with `role: "admin"`. The web adds it only for users whose Better
+  Auth **user id** is in `ADMIN_USER_IDS` (comma-separated; empty means no admins). It is never
+  keyed on email: sign-up does not verify emails, so anyone could register an admin's address.
   Everyone else gets 403. Every admin action writes an `admin_audit` row (who, what, when,
   payload) in the same transaction.
+- **Make someone an admin:**
+  1. Find their user id: signed in, call `GET /v1/me` with their bearer token (`user_id` in the
+     response), or look it up by email in Better Auth's table:
+     `select id from auth."user" where email = '...';`.
+  2. Vercel → the web project → Settings → Environment Variables → set `ADMIN_USER_IDS`
+     (Production) to the comma-separated ids, then redeploy (it is read at runtime by the
+     server, not at build time).
+  3. The user signs out and in again (or waits up to 10 minutes for the token to refresh).
+  To revoke, remove the id and redeploy; existing tokens keep the claim until they expire
+  (10 minutes).
 - **Change the rules for future races:**
   1. `POST /v1/admin/fantasy/rules` with the full rules JSON (same fields as
      `f1_core.fantasy.rules.ScoringRules`, without `version`). Creates the next version,

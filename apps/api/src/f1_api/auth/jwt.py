@@ -14,7 +14,7 @@ from f1_api.errors import ProblemError
 class Principal:
     user_id: str
     email: str | None
-    role: str | None = None  # "admin" when the web's ADMIN_EMAILS allowlist matched
+    role: str | None = None  # "admin" when the web's ADMIN_USER_IDS allowlist matched
 
 
 class JwtVerifier:

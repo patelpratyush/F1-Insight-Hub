@@ -22,7 +22,7 @@ export const auth = betterAuth({
       jwt: {
         issuer: env.BETTER_AUTH_URL,
         expirationTime: "10m",
-        definePayload: ({ user }) => jwtPayload(user, env.ADMIN_EMAILS),
+        definePayload: ({ user }) => jwtPayload(user, env.ADMIN_USER_IDS),
       },
     }),
     nextCookies(),
