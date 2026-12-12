@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from asgi_lifespan import LifespanManager
+from auth_fixtures import headers_for, trusting_verifier
 from f1_api.config import Settings
 from f1_api.main import create_app
 from httpx import ASGITransport, AsyncClient
@@ -52,7 +53,20 @@ async def client(settings: Settings) -> AsyncIterator[AsyncClient]:
         LifespanManager(app),
         AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c,
     ):
+        app.state.verifier = trusting_verifier()  # accepts auth_fixtures.make_token tokens
         yield c
+
+
+@pytest.fixture
+def auth_headers() -> dict[str, str]:
+    headers: dict[str, str] = headers_for()  # a fresh user per test
+    return headers
+
+
+@pytest.fixture
+def other_headers() -> dict[str, str]:
+    headers: dict[str, str] = headers_for()
+    return headers
 
 
 @pytest.fixture(scope="session")

@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { jwt } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { Pool } from "pg";
+import { jwtPayload } from "./admin-claim";
 import { env } from "./env";
 
 export const auth = betterAuth({
@@ -16,5 +17,14 @@ export const auth = betterAuth({
       ? { github: { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET } } : {}),
   },
   rateLimit: { enabled: true, window: 60, max: 30 },
-  plugins: [jwt({ jwt: { issuer: env.BETTER_AUTH_URL, expirationTime: "10m" } }), nextCookies()],
+  plugins: [
+    jwt({
+      jwt: {
+        issuer: env.BETTER_AUTH_URL,
+        expirationTime: "10m",
+        definePayload: ({ user }) => jwtPayload(user, env.ADMIN_USER_IDS),
+      },
+    }),
+    nextCookies(),
+  ],
 });

@@ -15,3 +15,10 @@ def test_predictions_run_on_tuesday_and_task_is_registered() -> None:
     job = next(j for j in WorkerSettings.cron_jobs if j.coroutine is predictions_weekly_task)
     assert job.weekday == {1}
     assert "predictions_task" in {getattr(f, "name", "") for f in WorkerSettings.functions}
+
+
+def test_fantasy_tick_every_5_minutes() -> None:
+    from f1_worker.jobs.fantasy_scoring import tick_fantasy
+
+    job = next(j for j in WorkerSettings.cron_jobs if j.coroutine is tick_fantasy)
+    assert job.minute == set(range(0, 60, 5)) and job.unique is True
