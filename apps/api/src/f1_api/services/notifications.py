@@ -10,26 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from f1_api.schemas.notifications import NotificationPrefsIn, PushSubscribe
 
 MAX_PUSH_SUBSCRIPTIONS = 5
-# The worker POSTs to stored endpoints, so only known push services are accepted (no SSRF).
-# A host matches when it equals one of these or is a subdomain of it. Mirror in the worker.
-PUSH_HOST_SUFFIXES = (
-    "fcm.googleapis.com",
-    "updates.push.services.mozilla.com",
-    "push.services.mozilla.com",
-    "notify.windows.com",
-    "push.apple.com",
-)
 
 
 class PushLimitError(Exception):
     pass
-
-
-def push_host_allowed(host: str, extra_hosts: list[str]) -> bool:
-    host = host.lower().rstrip(".")
-    return host in extra_hosts or any(
-        host == s or host.endswith("." + s) for s in PUSH_HOST_SUFFIXES
-    )
 
 
 def _hhmm(t: time | None) -> str | None:

@@ -1,33 +1,15 @@
 """Web push with VAPID. Endpoints are user-supplied, so only known push services are
-contacted (SSRF guard; the API applies the same list on subscribe)."""
+contacted (SSRF guard shared with the api: f1_core.notifications.push)."""
 
 import json
 from typing import Any
-from urllib.parse import urlsplit
 
 import aiohttp
+from f1_core.notifications.push import canonical_push_endpoint
 from f1_db.models import PushSubscription
 from pywebpush import WebPushException, webpush_async
 
 from f1_worker.delivery import SendError
-
-PUSH_HOST_SUFFIXES = (
-    "fcm.googleapis.com",
-    "updates.push.services.mozilla.com",
-    "push.services.mozilla.com",
-    "notify.windows.com",
-    "push.apple.com",
-)
-
-
-def push_host_allowed(endpoint: str, extra_hosts: tuple[str, ...] = ()) -> bool:
-    parts = urlsplit(endpoint)
-    host = (parts.hostname or "").lower()
-    if parts.scheme != "https" or not host:
-        return False
-    return host in extra_hosts or any(
-        host == s or host.endswith("." + s) for s in PUSH_HOST_SUFFIXES
-    )
 
 
 class WebPushSender:
@@ -35,12 +17,15 @@ class WebPushSender:
         self.private_key, self.subject, self.extra_hosts = private_key, subject, extra_hosts
 
     async def send(self, sub: PushSubscription, payload: dict[str, Any]) -> None:
-        if not push_host_allowed(sub.endpoint, self.extra_hosts):
-            raise SendError("push host not allowed", gone=True)
+        # Re-check with the api's canonicaliser: never POST to a URL that would not be stored
+        # today (rows from before a rule change, or a parser differential).
+        endpoint = canonical_push_endpoint(sub.endpoint, self.extra_hosts)
+        if endpoint is None:
+            raise SendError("push endpoint not allowed", permanent=True)
         try:
             await webpush_async(
                 subscription_info={
-                    "endpoint": sub.endpoint,
+                    "endpoint": endpoint,
                     "keys": {"p256dh": sub.p256dh, "auth": sub.auth},
                 },
                 data=json.dumps(payload),

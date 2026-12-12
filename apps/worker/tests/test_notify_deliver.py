@@ -13,7 +13,7 @@ from f1_core.notifications.render import RenderedMessage
 from f1_db.models import NotificationOutbox, NotificationPrefs, PushSubscription
 from f1_worker.delivery import SendError
 from f1_worker.delivery.email_resend import ResendEmailSender
-from f1_worker.delivery.webpush import push_host_allowed
+from f1_worker.delivery.webpush import WebPushSender
 from f1_worker.jobs.notify_deliver import deliver_pending
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -274,18 +274,18 @@ async def test_resend_errors_classified(status: int, permanent: bool) -> None:
 
 
 @pytest.mark.parametrize(
-    ("endpoint", "ok"),
+    "endpoint",
     [
-        ("https://fcm.googleapis.com/fcm/send/x", True),
-        ("https://updates.push.services.mozilla.com/wpush/v2/x", True),
-        ("https://web.push.apple.com/x", True),
-        ("https://wns2-par02p.notify.windows.com/w/?token=x", True),
-        ("https://evil.com/fcm.googleapis.com", False),
-        ("https://fcm.googleapis.com.evil.com/x", False),
-        ("http://fcm.googleapis.com/x", False),
-        ("https://169.254.169.254/latest", False),
+        "https://fcm.googleapis.com\\@evil.internal/x",
+        "https://user@fcm.googleapis.com/x",
+        "https://127.0.0.1/x",
+        "https://fcm.googleapis.com:8443/x",
+        "https://evil.com/fcm.googleapis.com",
     ],
 )
-def test_push_host_allowlist(endpoint: str, ok: bool) -> None:
-    assert push_host_allowed(endpoint) is ok
-    assert push_host_allowed("https://push.test.local/x", extra_hosts=("push.test.local",))
+async def test_webpush_refuses_disallowed_endpoint_without_network(endpoint: str) -> None:
+    sender = WebPushSender("unused-key", "mailto:ops@example.com")
+    sub = PushSubscription(user_id="u1", endpoint=endpoint, p256dh="k", auth="a")
+    with pytest.raises(SendError) as err:
+        await sender.send(sub, {"title": "t"})
+    assert err.value.permanent and not err.value.gone  # failed, no retry, row kept for audit

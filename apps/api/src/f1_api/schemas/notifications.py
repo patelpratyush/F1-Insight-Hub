@@ -1,10 +1,9 @@
 from functools import cache
 from typing import Annotated, Self
-from urllib.parse import urlsplit
 from zoneinfo import available_timezones
 
 from f1_core.notifications.events import EventType
-from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 HHMM = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", examples=["22:00"])]
 B64Url = Annotated[str, Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-9_-]+={0,2}$")]
@@ -13,13 +12,6 @@ B64Url = Annotated[str, Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-
 @cache
 def _timezones() -> frozenset[str]:
     return frozenset(available_timezones())
-
-
-def _https_url(v: str) -> str:
-    parts = urlsplit(v)
-    if parts.scheme != "https" or not parts.hostname or any(c.isspace() for c in v):
-        raise ValueError("endpoint must be an https URL with a host")
-    return v
 
 
 class NotificationPrefsIn(BaseModel):
@@ -56,7 +48,8 @@ class PushKeys(BaseModel):
 
 
 class PushSubscribe(BaseModel):
-    endpoint: Annotated[str, Field(max_length=2048), AfterValidator(_https_url)]
+    # Checked and canonicalised by canonical_push_endpoint in the router (needs settings).
+    endpoint: str = Field(max_length=2048)
     keys: PushKeys
 
 

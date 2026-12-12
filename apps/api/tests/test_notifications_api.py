@@ -168,6 +168,12 @@ async def test_invalid_prefs_are_422(
         "https://fcm.googleapis.com.evil.com/x",
         "https://169.254.169.254/latest",
         "https://fcm.googleapis.com/" + "a" * 2048,
+        # parser differentials (SSRF): rejected outright
+        "https://fcm.googleapis.com\\@evil.internal/x",
+        "https://user@fcm.googleapis.com/x",
+        "https://fcm.googleapis.com%2f@evil/x",
+        "https://127.0.0.1/x",
+        "https://fcm.googleapis.com:8443/x",
     ],
 )
 async def test_bad_endpoint_is_422(
@@ -208,6 +214,21 @@ async def test_known_push_hosts_are_accepted(
         "/v1/notifications/push/subscribe", headers=user_headers("u1"), json=sub(endpoint)
     )
     assert r.status_code == 204
+
+
+async def test_endpoint_is_stored_canonical_and_unsubscribe_matches(
+    nclient: AsyncClient, user_headers: Headers, pg_url: str
+) -> None:
+    url = "/v1/notifications/push/subscribe"
+    h = user_headers("u1")
+    raw = "https://FCM.googleapis.com:443/fcm/send/AbC#frag"
+    assert (await nclient.post(url, headers=h, json=sub(raw))).status_code == 204
+    rows = await _sql(pg_url, "select endpoint from push_subscriptions")
+    assert [tuple(x) for x in rows] == [("https://fcm.googleapis.com/fcm/send/AbC",)]
+    assert (
+        await nclient.request("DELETE", url, headers=h, json={"endpoint": raw})
+    ).status_code == 204
+    assert await _sql(pg_url, "select endpoint from push_subscriptions") == []
 
 
 async def test_subscribe_is_idempotent_and_moves_between_users(

@@ -1,8 +1,9 @@
 from typing import Annotated
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs
 
 from f1_core.notifications.events import EVENT_TYPES
 from f1_core.notifications.preferences import verify_unsubscribe
+from f1_core.notifications.push import canonical_push_endpoint
 from fastapi import APIRouter, Depends, Request, Response
 
 from f1_api.auth.jwt import Principal, current_principal
@@ -22,7 +23,6 @@ from f1_api.services.notifications import (
     MAX_PUSH_SUBSCRIPTIONS,
     NotificationsService,
     PushLimitError,
-    push_host_allowed,
 )
 
 router = APIRouter(
@@ -67,10 +67,15 @@ async def put_prefs(
 
 @router.post("/push/subscribe", status_code=204, operation_id="subscribePush")
 async def subscribe_push(db: DbSession, user: User, cfg: Cfg, body: PushSubscribe) -> Response:
-    if not push_host_allowed(urlsplit(body.endpoint).hostname or "", cfg.push_extra_hosts):
+    # The worker POSTs to stored endpoints: store only the canonical form of a known push
+    # service URL, so api and worker parse the same string the same way (SSRF guard).
+    endpoint = canonical_push_endpoint(body.endpoint, tuple(cfg.push_extra_hosts))
+    if endpoint is None:
         raise ProblemError(422, "Validation error", "endpoint is not a known push service")
     try:
-        await NotificationsService(db).subscribe(user.user_id, body)
+        await NotificationsService(db).subscribe(
+            user.user_id, body.model_copy(update={"endpoint": endpoint})
+        )
     except PushLimitError as exc:
         raise ProblemError(
             409, "Conflict", f"At most {MAX_PUSH_SUBSCRIPTIONS} push subscriptions"
@@ -79,8 +84,9 @@ async def subscribe_push(db: DbSession, user: User, cfg: Cfg, body: PushSubscrib
 
 
 @router.delete("/push/subscribe", status_code=204, operation_id="unsubscribePush")
-async def unsubscribe_push(db: DbSession, user: User, body: PushUnsubscribe) -> Response:
-    await NotificationsService(db).unsubscribe(user.user_id, body.endpoint)
+async def unsubscribe_push(db: DbSession, user: User, cfg: Cfg, body: PushUnsubscribe) -> Response:
+    endpoint = canonical_push_endpoint(body.endpoint, tuple(cfg.push_extra_hosts))
+    await NotificationsService(db).unsubscribe(user.user_id, endpoint or body.endpoint)
     return Response(status_code=204)
 
 
