@@ -14,6 +14,7 @@ from f1_api.errors import ProblemError
 class Principal:
     user_id: str
     email: str | None
+    role: str | None = None  # "admin" when the web's ADMIN_EMAILS allowlist matched
 
 
 class JwtVerifier:
@@ -73,7 +74,12 @@ class JwtVerifier:
             raise
         except Exception as exc:
             raise unauthorized from exc
-        return Principal(user_id=str(claims["sub"]), email=claims.get("email"))
+        role = claims.get("role")
+        return Principal(
+            user_id=str(claims["sub"]),
+            email=claims.get("email"),
+            role=role if isinstance(role, str) else None,
+        )
 
 
 def current_principal(request: Request) -> Principal:
@@ -83,3 +89,11 @@ def current_principal(request: Request) -> Principal:
         raise ProblemError(401, "Unauthorized", "Missing bearer token")
     verifier: JwtVerifier = request.app.state.verifier
     return verifier.verify(token)
+
+
+def admin_principal(request: Request) -> Principal:
+    """The caller, who must carry the `admin` role claim (403 otherwise)."""
+    principal = current_principal(request)
+    if principal.role != "admin":
+        raise ProblemError(403, "Forbidden", "Admin role required")
+    return principal

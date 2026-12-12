@@ -9,6 +9,8 @@ const schema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GITHUB_CLIENT_ID: z.string().optional(),
   GITHUB_CLIENT_SECRET: z.string().optional(),
+  // Comma-separated emails whose JWTs carry role=admin (fantasy admin). Empty = no admins.
+  ADMIN_EMAILS: z.string().optional(),
 });
 
 export const env = schema.parse(process.env);

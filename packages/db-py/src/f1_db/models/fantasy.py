@@ -105,3 +105,15 @@ class LeagueMember(Base):
     )
     user_id: Mapped[str] = mapped_column(primary_key=True, index=True)
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AdminAudit(IdMixin, Base):
+    """Append-only record of every admin action: who, what, when, payload."""
+
+    __tablename__ = "admin_audit"
+    actor_user_id: Mapped[str]
+    action: Mapped[str]
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )

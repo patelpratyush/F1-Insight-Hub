@@ -38,6 +38,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/fantasy/rescore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rescore */
+        post: operations["rescoreFantasyRace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/fantasy/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Rules */
+        post: operations["createScoringRules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/fantasy/rules/{version}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate */
+        post: operations["activateScoringRules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/calendar": {
         parameters: {
             query?: never;
@@ -1148,6 +1199,21 @@ export interface components {
             /** Sessions */
             sessions: components["schemas"]["SessionOut"][];
         };
+        /** RescoreIn */
+        RescoreIn: {
+            /**
+             * Race Id
+             * Format: uuid
+             */
+            race_id: string;
+            /** Rules Version */
+            rules_version: number;
+        };
+        /** RescoreOut */
+        RescoreOut: {
+            /** Queued */
+            queued: boolean;
+        };
         /** ResultRow */
         ResultRow: {
             driver: components["schemas"]["DriverRef"];
@@ -1162,6 +1228,39 @@ export interface components {
             team: components["schemas"]["TeamRef"];
             /** Time Ms */
             time_ms: number | null;
+        };
+        /**
+         * RulesIn
+         * @description Mirrors f1_core.fantasy.rules.ScoringRules (minus the version the server assigns).
+         */
+        RulesIn: {
+            /** Captain Multiplier */
+            captain_multiplier: number;
+            /** Constructor Both Points Bonus */
+            constructor_both_points_bonus: number;
+            /** Dnf */
+            dnf: number;
+            /** Dns */
+            dns: number;
+            /** Fastest Lap */
+            fastest_lap: number;
+            /** Position Gained */
+            position_gained: number;
+            /** Position Lost */
+            position_lost: number;
+            /** Qualifying Points */
+            qualifying_points: number[];
+            /** Race Points */
+            race_points: number[];
+            /** Sprint Points */
+            sprint_points: number[];
+        };
+        /** RulesVersionOut */
+        RulesVersionOut: {
+            /** Active */
+            active: boolean;
+            /** Version */
+            version: number;
         };
         /** SearchHit */
         SearchHit: {
@@ -1473,6 +1572,103 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    rescoreFantasyRace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescoreIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RescoreOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createScoringRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesVersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activateScoringRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesVersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

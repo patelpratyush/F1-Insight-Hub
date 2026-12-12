@@ -362,3 +362,24 @@ async def test_tick_snapshots_at_lock_then_scores_and_reprices(
             (await s.execute(select(FantasyPrice).where(FantasyPrice.round == 2))).scalars().all()
         )
     assert n == 9
+
+
+async def test_rescore_task_writes_requested_version_without_touching_old(
+    session_factory: Factory, world: World
+) -> None:
+    from f1_worker.settings import WorkerSettings, rescore_task
+
+    await make_team(session_factory, world, "u1")
+    await snapshot_picks_at_lock(session_factory, world.race_id)
+    await score_race(session_factory, world.race_id)
+    async with session_factory() as s:
+        v1 = (await s.execute(select(ScoringRule).where(ScoringRule.version == 1))).scalar_one()
+        s.add(ScoringRule(version=2, rules_json={**v1.rules_json, "captain_multiplier": 3}))
+        await s.commit()
+    ctx = {"session_factory": session_factory}
+    assert await rescore_task(ctx, str(world.race_id), 2) == 1  # inactive versions too
+    assert await rescore_task(ctx, str(world.race_id), 2) == 0
+    old, new = await scores(session_factory)
+    assert (old.rules_version, old.total) == (1, 234)
+    assert (new.rules_version, new.total) == (2, 234 + 35)
+    assert any(getattr(f, "coroutine", f) is rescore_task for f in WorkerSettings.functions)

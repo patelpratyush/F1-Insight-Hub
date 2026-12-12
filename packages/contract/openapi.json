@@ -1774,6 +1774,39 @@
         "title": "RaceSummary",
         "type": "object"
       },
+      "RescoreIn": {
+        "properties": {
+          "race_id": {
+            "format": "uuid",
+            "title": "Race Id",
+            "type": "string"
+          },
+          "rules_version": {
+            "minimum": 1.0,
+            "title": "Rules Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "race_id",
+          "rules_version"
+        ],
+        "title": "RescoreIn",
+        "type": "object"
+      },
+      "RescoreOut": {
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "RescoreOut",
+        "type": "object"
+      },
       "ResultRow": {
         "properties": {
           "driver": {
@@ -1834,6 +1867,119 @@
           "team"
         ],
         "title": "ResultRow",
+        "type": "object"
+      },
+      "RulesIn": {
+        "additionalProperties": false,
+        "description": "Mirrors f1_core.fantasy.rules.ScoringRules (minus the version the server assigns).",
+        "properties": {
+          "captain_multiplier": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Captain Multiplier",
+            "type": "integer"
+          },
+          "constructor_both_points_bonus": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Constructor Both Points Bonus",
+            "type": "integer"
+          },
+          "dnf": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Dnf",
+            "type": "integer"
+          },
+          "dns": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Dns",
+            "type": "integer"
+          },
+          "fastest_lap": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Fastest Lap",
+            "type": "integer"
+          },
+          "position_gained": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Position Gained",
+            "type": "integer"
+          },
+          "position_lost": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Position Lost",
+            "type": "integer"
+          },
+          "qualifying_points": {
+            "items": {
+              "maximum": 100.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Qualifying Points",
+            "type": "array"
+          },
+          "race_points": {
+            "items": {
+              "maximum": 100.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Race Points",
+            "type": "array"
+          },
+          "sprint_points": {
+            "items": {
+              "maximum": 100.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Sprint Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "race_points",
+          "qualifying_points",
+          "position_gained",
+          "position_lost",
+          "fastest_lap",
+          "dnf",
+          "dns",
+          "sprint_points",
+          "constructor_both_points_bonus",
+          "captain_multiplier"
+        ],
+        "title": "RulesIn",
+        "type": "object"
+      },
+      "RulesVersionOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "active"
+        ],
+        "title": "RulesVersionOut",
         "type": "object"
       },
       "SearchHit": {
@@ -2659,6 +2805,131 @@
         "summary": "Readyz",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/v1/admin/fantasy/rescore": {
+      "post": {
+        "operationId": "rescoreFantasyRace",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescoreIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RescoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rescore",
+        "tags": [
+          "fantasy-admin"
+        ]
+      }
+    },
+    "/v1/admin/fantasy/rules": {
+      "post": {
+        "operationId": "createScoringRules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesVersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Rules",
+        "tags": [
+          "fantasy-admin"
+        ]
+      }
+    },
+    "/v1/admin/fantasy/rules/{version}/activate": {
+      "post": {
+        "operationId": "activateScoringRules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesVersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activate",
+        "tags": [
+          "fantasy-admin"
         ]
       }
     },
