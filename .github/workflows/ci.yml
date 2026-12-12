@@ -83,7 +83,7 @@ jobs:
       # Recorded upstream fixture: deterministic, no dependency on the live Jolpica API.
       - run: uv run python apps/worker/scripts/seed_standings.py --fixture apps/worker/tests/fixtures/driver_standings_2025.json
       - run: uv run python apps/worker/scripts/seed_browse.py --fixtures apps/worker/tests/fixtures
-      - run: uv run python apps/worker/scripts/seed_fantasy.py
+      - run: uv run python apps/worker/scripts/seed_fantasy.py --season 2024
       - run: >
           docker run -d --name s3 -p 9000:9000 -e AWS_ACCESS_KEY_ID=minio -e AWS_SECRET_ACCESS_KEY=minio12345
           chrislusf/seaweedfs:4.53 mini -dir=/data -s3.port=9000 -bucket=f1-telemetry

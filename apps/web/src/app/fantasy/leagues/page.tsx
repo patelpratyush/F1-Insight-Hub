@@ -7,17 +7,22 @@ import { getApi } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { createLeague, joinLeague } from "./actions";
 
-export default async function LeaguesPage({ searchParams }: { searchParams: Promise<{ join?: string }> }) {
+export default async function LeaguesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ join?: string; season?: string }>;
+}) {
   const h = await headers();
   if (!(await auth.api.getSession({ headers: h }))) redirect("/sign-in?next=/fantasy/leagues");
-  const { join } = await searchParams;
+  const { join, season } = await searchParams;
+  const year = season && /^\d{4}$/.test(season) ? Number(season) : new Date().getUTCFullYear();
   const { token } = await auth.api.getToken({ headers: h });
   const { data } = await getApi(token).GET("/v1/fantasy/leagues", { cache: "no-store" });
   return (
     <section className="space-y-6">
       <header className="flex items-end justify-between">
         <h1 className="font-[var(--font-display)] text-4xl font-bold">Leagues</h1>
-        <CreateLeagueDialog create={createLeague} />
+        <CreateLeagueDialog create={createLeague.bind(null, year)} />
       </header>
       <JoinLeagueForm join={joinLeague} initialCode={(join ?? "").slice(0, 20)} />
       <LeagueList leagues={data ?? []} />

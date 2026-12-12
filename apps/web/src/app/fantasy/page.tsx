@@ -5,10 +5,11 @@ import { Leaderboard } from "@/components/fantasy/leaderboard";
 import { getApi } from "@/lib/api";
 import { auth } from "@/lib/auth";
 
-export default async function FantasyPage() {
+export default async function FantasyPage({ searchParams }: { searchParams: Promise<{ season?: string }> }) {
   const h = await headers();
   if (!(await auth.api.getSession({ headers: h }))) redirect("/sign-in?next=/fantasy");
-  const year = new Date().getUTCFullYear();
+  const { season } = await searchParams;
+  const year = season && /^\d{4}$/.test(season) ? Number(season) : new Date().getUTCFullYear();
   const { token } = await auth.api.getToken({ headers: h });
   const { data: board } = await getApi(token).GET("/v1/fantasy/leaderboard", {
     params: { query: { season: year } },

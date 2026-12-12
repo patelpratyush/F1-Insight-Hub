@@ -1,7 +1,11 @@
-"""Seed an open fantasy round for the current UTC year (e2e and local dev only): 8 drivers,
-4 teams, two races whose qualifying is a week away, and round 1 prices. Idempotent; reruns
-push the sessions back into the future. Do not run against production."""
+"""Seed an open fantasy round (e2e and local dev only): 8 drivers, 4 teams, two races whose
+qualifying is a week away, and round 1 prices. Idempotent; reruns push the sessions back into
+the future. Do not run against production.
 
+`--season` defaults to the current UTC year. The CI e2e job uses an earlier season (2024) so
+the fixture season (2025) stays the latest one with races, which the browse pages rely on."""
+
+import argparse
 import asyncio
 import os
 from datetime import UTC, date, datetime, timedelta
@@ -29,8 +33,10 @@ DRIVERS = {
 TEAM_PRICES = {"e2e_red": 280, "e2e_blue": 220, "e2e_green": 120, "e2e_gold": 90}
 
 
-async def main() -> int:
-    year = datetime.now(UTC).year
+async def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--season", type=int, default=datetime.now(UTC).year)
+    year = parser.parse_args(argv).season
     engine = make_engine(os.environ["DATABASE_URL"])
     try:
         async with make_session_factory(engine)() as s:

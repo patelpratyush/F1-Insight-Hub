@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Needs `apps/worker/scripts/seed_fantasy.py` (an open round with e2e_* drivers and prices).
+// Needs `apps/worker/scripts/seed_fantasy.py --season 2024` (an open round with e2e_* drivers
+// and prices). An earlier season than the browse fixtures (2025) keeps those pages unaffected.
+const SEASON = 2024;
 const PICKS = ["Di Draft", "Ed Esses", "Fi Flag", "Gus Grid", "Hal Hairpin", "Verde", "Aurum"];
 
 async function signUp(page: Page, name: string) {
@@ -13,7 +15,7 @@ async function signUp(page: Page, name: string) {
 }
 
 async function buildTeam(page: Page, teamName: string) {
-  await page.goto("/fantasy/team");
+  await page.goto(`/fantasy/team?season=${SEASON}`);
   for (const pick of PICKS) await page.getByRole("button", { name: new RegExp(`^${pick},`) }).click();
   await page.getByRole("radio", { name: "Captain Di Draft" }).check();
   await page.getByLabel("Team name").fill(teamName);
@@ -31,7 +33,7 @@ test("two users build teams and meet on a league leaderboard", async ({ page, br
   await signUp(page, "Alice Fantasy");
   await buildTeam(page, alphaTeam);
 
-  await page.goto("/fantasy/leagues");
+  await page.goto(`/fantasy/leagues?season=${SEASON}`);
   await page.getByRole("button", { name: "Create league" }).click();
   await page.getByLabel("League name").fill(`League ${suffix}`);
   await page.getByRole("button", { name: "Create", exact: true }).click();
@@ -44,7 +46,7 @@ test("two users build teams and meet on a league leaderboard", async ({ page, br
   const bobPage = await bob.newPage();
   await signUp(bobPage, "Bob Fantasy");
   // Messy input is normalised before it is sent.
-  await bobPage.goto("/fantasy/leagues");
+  await bobPage.goto(`/fantasy/leagues?season=${SEASON}`);
   await bobPage.getByLabel("Invite code").fill(` ${code.slice(0, 4).toLowerCase()}-${code.slice(4)} `);
   await bobPage.getByRole("button", { name: "Join league" }).click();
   await expect(bobPage).toHaveURL(leagueUrl);
@@ -63,7 +65,7 @@ test("two users build teams and meet on a league leaderboard", async ({ page, br
 
 test("a wrong invite code gets the generic error", async ({ page }) => {
   await signUp(page, "Carol Fantasy");
-  await page.goto("/fantasy/leagues");
+  await page.goto(`/fantasy/leagues?season=${SEASON}`);
   await expect(page.getByText("You are not in any leagues yet")).toBeVisible();
   await page.getByLabel("Invite code").fill("ZZZZZZZZ");
   await page.getByRole("button", { name: "Join league" }).click();

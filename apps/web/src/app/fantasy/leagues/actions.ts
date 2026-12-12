@@ -22,11 +22,9 @@ async function userApi() {
 
 const problem = (error: unknown) => (error ?? {}) as Problem;
 
-export async function createLeague(name: string): Promise<CreateResult> {
+export async function createLeague(season: number, name: string): Promise<CreateResult> {
   const api = await userApi();
-  const { data, error } = await api.POST("/v1/fantasy/leagues", {
-    body: { name, season: new Date().getUTCFullYear() },
-  });
+  const { data, error } = await api.POST("/v1/fantasy/leagues", { body: { name, season } });
   if (data) redirect(`/fantasy/leagues/${data.id}`);
   const p = problem(error);
   return { ok: false, code: p.code ?? null, detail: p.detail ?? null };
