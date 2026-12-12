@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { submitAuth } from "./auth-helpers";
+
 // Needs `apps/worker/scripts/seed_fantasy.py --season 2024` (an open round with e2e_* drivers
 // and prices). An earlier season than the browse fixtures (2025) keeps those pages unaffected.
 const SEASON = 2024;
@@ -10,7 +12,7 @@ async function signUp(page: Page, name: string) {
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Email").fill(`e2e-fantasy-${name.split(" ")[0]}-${Date.now()}@example.com`);
   await page.getByLabel("Password").fill("correct-horse-battery");
-  await page.getByRole("button", { name: "Sign up" }).click();
+  await submitAuth(page, "Sign up");
   await expect(page).toHaveURL(/\/standings/);
 }
 
