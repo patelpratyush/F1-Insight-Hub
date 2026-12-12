@@ -5,7 +5,7 @@
   --color-carbon-900: #121216;
   --color-carbon-800: #1a1a1f;
   --color-carbon-700: #26262d;
-  --color-carbon-500: #5c5c68;
+  --color-carbon-500: #8a8a96; /* muted text: >= 4.5:1 on carbon-800/900/950 (WCAG AA) */
   --color-carbon-200: #d4d4dc;
   --color-carbon-50: #f5f5f7;
   --color-brand: #e10600;

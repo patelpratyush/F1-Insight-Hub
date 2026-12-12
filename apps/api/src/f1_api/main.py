@@ -15,6 +15,7 @@ from f1_api.config import Settings, get_settings
 from f1_api.errors import install_error_handlers
 from f1_api.logging_setup import configure_logging
 from f1_api.middleware.request_id import RequestIdMiddleware
+from f1_api.middleware.security_headers import SecurityHeadersMiddleware
 from f1_api.routers import (
     calendar,
     drivers,
@@ -81,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware, hsts=cfg.environment == "production")
     install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(standings.router)

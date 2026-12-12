@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { submitAuth } from "./auth-helpers";
 
 test("favorite a driver and persist notification settings", async ({ page, context, baseURL }) => {
   await context.grantPermissions(["notifications"], { origin: baseURL ?? "http://localhost:3000" });
@@ -6,7 +7,7 @@ test("favorite a driver and persist notification settings", async ({ page, conte
   await page.getByLabel("Name").fill("E2E Notify");
   await page.getByLabel("Email").fill(`e2e-notify-${Date.now()}@example.com`);
   await page.getByLabel("Password").fill("correct-horse-battery");
-  await page.getByRole("button", { name: "Sign up" }).click();
+  await submitAuth(page, "Sign up");
   await expect(page).toHaveURL(/\/standings/);
 
   await page.goto("/drivers/norris");
@@ -45,7 +46,7 @@ test("favorite a driver and persist notification settings", async ({ page, conte
 
 test("anonymous favorite button sends to sign-in with next", async ({ page }) => {
   await page.goto("/drivers/norris");
-  await page.getByRole("link", { name: /Favorite/ }).click();
+  await page.getByRole("main").getByRole("link", { name: /Favorite/ }).click();
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fdrivers%2Fnorris/);
 });
 

@@ -1,0 +1,57 @@
+name: nightly
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  zap-baseline:
+    # No staging environment yet (cost-free): set the repo variable STAGING_URL to enable.
+    if: ${{ vars.STAGING_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: ${{ vars.STAGING_URL }}
+          fail_action: true
+          allow_issue_writing: false
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - run: uv export --all-packages --frozen --no-hashes --no-emit-workspace -o requirements-audit.txt
+      - run: uvx pip-audit --strict -r requirements-audit.txt
+  pnpm-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod --audit-level high
+  trivy:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        image: [api, worker]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f infra/docker/${{ matrix.image }}.Dockerfile -t f1-${{ matrix.image }}:scan .
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: f1-${{ matrix.image }}:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+  upstream-canary:
+    # Calls Jolpica and OpenF1 once and runs the real parsers: catches upstream schema drift.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - run: uv sync --all-packages --frozen
+      - run: uv run python apps/worker/scripts/upstream_canary.py
