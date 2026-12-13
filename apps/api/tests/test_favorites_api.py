@@ -1,10 +1,13 @@
 import asyncio
 from collections.abc import Callable
+from types import SimpleNamespace
 
+import f1_api.middleware.rate_limit as rate_limit_mod
 import pytest
 from f1_db.models import Favorite
 from f1_db.session import make_engine, make_session_factory
 from httpx import AsyncClient
+from redis.asyncio import Redis
 from seed import YEAR, SeedIds, seed_season
 from sqlalchemy import text
 
@@ -159,3 +162,27 @@ async def test_concurrent_puts_cannot_pass_the_cap(
         n = await s.scalar(text("select count(*) from favorites where user_id = 'u1'"))
     await engine.dispose()
     assert n == 100
+
+
+async def test_rate_limit_is_per_route_not_per_concrete_url(
+    client: AsyncClient,
+    user_headers: Headers,
+    seeded: SeedIds,
+    redis_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    redis = Redis.from_url(redis_url)
+    await redis.flushdb()  # other tests in this minute share the route bucket
+    # one fixed window, so a minute boundary mid-test cannot reset the bucket
+    monkeypatch.setattr(rate_limit_mod, "time", SimpleNamespace(time=lambda: 1_800_000_000.0))
+    try:
+        h = user_headers("u1")
+        codes = [
+            (await client.put(f"/v1/favorites/driver/r{i}", headers=h)).status_code
+            for i in range(121)
+        ]
+        assert codes[:120] == [404] * 120
+        assert codes[120] == 429
+    finally:
+        await redis.flushdb()
+        await redis.aclose()
