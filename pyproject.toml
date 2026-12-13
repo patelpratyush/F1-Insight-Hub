@@ -46,7 +46,7 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # api test helper imported by bare name (tests are not a package); seed.py is still checked.
-module = ["seed", "seed_telemetry", "run_backtest"]  # worker scripts reused by tests
+module = ["seed", "seed_telemetry", "run_backtest", "auth_fixtures"]  # worker scripts and test helpers reused by tests
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

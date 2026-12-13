@@ -40,6 +40,14 @@ describe("proxy", () => {
     expect(csp).toContain("frame-ancestors 'none'");
   });
 
+  it("protects every /fantasy page", () => {
+    for (const path of ["/fantasy", "/fantasy/team", "/fantasy/leagues/abc"]) {
+      const location = new URL(proxy(new NextRequest(`http://localhost:3000${path}`)).headers.get("location") ?? "");
+      expect(location.pathname).toBe("/sign-in");
+      expect(location.searchParams.get("next")).toBe(path);
+    }
+  });
+
   it("runs on pages but skips static assets", () => {
     const [matcher] = config.matcher;
     expect(matcher).toContain("_next/static");

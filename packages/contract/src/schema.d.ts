@@ -38,6 +38,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/fantasy/rescore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rescore */
+        post: operations["rescoreFantasyRace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/fantasy/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Rules */
+        post: operations["createScoringRules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/fantasy/rules/{version}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate */
+        post: operations["activateScoringRules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/calendar": {
         parameters: {
             query?: never;
@@ -64,6 +115,127 @@ export interface paths {
         };
         /** Driver */
         get: operations["getDriver"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/fantasy/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Leaderboard */
+        get: operations["getFantasyLeaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/fantasy/leagues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Leagues */
+        get: operations["listMyLeagues"];
+        put?: never;
+        /** Create League */
+        post: operations["createLeague"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/fantasy/leagues/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Join League */
+        post: operations["joinLeague"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/fantasy/leagues/{league_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** League */
+        get: operations["getLeague"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/fantasy/leagues/{league_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Member */
+        delete: operations["removeLeagueMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/fantasy/me/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Team */
+        get: operations["getMyFantasyTeam"];
+        /** Save Team */
+        put: operations["saveMyFantasyTeam"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/fantasy/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Prices */
+        get: operations["getFantasyPrices"];
         put?: never;
         post?: never;
         delete?: never;
@@ -688,6 +860,21 @@ export interface components {
             /** Tyre Age Laps */
             tyre_age_laps: number | null;
         };
+        /** FantasyTeamState */
+        FantasyTeamState: {
+            /** Budget */
+            budget: number;
+            /** Locked */
+            locked: boolean;
+            /** Locks At */
+            locks_at: string | null;
+            prices: components["schemas"]["PricesOut"];
+            /** Round */
+            round: number | null;
+            /** Season */
+            season: number;
+            team: components["schemas"]["TeamOut"] | null;
+        };
         /** FreshnessOut */
         FreshnessOut: {
             /** Job */
@@ -701,6 +888,11 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** JoinIn */
+        JoinIn: {
+            /** Invite Code */
+            invite_code: string;
         };
         /** LapOut */
         LapOut: {
@@ -731,6 +923,118 @@ export interface components {
              * @constant
              */
             status: "ready";
+        };
+        /** Leaderboard */
+        Leaderboard: {
+            /** Entries */
+            entries: components["schemas"]["LeaderboardEntry"][];
+            me: components["schemas"]["LeaderboardEntry"] | null;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Scope */
+            scope: string;
+            /** Season */
+            season: number;
+            /** Total Entries */
+            total_entries: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** LeaderboardEntry */
+        LeaderboardEntry: {
+            /** Last Round */
+            last_round: number | null;
+            /** Rank */
+            rank: number;
+            /** Team Name */
+            team_name: string;
+            /** Total */
+            total: number;
+            /**
+             * Trend
+             * @enum {string}
+             */
+            trend: "up" | "down" | "same";
+            /** User Display */
+            user_display: string;
+        };
+        /** LeagueDetail */
+        LeagueDetail: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invite Code */
+            invite_code: string | null;
+            /** Is Owner */
+            is_owner: boolean;
+            /** Max Members */
+            max_members: number;
+            /** Member Count */
+            member_count: number;
+            /** Members */
+            members: components["schemas"]["LeagueMemberOut"][];
+            /** Name */
+            name: string;
+            /** Season */
+            season: number;
+        };
+        /** LeagueIn */
+        LeagueIn: {
+            /** Name */
+            name: string;
+            /** Season */
+            season: number;
+        };
+        /** LeagueMemberOut */
+        LeagueMemberOut: {
+            /** Is Owner */
+            is_owner: boolean;
+            /**
+             * Joined At
+             * Format: date-time
+             */
+            joined_at: string;
+            /** Team Name */
+            team_name: string | null;
+            /** User Id */
+            user_id: string;
+        };
+        /** LeagueOut */
+        LeagueOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invite Code */
+            invite_code: string | null;
+            /** Is Owner */
+            is_owner: boolean;
+            /** Max Members */
+            max_members: number;
+            /** Member Count */
+            member_count: number;
+            /** Name */
+            name: string;
+            /** Season */
+            season: number;
         };
         /**
          * LiveStateOut
@@ -820,6 +1124,26 @@ export interface components {
             /** Model Version */
             model_version: string;
         };
+        /** PriceOut */
+        PriceOut: {
+            /** Name */
+            name: string;
+            /** Price */
+            price: number;
+            /** Ref */
+            ref: string;
+        };
+        /** PricesOut */
+        PricesOut: {
+            /** Constructors */
+            constructors: components["schemas"]["PriceOut"][];
+            /** Drivers */
+            drivers: components["schemas"]["PriceOut"][];
+            /** Round */
+            round: number | null;
+            /** Season */
+            season: number;
+        };
         /** ProcessingOut */
         ProcessingOut: {
             /**
@@ -875,6 +1199,21 @@ export interface components {
             /** Sessions */
             sessions: components["schemas"]["SessionOut"][];
         };
+        /** RescoreIn */
+        RescoreIn: {
+            /**
+             * Race Id
+             * Format: uuid
+             */
+            race_id: string;
+            /** Rules Version */
+            rules_version: number;
+        };
+        /** RescoreOut */
+        RescoreOut: {
+            /** Queued */
+            queued: boolean;
+        };
         /** ResultRow */
         ResultRow: {
             driver: components["schemas"]["DriverRef"];
@@ -889,6 +1228,39 @@ export interface components {
             team: components["schemas"]["TeamRef"];
             /** Time Ms */
             time_ms: number | null;
+        };
+        /**
+         * RulesIn
+         * @description Mirrors f1_core.fantasy.rules.ScoringRules (minus the version the server assigns).
+         */
+        RulesIn: {
+            /** Captain Multiplier */
+            captain_multiplier: number;
+            /** Constructor Both Points Bonus */
+            constructor_both_points_bonus: number;
+            /** Dnf */
+            dnf: number;
+            /** Dns */
+            dns: number;
+            /** Fastest Lap */
+            fastest_lap: number;
+            /** Position Gained */
+            position_gained: number;
+            /** Position Lost */
+            position_lost: number;
+            /** Qualifying Points */
+            qualifying_points: number[];
+            /** Race Points */
+            race_points: number[];
+            /** Sprint Points */
+            sprint_points: number[];
+        };
+        /** RulesVersionOut */
+        RulesVersionOut: {
+            /** Active */
+            active: boolean;
+            /** Version */
+            version: number;
         };
         /** SearchHit */
         SearchHit: {
@@ -1010,6 +1382,32 @@ export interface components {
             name: string;
             /** Stints */
             stints: components["schemas"]["StintIn"][];
+        };
+        /** TeamIn */
+        TeamIn: {
+            /** Captain Ref */
+            captain_ref: string;
+            /** Constructor Refs */
+            constructor_refs: string[];
+            /** Driver Refs */
+            driver_refs: string[];
+            /** Name */
+            name: string;
+            /** Season */
+            season: number;
+        };
+        /** TeamOut */
+        TeamOut: {
+            /** Captain Ref */
+            captain_ref: string;
+            /** Constructor Refs */
+            constructor_refs: string[];
+            /** Cost */
+            cost: number | null;
+            /** Driver Refs */
+            driver_refs: string[];
+            /** Name */
+            name: string;
         };
         /** TeamProfile */
         TeamProfile: {
@@ -1178,6 +1576,103 @@ export interface operations {
             };
         };
     };
+    rescoreFantasyRace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescoreIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RescoreOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createScoringRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesVersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activateScoringRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesVersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getCalendar: {
         parameters: {
             query?: {
@@ -1227,6 +1722,283 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getFantasyLeaderboard: {
+        parameters: {
+            query: {
+                season: number;
+                scope?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Leaderboard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listMyLeagues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueOut"][];
+                };
+            };
+        };
+    };
+    createLeague: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeagueIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    joinLeague: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getLeague: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                league_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeLeagueMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                league_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getMyFantasyTeam: {
+        parameters: {
+            query: {
+                season: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FantasyTeamState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveMyFantasyTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FantasyTeamState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getFantasyPrices: {
+        parameters: {
+            query: {
+                season: number;
+                round?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PricesOut"];
                 };
             };
             /** @description Validation Error */

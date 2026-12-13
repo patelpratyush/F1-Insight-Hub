@@ -804,6 +804,69 @@
         "title": "DriverTimingOut",
         "type": "object"
       },
+      "FantasyTeamState": {
+        "properties": {
+          "budget": {
+            "title": "Budget",
+            "type": "integer"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "locks_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locks At"
+          },
+          "prices": {
+            "$ref": "#/components/schemas/PricesOut"
+          },
+          "round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "season",
+          "round",
+          "locks_at",
+          "locked",
+          "budget",
+          "team",
+          "prices"
+        ],
+        "title": "FantasyTeamState",
+        "type": "object"
+      },
       "FreshnessOut": {
         "properties": {
           "job": {
@@ -846,6 +909,20 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "JoinIn": {
+        "properties": {
+          "invite_code": {
+            "maxLength": 64,
+            "title": "Invite Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite_code"
+        ],
+        "title": "JoinIn",
         "type": "object"
       },
       "LapOut": {
@@ -953,6 +1030,294 @@
           "laps"
         ],
         "title": "LapsOut",
+        "type": "object"
+      },
+      "Leaderboard": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/LeaderboardEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "me": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeaderboardEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          },
+          "total_entries": {
+            "title": "Total Entries",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "season",
+          "scope",
+          "page",
+          "page_size",
+          "total_entries",
+          "entries",
+          "me",
+          "updated_at"
+        ],
+        "title": "Leaderboard",
+        "type": "object"
+      },
+      "LeaderboardEntry": {
+        "properties": {
+          "last_round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Round"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "trend": {
+            "enum": [
+              "up",
+              "down",
+              "same"
+            ],
+            "title": "Trend",
+            "type": "string"
+          },
+          "user_display": {
+            "title": "User Display",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rank",
+          "team_name",
+          "user_display",
+          "total",
+          "last_round",
+          "trend"
+        ],
+        "title": "LeaderboardEntry",
+        "type": "object"
+      },
+      "LeagueDetail": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invite_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Code"
+          },
+          "is_owner": {
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "max_members": {
+            "title": "Max Members",
+            "type": "integer"
+          },
+          "member_count": {
+            "title": "Member Count",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/LeagueMemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "season",
+          "invite_code",
+          "is_owner",
+          "member_count",
+          "max_members",
+          "created_at",
+          "members"
+        ],
+        "title": "LeagueDetail",
+        "type": "object"
+      },
+      "LeagueIn": {
+        "properties": {
+          "name": {
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          },
+          "season": {
+            "maximum": 2100.0,
+            "minimum": 1950.0,
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "season"
+        ],
+        "title": "LeagueIn",
+        "type": "object"
+      },
+      "LeagueMemberOut": {
+        "properties": {
+          "is_owner": {
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "joined_at": {
+            "format": "date-time",
+            "title": "Joined At",
+            "type": "string"
+          },
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "team_name",
+          "is_owner",
+          "joined_at"
+        ],
+        "title": "LeagueMemberOut",
+        "type": "object"
+      },
+      "LeagueOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invite_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Code"
+          },
+          "is_owner": {
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "max_members": {
+            "title": "Max Members",
+            "type": "integer"
+          },
+          "member_count": {
+            "title": "Member Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "season",
+          "invite_code",
+          "is_owner",
+          "member_count",
+          "max_members",
+          "created_at"
+        ],
+        "title": "LeagueOut",
         "type": "object"
       },
       "LiveStateOut": {
@@ -1192,6 +1557,70 @@
         "title": "PredictionRunSummary",
         "type": "object"
       },
+      "PriceOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "integer"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "name",
+          "price"
+        ],
+        "title": "PriceOut",
+        "type": "object"
+      },
+      "PricesOut": {
+        "properties": {
+          "constructors": {
+            "items": {
+              "$ref": "#/components/schemas/PriceOut"
+            },
+            "title": "Constructors",
+            "type": "array"
+          },
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/PriceOut"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "season",
+          "round",
+          "drivers",
+          "constructors"
+        ],
+        "title": "PricesOut",
+        "type": "object"
+      },
       "ProcessingOut": {
         "properties": {
           "status": {
@@ -1345,6 +1774,39 @@
         "title": "RaceSummary",
         "type": "object"
       },
+      "RescoreIn": {
+        "properties": {
+          "race_id": {
+            "format": "uuid",
+            "title": "Race Id",
+            "type": "string"
+          },
+          "rules_version": {
+            "minimum": 1.0,
+            "title": "Rules Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "race_id",
+          "rules_version"
+        ],
+        "title": "RescoreIn",
+        "type": "object"
+      },
+      "RescoreOut": {
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "RescoreOut",
+        "type": "object"
+      },
       "ResultRow": {
         "properties": {
           "driver": {
@@ -1405,6 +1867,119 @@
           "team"
         ],
         "title": "ResultRow",
+        "type": "object"
+      },
+      "RulesIn": {
+        "additionalProperties": false,
+        "description": "Mirrors f1_core.fantasy.rules.ScoringRules (minus the version the server assigns).",
+        "properties": {
+          "captain_multiplier": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Captain Multiplier",
+            "type": "integer"
+          },
+          "constructor_both_points_bonus": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Constructor Both Points Bonus",
+            "type": "integer"
+          },
+          "dnf": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Dnf",
+            "type": "integer"
+          },
+          "dns": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Dns",
+            "type": "integer"
+          },
+          "fastest_lap": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Fastest Lap",
+            "type": "integer"
+          },
+          "position_gained": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Position Gained",
+            "type": "integer"
+          },
+          "position_lost": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Position Lost",
+            "type": "integer"
+          },
+          "qualifying_points": {
+            "items": {
+              "maximum": 100.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Qualifying Points",
+            "type": "array"
+          },
+          "race_points": {
+            "items": {
+              "maximum": 100.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Race Points",
+            "type": "array"
+          },
+          "sprint_points": {
+            "items": {
+              "maximum": 100.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Sprint Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "race_points",
+          "qualifying_points",
+          "position_gained",
+          "position_lost",
+          "fastest_lap",
+          "dnf",
+          "dns",
+          "sprint_points",
+          "constructor_both_points_bonus",
+          "captain_multiplier"
+        ],
+        "title": "RulesIn",
+        "type": "object"
+      },
+      "RulesVersionOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "active"
+        ],
+        "title": "RulesVersionOut",
         "type": "object"
       },
       "SearchHit": {
@@ -1745,6 +2320,103 @@
           "stints"
         ],
         "title": "StrategyIn",
+        "type": "object"
+      },
+      "TeamIn": {
+        "properties": {
+          "captain_ref": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Captain Ref",
+            "type": "string"
+          },
+          "constructor_refs": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Constructor Refs",
+            "type": "array"
+          },
+          "driver_refs": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Driver Refs",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 30,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          },
+          "season": {
+            "maximum": 2100.0,
+            "minimum": 1950.0,
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "season",
+          "name",
+          "driver_refs",
+          "constructor_refs",
+          "captain_ref"
+        ],
+        "title": "TeamIn",
+        "type": "object"
+      },
+      "TeamOut": {
+        "properties": {
+          "captain_ref": {
+            "title": "Captain Ref",
+            "type": "string"
+          },
+          "constructor_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Constructor Refs",
+            "type": "array"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "driver_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Driver Refs",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "driver_refs",
+          "constructor_refs",
+          "captain_ref",
+          "cost"
+        ],
+        "title": "TeamOut",
         "type": "object"
       },
       "TeamProfile": {
@@ -2136,6 +2808,131 @@
         ]
       }
     },
+    "/v1/admin/fantasy/rescore": {
+      "post": {
+        "operationId": "rescoreFantasyRace",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescoreIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RescoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rescore",
+        "tags": [
+          "fantasy-admin"
+        ]
+      }
+    },
+    "/v1/admin/fantasy/rules": {
+      "post": {
+        "operationId": "createScoringRules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesVersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Rules",
+        "tags": [
+          "fantasy-admin"
+        ]
+      }
+    },
+    "/v1/admin/fantasy/rules/{version}/activate": {
+      "post": {
+        "operationId": "activateScoringRules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesVersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activate",
+        "tags": [
+          "fantasy-admin"
+        ]
+      }
+    },
     "/v1/calendar": {
       "get": {
         "operationId": "getCalendar",
@@ -2230,6 +3027,423 @@
         "summary": "Driver",
         "tags": [
           "drivers"
+        ]
+      }
+    },
+    "/v1/fantasy/leaderboard": {
+      "get": {
+        "operationId": "getFantasyLeaderboard",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1950,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "global",
+              "pattern": "^(global|league:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "title": "Scope",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Leaderboard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leaderboard",
+        "tags": [
+          "fantasy"
+        ]
+      }
+    },
+    "/v1/fantasy/leagues": {
+      "get": {
+        "operationId": "listMyLeagues",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LeagueOut"
+                  },
+                  "title": "Response Listmyleagues",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Leagues",
+        "tags": [
+          "fantasy"
+        ]
+      },
+      "post": {
+        "operationId": "createLeague",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeagueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create League",
+        "tags": [
+          "fantasy"
+        ]
+      }
+    },
+    "/v1/fantasy/leagues/join": {
+      "post": {
+        "operationId": "joinLeague",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Join League",
+        "tags": [
+          "fantasy"
+        ]
+      }
+    },
+    "/v1/fantasy/leagues/{league_id}": {
+      "get": {
+        "operationId": "getLeague",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "league_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "League Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "League",
+        "tags": [
+          "fantasy"
+        ]
+      }
+    },
+    "/v1/fantasy/leagues/{league_id}/members/{user_id}": {
+      "delete": {
+        "operationId": "removeLeagueMember",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "league_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "League Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Member",
+        "tags": [
+          "fantasy"
+        ]
+      }
+    },
+    "/v1/fantasy/me/team": {
+      "get": {
+        "operationId": "getMyFantasyTeam",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1950,
+              "title": "Season",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FantasyTeamState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Team",
+        "tags": [
+          "fantasy"
+        ]
+      },
+      "put": {
+        "operationId": "saveMyFantasyTeam",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FantasyTeamState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Team",
+        "tags": [
+          "fantasy"
+        ]
+      }
+    },
+    "/v1/fantasy/prices": {
+      "get": {
+        "operationId": "getFantasyPrices",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1950,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "round",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 30,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Round"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prices",
+        "tags": [
+          "fantasy"
         ]
       }
     },

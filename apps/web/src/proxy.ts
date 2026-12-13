@@ -1,7 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED = ["/standings"];
+const PROTECTED = ["/standings", "/fantasy"];
 
 // Built per request so API_BASE_URL is read at runtime, not baked in at build time.
 function contentSecurityPolicy(): string {

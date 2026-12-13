@@ -12,6 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from f1_worker.jobs.calendar import ingest_calendar
 from f1_worker.jobs.constructors import ingest_constructor_standings
+from f1_worker.jobs.fantasy_scoring import score_race, tick_fantasy
 from f1_worker.jobs.live_flush import flush_live_session
 from f1_worker.jobs.live_poll import poll_live_session
 from f1_worker.jobs.predictions import next_race_id, predict_race
@@ -81,6 +82,11 @@ async def telemetry_task(ctx: dict[str, Any], race_session_id: uuid.UUID) -> int
     )
 
 
+async def rescore_task(ctx: dict[str, Any], race_id: str, rules_version: int) -> int:
+    """Admin rescore (enqueued by the api): writes rows for `rules_version`, keeps old ones."""
+    return await score_race(ctx["session_factory"], uuid.UUID(race_id), rules_version)
+
+
 async def telemetry_backfill_task(ctx: dict[str, Any]) -> int:
     if ctx.get("store") is None:
         return 0
@@ -146,6 +152,7 @@ class WorkerSettings:
         # ~44 paced OpenF1 requests per session (free tier): a few minutes.
         func(telemetry_task, timeout=1800, max_tries=2),
         func(predictions_task, timeout=600),
+        rescore_task,
     ]
     cron_jobs: ClassVar[list[CronJob]] = [
         cron(standings_task, minute={0, 30}, unique=True, run_at_startup=True),
@@ -156,6 +163,7 @@ class WorkerSettings:
         cron(telemetry_backfill_task, hour={4}, minute={30}, unique=True),
         cron(weather_task, hour={0, 3, 6, 9, 12, 15, 18, 21}, minute={40}, unique=True),
         cron(predictions_weekly_task, weekday={1}, hour={6}, minute={0}, unique=True),  # Tuesday
+        cron(tick_fantasy, minute=set(range(0, 60, 5)), unique=True),
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown

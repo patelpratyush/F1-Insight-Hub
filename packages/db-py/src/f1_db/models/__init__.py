@@ -1,5 +1,16 @@
 from f1_db.models.circuits import Circuit
 from f1_db.models.constructors import ConstructorStanding, DriverTeamStint
+from f1_db.models.fantasy import (
+    AdminAudit,
+    FantasyPick,
+    FantasyPickHistory,
+    FantasyPrice,
+    FantasyScore,
+    FantasyTeam,
+    League,
+    LeagueMember,
+    ScoringRule,
+)
 from f1_db.models.ops import IngestionRun
 from f1_db.models.predictions import (
     BacktestResult,
@@ -15,19 +26,28 @@ from f1_db.models.telemetry import TelemetryIndex, TelemetryStatus
 from f1_db.models.weather import WeatherSample
 
 __all__ = [
+    "AdminAudit",
     "BacktestResult",
     "Circuit",
     "ConstructorStanding",
     "Driver",
     "DriverStanding",
     "DriverTeamStint",
+    "FantasyPick",
+    "FantasyPickHistory",
+    "FantasyPrice",
+    "FantasyScore",
+    "FantasyTeam",
     "IngestionRun",
     "LapRecord",
+    "League",
+    "LeagueMember",
     "PitStop",
     "PredictionRun",
     "Race",
     "RaceSession",
     "RatingSnapshot",
+    "ScoringRule",
     "Season",
     "SessionResult",
     "Stint",
