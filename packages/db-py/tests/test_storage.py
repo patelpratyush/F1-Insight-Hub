@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from f1_db.storage import ObjectStore
 
@@ -28,3 +30,14 @@ def test_list_prefix_filters_and_pages(store: ObjectStore) -> None:
     assert store.list_prefix("telemetry/2025/1/R/1/") == [
         f"telemetry/2025/1/R/1/{i}.parquet" for i in range(3)
     ]
+
+
+def test_put_file_get_file_and_delete(store: ObjectStore, tmp_path: Path) -> None:
+    src = tmp_path / "in.dump"
+    src.write_bytes(b"dump-bytes")
+    store.put_file("backups/2026/12/13/f1.dump", src)
+    out = tmp_path / "out.dump"
+    store.get_file("backups/2026/12/13/f1.dump", out)
+    assert out.read_bytes() == b"dump-bytes"
+    store.delete("backups/2026/12/13/f1.dump")
+    assert store.list_prefix("backups/") == []

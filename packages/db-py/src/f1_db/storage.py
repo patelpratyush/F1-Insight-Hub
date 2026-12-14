@@ -1,6 +1,7 @@
 """S3-compatible object storage (Cloudflare R2 in production, SeaweedFS locally)."""
 
 import asyncio
+from pathlib import Path
 
 import boto3
 from botocore.client import Config
@@ -23,6 +24,16 @@ class ObjectStore:
 
     def put_bytes(self, key: str, data: bytes, content_type: str) -> None:
         self._s3.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)
+
+    def put_file(self, key: str, path: Path) -> None:
+        # upload_file streams and goes multipart for large files (database dumps).
+        self._s3.upload_file(str(path), self.bucket, key)
+
+    def get_file(self, key: str, path: Path) -> None:
+        self._s3.download_file(self.bucket, key, str(path))
+
+    def delete(self, key: str) -> None:
+        self._s3.delete_object(Bucket=self.bucket, Key=key)
 
     def get_bytes(self, key: str) -> bytes:
         try:
