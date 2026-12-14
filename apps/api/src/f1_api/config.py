@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     ai_model: str = "claude-opus-5-5"
     ai_daily_budget_calls: int = 200
+    # Notifications: all off by default. Email is sent by the worker; the API never holds the
+    # Resend key, it only reports whether email is available.
+    vapid_public_key: str = ""
+    unsubscribe_secret: str = ""
+    email_provider: str = ""
+    # Exact extra push hosts beyond the known push services (e2e fake endpoints).
+    push_extra_hosts: list[str] = Field(default_factory=list)
 
 
 @lru_cache

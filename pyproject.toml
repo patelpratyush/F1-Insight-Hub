@@ -24,6 +24,7 @@ dev = [
   "testcontainers[postgres,redis]>=4.8",
   "asgi-lifespan>=2.1",
   "pydantic>=2.9",
+  "types-bleach>=6.4.0.20260728",
 ]
 
 [tool.ruff]
@@ -41,7 +42,7 @@ explicit_package_bases = true
 mypy_path = ["apps/api/src", "apps/worker/src", "packages/core-py/src", "packages/db-py/src"]
 
 [[tool.mypy.overrides]]
-module = ["testcontainers.*", "boto3.*", "botocore.*", "fastf1.*", "pandas.*", "pyarrow.*"]
+module = ["testcontainers.*", "boto3.*", "botocore.*", "fastf1.*", "pandas.*", "pyarrow.*", "feedparser.*", "pywebpush.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

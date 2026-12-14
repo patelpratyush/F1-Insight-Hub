@@ -10,11 +10,16 @@ from f1_db.session import make_engine, make_session_factory
 from f1_db.storage import ObjectStore
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from f1_worker.delivery.email_resend import ResendEmailSender
+from f1_worker.delivery.webpush import WebPushSender
 from f1_worker.jobs.calendar import ingest_calendar
 from f1_worker.jobs.constructors import ingest_constructor_standings
 from f1_worker.jobs.fantasy_scoring import score_race, tick_fantasy
 from f1_worker.jobs.live_flush import flush_live_session
 from f1_worker.jobs.live_poll import poll_live_session
+from f1_worker.jobs.news import ingest_news, load_aliases
+from f1_worker.jobs.notify_deliver import deliver_pending
+from f1_worker.jobs.notify_enqueue import tick_notifications
 from f1_worker.jobs.predictions import next_race_id, predict_race
 from f1_worker.jobs.results import ingest_results
 from f1_worker.jobs.standings import ingest_driver_standings
@@ -25,6 +30,7 @@ from f1_worker.sources.jolpica import JolpicaClient
 from f1_worker.sources.openf1 import OpenF1Client
 from f1_worker.sources.openf1_telemetry import OpenF1TelemetryLoader
 from f1_worker.sources.openmeteo import OpenMeteoClient
+from f1_worker.sources.rss import RssClient
 
 log = structlog.get_logger()
 
@@ -42,6 +48,19 @@ class Config(BaseSettings):
     s3_access_key: str = ""
     s3_secret_key: str = ""
     s3_bucket: str = ""
+    # Notifications. Each channel is off unless configured (cost-free default).
+    email_provider: str = ""  # "resend" enables email
+    resend_api_key: str = ""
+    email_from: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = ""  # mailto: or https: contact for push services
+    push_extra_hosts: list[str] = []  # exact hosts allowed besides the push services (e2e)
+    unsubscribe_secret: str = ""
+    web_base_url: str = "http://localhost:3000"
+    api_base_url: str = "http://localhost:8000"
+    # Phase 3/4 triggers; their tables are not on this branch yet.
+    notify_fantasy_enabled: bool = False
+    notify_predictions_enabled: bool = False
 
 
 async def standings_task(ctx: dict[str, Any]) -> int:
@@ -109,6 +128,20 @@ async def predictions_weekly_task(ctx: dict[str, Any]) -> int:
     return 1
 
 
+async def news_task(ctx: dict[str, Any]) -> int:
+    aliases = await load_aliases(ctx["session_factory"])
+    return await ingest_news(ctx["session_factory"], ctx["rss"], aliases)
+
+
+async def notify_tick_task(ctx: dict[str, Any]) -> int:
+    return await tick_notifications(ctx)
+
+
+async def notify_deliver_task(ctx: dict[str, Any]) -> int:
+    stats = await deliver_pending(ctx["session_factory"], ctx["email_sender"], ctx["push_sender"])
+    return stats.sent
+
+
 async def on_startup(ctx: dict[str, Any]) -> None:
     cfg = Config()
     if cfg.sentry_dsn:
@@ -126,6 +159,28 @@ async def on_startup(ctx: dict[str, Any]) -> None:
     ctx["openf1"] = OpenF1Client()
     ctx["openmeteo"] = OpenMeteoClient()
     ctx["telemetry_loader"] = OpenF1TelemetryLoader()
+    ctx["rss"] = RssClient()
+    ctx["email_sender"] = (
+        ResendEmailSender(
+            cfg.resend_api_key,
+            cfg.email_from,
+            cfg.unsubscribe_secret,
+            cfg.web_base_url,
+            cfg.api_base_url,
+        )
+        if cfg.email_provider == "resend"
+        and cfg.resend_api_key
+        and cfg.email_from
+        and cfg.unsubscribe_secret
+        else None
+    )
+    ctx["push_sender"] = (
+        WebPushSender(cfg.vapid_private_key, cfg.vapid_subject, tuple(cfg.push_extra_hosts))
+        if cfg.vapid_private_key and cfg.vapid_subject
+        else None
+    )
+    ctx["notify_fantasy_enabled"] = cfg.notify_fantasy_enabled
+    ctx["notify_predictions_enabled"] = cfg.notify_predictions_enabled
     ctx["store"] = (
         ObjectStore(cfg.s3_endpoint or None, cfg.s3_access_key, cfg.s3_secret_key, cfg.s3_bucket)
         if cfg.s3_bucket
@@ -139,6 +194,9 @@ async def on_shutdown(ctx: dict[str, Any]) -> None:
     await ctx["openf1"].client.aclose()
     await ctx["openmeteo"].client.aclose()
     await ctx["telemetry_loader"].client.aclose()
+    await ctx["rss"].client.aclose()
+    if ctx["email_sender"] is not None:
+        await ctx["email_sender"].client.aclose()
     await ctx["engine"].dispose()
 
 
@@ -153,6 +211,7 @@ class WorkerSettings:
         func(telemetry_task, timeout=1800, max_tries=2),
         func(predictions_task, timeout=600),
         rescore_task,
+        notify_deliver_task,
     ]
     cron_jobs: ClassVar[list[CronJob]] = [
         cron(standings_task, minute={0, 30}, unique=True, run_at_startup=True),
@@ -164,6 +223,9 @@ class WorkerSettings:
         cron(weather_task, hour={0, 3, 6, 9, 12, 15, 18, 21}, minute={40}, unique=True),
         cron(predictions_weekly_task, weekday={1}, hour={6}, minute={0}, unique=True),  # Tuesday
         cron(tick_fantasy, minute=set(range(0, 60, 5)), unique=True),
+        cron(news_task, minute=set(range(0, 60, 10)), unique=True),
+        cron(notify_tick_task, unique=True),  # every minute; enqueues delivery itself
+        cron(notify_deliver_task, unique=True),  # sweeper for retries and deferred rows
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown

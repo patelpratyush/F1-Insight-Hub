@@ -43,9 +43,9 @@ export function TimingTowerRow({
       aria-label={`${pos} ${code} ${name} ${value}`}
       className="grid grid-cols-[2.5rem_4px_1fr_auto_auto] items-center gap-3 border-b border-carbon-800 px-3 py-2 transition-transform duration-200 ease-[var(--ease-spring)]"
     >
-      <span className="tabular text-right text-carbon-200">{pos}</span>
+      <span role="cell" className="tabular text-right text-carbon-200">{pos}</span>
       <span aria-hidden className="h-6 w-1 rounded" style={{ background: teamColor ?? "var(--team)" }} />
-      <span className="flex items-baseline gap-2">
+      <span role="cell" className="flex items-baseline gap-2">
         <span className="font-[var(--font-display)] text-xl font-bold tracking-wide">{code}</span>
         <span className="text-sm text-carbon-200">{name}</span>
         {compound ? (
@@ -61,8 +61,8 @@ export function TimingTowerRow({
           </span>
         ) : null}
       </span>
-      <span className="tabular">{value}</span>
-      {delta ? <span className="tabular text-xs text-carbon-500">{delta}</span> : <span />}
+      <span role="cell" className="tabular">{value}</span>
+      {delta ? <span role="cell" className="tabular text-xs text-carbon-500">{delta}</span> : <span role="cell" />}
       {sectors ? (
         <span aria-hidden className="col-span-5 grid grid-cols-3 gap-1">
           {sectors.map((s, i) => (

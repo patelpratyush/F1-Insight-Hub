@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatGap, formatLapTime, formatLocalDateTime } from "./format";
+import { formatGap, formatLapTime, formatLocalDateTime, formatRelativeTime } from "./format";
 
 describe("formatLapTime", () => {
   it("formats minutes, seconds, millis", () => expect(formatLapTime(81456)).toBe("1:21.456"));
@@ -17,4 +17,12 @@ describe("formatLocalDateTime", () => {
     expect(formatLocalDateTime("2025-03-16T04:00:00Z", "en-GB", "Australia/Melbourne")).toContain("15:00"));
   it("uses a different zone for the same instant", () =>
     expect(formatLocalDateTime("2025-03-16T04:00:00Z", "en-GB", "Europe/London")).toContain("04:00"));
+});
+describe("formatRelativeTime", () => {
+  const now = new Date("2025-06-01T12:00:00Z");
+  it("says just now under a minute", () => expect(formatRelativeTime("2025-06-01T11:59:30Z", now)).toBe("just now"));
+  it("uses minutes", () => expect(formatRelativeTime("2025-06-01T11:45:00Z", now)).toBe("15 min ago"));
+  it("uses hours", () => expect(formatRelativeTime("2025-06-01T09:00:00Z", now)).toBe("3 h ago"));
+  it("uses days", () => expect(formatRelativeTime("2025-05-29T12:00:00Z", now)).toBe("3 d ago"));
+  it("clamps future times", () => expect(formatRelativeTime("2025-06-01T12:05:00Z", now)).toBe("just now"));
 });

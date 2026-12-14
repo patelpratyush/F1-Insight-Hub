@@ -1,6 +1,6 @@
 import os
 import subprocess
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -85,3 +85,13 @@ def s3_endpoint() -> Iterator[str]:
     with container:
         wait_for_logs(container, "S3", timeout=60)
         yield f"http://{container.get_container_host_ip()}:{container.get_exposed_port(9000)}"
+
+
+@pytest.fixture
+def user_headers() -> Callable[[str], dict[str, str]]:
+    """user_headers("u1") -> Authorization header for user u1 (a token `client` accepts)."""
+
+    def make(user_id: str) -> dict[str, str]:
+        return dict(headers_for(user_id))
+
+    return make

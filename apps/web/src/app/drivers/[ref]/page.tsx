@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Card, DataTable } from "@f1/ui";
 import { DriverHeader } from "@/components/driver-header";
+import { FavoriteToggle } from "@/components/favorite-toggle";
 import { TeamTheme } from "@/components/team-theme";
 import { getApi, PUBLIC } from "@/lib/api";
 
@@ -30,6 +31,7 @@ export default async function DriverPage({ params }: { params: Params }) {
   const body = (
     <section className="space-y-6">
       <DriverHeader driver={driver} team={team} />
+      <FavoriteToggle kind="driver" itemRef={driver.ref} label={`${driver.given_name} ${driver.family_name}`} />
       <Card>
         <h2 className="mb-2 text-sm uppercase tracking-widest text-carbon-500">Recent races</h2>
         {driver.recent_results.length > 0 ? (

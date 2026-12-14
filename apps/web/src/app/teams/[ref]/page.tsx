@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Card, DataTable } from "@f1/ui";
+import { FavoriteToggle } from "@/components/favorite-toggle";
 import { TeamTheme } from "@/components/team-theme";
 import { getApi, PUBLIC } from "@/lib/api";
 
@@ -28,6 +29,7 @@ export default async function TeamPage({ params }: { params: Params }) {
           <p className="text-xs uppercase tracking-widest text-carbon-500">{team.nationality ?? "Team"}</p>
           <h1 className="font-[var(--font-display)] text-4xl font-bold">{team.name}</h1>
         </header>
+        <FavoriteToggle kind="team" itemRef={team.ref} label={team.name} />
         <Card>
           <h2 className="mb-2 text-sm uppercase tracking-widest text-carbon-500">Drivers</h2>
           {team.drivers.length > 0 ? (
