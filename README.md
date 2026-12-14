@@ -19,3 +19,9 @@ Local S3-compatible storage is SeaweedFS (`s3` service, port 9000). Production u
 Hosting: api, worker, Postgres and Redis on Railway (ADR 0004); web on Vercel.
 
 See `docs/superpowers/specs` and `docs/superpowers/plans` for design and roadmap.
+
+## Launch and operations
+- Launch gates: `docs/launch-checklist.md`
+- Runbooks (`docs/runbooks/`): `cutover.md`, `rollback.md`, `incident-response.md`, `monitoring.md`,
+  `restore-drill.md`, `notifications-setup.md`, plus feature runbooks (ingestion lag, live session,
+  telemetry, fantasy scoring, model release).

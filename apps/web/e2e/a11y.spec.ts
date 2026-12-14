@@ -16,6 +16,9 @@ const PUBLIC_PAGES = [
   "/predictions",
   "/strategy",
   "/methodology",
+  "/privacy",
+  "/terms",
+  "/about",
   "/unsubscribe?token=x",
   "/sign-in",
 ];
