@@ -3,7 +3,7 @@ from datetime import time
 from f1_core.notifications.events import EVENT_TYPES
 from f1_db.base import utcnow
 from f1_db.models import NotificationPrefs, PushSubscription
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +27,14 @@ def _time(v: str | None) -> time | None:
 class NotificationsService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+
+    async def email_verified(self, user_id: str) -> bool:
+        # Better Auth owns auth."user"; sign-up does not verify addresses, so only a
+        # verified address may receive email.
+        row = await self.session.execute(
+            text('select "emailVerified" from auth."user" where id = :id'), {"id": user_id}
+        )
+        return row.scalar_one_or_none() is True
 
     async def get_prefs(self, user_id: str) -> NotificationPrefsIn:
         row = await self.session.get(NotificationPrefs, user_id)

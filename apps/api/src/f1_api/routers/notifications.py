@@ -43,17 +43,18 @@ def _settings(request: Request) -> Settings:
 Cfg = Annotated[Settings, Depends(_settings)]
 
 
-def _out(prefs: NotificationPrefsIn, cfg: Settings) -> NotificationPrefsOut:
+async def _out(svc: NotificationsService, user_id: str, cfg: Settings) -> NotificationPrefsOut:
+    prefs = await svc.get_prefs(user_id)
     return NotificationPrefsOut(
         **prefs.model_dump(),
-        email_available=cfg.email_provider == "resend",
+        email_available=cfg.email_provider == "resend" and await svc.email_verified(user_id),
         push_available=bool(cfg.vapid_public_key),
     )
 
 
 @router.get("/prefs", response_model=NotificationPrefsOut, operation_id="getNotificationPrefs")
 async def get_prefs(db: DbSession, user: User, cfg: Cfg) -> NotificationPrefsOut:
-    return _out(await NotificationsService(db).get_prefs(user.user_id), cfg)
+    return await _out(NotificationsService(db), user.user_id, cfg)
 
 
 @router.put("/prefs", response_model=NotificationPrefsOut, operation_id="putNotificationPrefs")
@@ -62,7 +63,7 @@ async def put_prefs(
 ) -> NotificationPrefsOut:
     svc = NotificationsService(db)
     await svc.put_prefs(user.user_id, body)
-    return _out(await svc.get_prefs(user.user_id), cfg)
+    return await _out(svc, user.user_id, cfg)
 
 
 @router.post("/push/subscribe", status_code=204, operation_id="subscribePush")

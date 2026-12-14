@@ -33,6 +33,23 @@ async def _sql(pg_url: str, query: str, **params: Any) -> list[Any]:
 @pytest.fixture
 async def clean(pg_url: str) -> None:
     await _sql(pg_url, "truncate notification_prefs, push_subscriptions")
+    # Better Auth owns auth."user" in production; tests create the columns we read.
+    await _sql(
+        pg_url,
+        'create table if not exists auth."user" (id text primary key, name text, email text)',
+    )
+    await _sql(
+        pg_url,
+        'alter table auth."user" add column if not exists "emailVerified" boolean'
+        " not null default false",
+    )
+    await _sql(pg_url, "delete from auth.\"user\" where id in ('u1', 'u2', 'u3')")
+    await _sql(
+        pg_url,
+        'insert into auth."user" (id, email, "emailVerified") values'
+        " ('u1', 'u1@example.com', true), ('u2', 'u2@example.com', true),"
+        " ('u3', 'u3@example.com', false)",
+    )
 
 
 @pytest.fixture
@@ -103,6 +120,18 @@ async def test_defaults_when_no_row_are_all_off(
         "email_available": True,
         "push_available": True,
     }
+
+
+async def test_email_unavailable_until_the_address_is_verified(
+    nclient: AsyncClient, user_headers: Headers
+) -> None:
+    # Sign-up does not verify addresses: email goes only to verified ones.
+    unverified = await nclient.get("/v1/notifications/prefs", headers=user_headers("u3"))
+    assert unverified.json()["email_available"] is False
+    unknown = await nclient.get("/v1/notifications/prefs", headers=user_headers("nobody"))
+    assert unknown.json()["email_available"] is False
+    verified = await nclient.get("/v1/notifications/prefs", headers=user_headers("u1"))
+    assert verified.json()["email_available"] is True
 
 
 async def test_availability_off_when_unconfigured(
