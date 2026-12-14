@@ -1,0 +1,88 @@
+# Runbook: database backups and restore drill
+
+**Launch gate:** a successful restore drill of a production backup within the previous 7 days.
+Record each drill in the log at the bottom.
+
+## How backups run
+
+- `backup_task` (worker, `apps/worker/src/f1_worker/jobs/backup.py`) runs daily at 02:15 UTC:
+  `pg_dump --format=custom --no-owner --no-privileges` of the whole app database, including the
+  `auth` schema (Better Auth users, sessions, JWKS), uploaded to
+  `backups/YYYY/MM/DD/f1-<UTC timestamp>.dump` in the object storage bucket (R2 `f1-telemetry`
+  in production). It then deletes `backups/` objects whose key date is more than 30 days old.
+  Nothing outside `backups/` is touched.
+- Off by default. It runs only when the worker has the S3 settings (`S3_BUCKET` etc., the same
+  ones telemetry uses) **and** `BACKUP_ENABLED=true`; otherwise it logs `backup_disabled`.
+- The worker image ships `pg_dump` 18 from the PGDG apt repo (`infra/docker/worker.Dockerfile`).
+  pg_dump refuses servers newer than itself, so bump the client when Postgres moves past 18.
+- The password goes to `pg_dump` through `PGPASSWORD`, never argv; errors are redacted.
+- Size: ~115 KiB for the seeded dev data. 30 dailies of a production-sized dump stay far inside
+  the R2 free tier (10 GB) unless the database grows past ~300 MB compressed.
+
+## Enable in production
+
+1. Telemetry's R2 variables must already be set on the Worker service (see `telemetry.md`).
+2. Railway → Worker → Variables: `BACKUP_ENABLED=true`. Redeploy.
+3. After the next 02:15 UTC run, check the worker logs for `backup_uploaded key=backups/... size_bytes=...` and the object in R2.
+
+## Restore drill against production (repeat at least every 7 days before launch)
+
+Never restore into the production database: `--clean` drops every object the dump contains.
+
+1. Start a scratch Postgres of the **same major version as production**, e.g.
+   `docker run -d --name restore-scratch -e POSTGRES_USER=f1 -e POSTGRES_PASSWORD=f1 -e POSTGRES_DB=f1 -p 5474:5432 postgres:16-alpine`
+   (match the tag to `select version()` on Railway).
+2. Have `pg_restore` >= the version that made the dump (18): `brew install postgresql@18`, or
+   run it from `postgres:18-alpine` with `--network host`.
+3. Export R2 read credentials (an R2 token with Object Read on `f1-telemetry` is enough):
+   ```bash
+   export S3_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+   export S3_ACCESS_KEY=... S3_SECRET_KEY=... S3_BUCKET=f1-telemetry
+   ```
+4. Run the drill (downloads the newest `backups/...dump`, restores, checks):
+   ```bash
+   uv run python apps/worker/scripts/restore_drill.py \
+     --target-url postgresql+asyncpg://f1:f1@localhost:5474/f1
+   ```
+   Add `--source-url <prod DATABASE_URL>` to compare row counts with production (read-only
+   queries), and `--key backups/...dump` to restore a specific backup. The script fails (exit 1)
+   unless `alembic_version` equals the repo's head, the `auth` schema exists, and every key table
+   that has rows in the source has rows after the restore. Check out the commit that is deployed
+   so "head" matches production.
+5. Smoke the restored database through the api (uvicorn in a second terminal):
+   ```bash
+   DATABASE_URL=postgresql+asyncpg://f1:f1@localhost:5474/f1 uv run --directory packages/db-py alembic current
+   DATABASE_URL=postgresql+asyncpg://f1:f1@localhost:5474/f1 uv run uvicorn f1_api.main:create_app --factory --port 8074
+   curl localhost:8074/v1/standings/drivers?season=2025; curl localhost:8074/v1/news; curl localhost:8074/v1/meta/freshness
+   ```
+6. Record the drill below (date, backup key, size, download/restore durations, result), then
+   `docker rm -f restore-scratch` and delete any local copy of the dump (it holds user emails and
+   password hashes).
+
+Known noise: `pg_restore` 17+ always sends `SET transaction_timeout = 0`, which a PG 16 server
+rejects. pg_restore continues past it; the drill script tolerates exactly that one error and
+prints a warning. Any other restore error fails the drill.
+
+## Drill log
+
+| Date (UTC) | Environment | Backup | Size | Backup | Download | Restore | Checks | Result |
+|---|---|---|---|---|---|---|---|---|
+| 2026-12-14 | local (seeded dev data) | `backups/2026/12/14/f1-20261214T000238Z.dump` | 117,462 B | 0.88 s | 0.05 s | 1.99 s | 0.33 s | OK |
+
+### 2026-12-14 local drill details
+
+- Source and target: `postgres:16-alpine` (16.16) on ports 5473/5474; object storage SeaweedFS
+  4.53 on 9073 (bucket `f1-telemetry`). Tools: host `pg_dump`/`pg_restore` 18.6 (Homebrew);
+  the worker image has 18.7 (PGDG, Debian trixie).
+- Source: `alembic upgrade head`, the standings/browse/news seed scripts, Better Auth tables
+  (`better-auth migrate`) and 2 test users inserted into `auth."user"`.
+- Backup: `backup_task` with `BACKUP_ENABLED=true` and the local S3 settings (pg_dump + upload).
+- Restore: `restore_drill.py --source-url` into the empty target. One ignored
+  `transaction_timeout` error (PG 16 target), as above.
+- Restored row counts (equal to source): seasons 1, drivers 3, teams 2, races 2,
+  session_results 3, driver_standings 2, articles 4, news_sources 6, auth.user 2.
+- `alembic current` on the target: `0007_p5_notifications (head)`. Api (uvicorn on the target):
+  `/v1/standings/drivers`, `/v1/standings/constructors`, `/v1/calendar`, `/v1/news`,
+  `/v1/meta/freshness` returned 200 with the seeded data; `/readyz` reported postgres ok (redis
+  was not running for the drill).
+- This was not a production drill: it does not satisfy the launch gate.

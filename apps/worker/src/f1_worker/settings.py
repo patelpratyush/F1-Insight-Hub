@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from datetime import UTC, datetime
 from typing import Any, ClassVar
@@ -12,6 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from f1_worker.delivery.email_resend import ResendEmailSender
 from f1_worker.delivery.webpush import WebPushSender
+from f1_worker.jobs.backup import run_backup
 from f1_worker.jobs.calendar import ingest_calendar
 from f1_worker.jobs.constructors import ingest_constructor_standings
 from f1_worker.jobs.fantasy_scoring import score_race, tick_fantasy
@@ -61,6 +63,8 @@ class Config(BaseSettings):
     # Phase 3/4 triggers; their tables are not on this branch yet.
     notify_fantasy_enabled: bool = False
     notify_predictions_enabled: bool = False
+    # Daily pg_dump to object storage; also needs the S3 settings above (cost-free default: off).
+    backup_enabled: bool = False
 
 
 async def standings_task(ctx: dict[str, Any]) -> int:
@@ -142,6 +146,23 @@ async def notify_deliver_task(ctx: dict[str, Any]) -> int:
     return stats.sent
 
 
+async def backup_task(ctx: dict[str, Any]) -> str | None:
+    if ctx.get("store") is None or not ctx.get("backup_enabled"):
+        log.info("backup_disabled", reason="needs BACKUP_ENABLED=true and object storage")
+        return None
+    result = await asyncio.to_thread(
+        run_backup, ctx["store"], ctx["database_url"], datetime.now(UTC)
+    )
+    log.info(
+        "backup_uploaded",
+        key=result.key,
+        size_bytes=result.size_bytes,
+        duration_s=result.duration_s,
+        deleted=len(result.deleted),
+    )
+    return result.key
+
+
 async def on_startup(ctx: dict[str, Any]) -> None:
     cfg = Config()
     if cfg.sentry_dsn:
@@ -181,6 +202,8 @@ async def on_startup(ctx: dict[str, Any]) -> None:
     )
     ctx["notify_fantasy_enabled"] = cfg.notify_fantasy_enabled
     ctx["notify_predictions_enabled"] = cfg.notify_predictions_enabled
+    ctx["backup_enabled"] = cfg.backup_enabled
+    ctx["database_url"] = cfg.database_url
     ctx["store"] = (
         ObjectStore(cfg.s3_endpoint or None, cfg.s3_access_key, cfg.s3_secret_key, cfg.s3_bucket)
         if cfg.s3_bucket
@@ -212,6 +235,7 @@ class WorkerSettings:
         func(predictions_task, timeout=600),
         rescore_task,
         notify_deliver_task,
+        func(backup_task, timeout=2 * 3600, max_tries=1),
     ]
     cron_jobs: ClassVar[list[CronJob]] = [
         cron(standings_task, minute={0, 30}, unique=True, run_at_startup=True),
@@ -226,6 +250,7 @@ class WorkerSettings:
         cron(news_task, minute=set(range(0, 60, 10)), unique=True),
         cron(notify_tick_task, unique=True),  # every minute; enqueues delivery itself
         cron(notify_deliver_task, unique=True),  # sweeper for retries and deferred rows
+        cron(backup_task, hour={2}, minute={15}, unique=True, timeout=2 * 3600, max_tries=1),
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown
