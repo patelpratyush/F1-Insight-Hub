@@ -47,9 +47,16 @@ def prefs_of(row: NotificationPrefs | None) -> Prefs:
 
 async def _email_of(s: AsyncSession, user_id: str) -> str | None:
     # Better Auth owns the user table in the auth schema; we only read the address.
-    row = await s.execute(text('select email from auth."user" where id = :id'), {"id": user_id})
-    email = row.scalar_one_or_none()
-    return str(email) if email else None
+    row = await s.execute(
+        text('select email, "emailVerified" from auth."user" where id = :id'), {"id": user_id}
+    )
+    found = row.one_or_none()
+    if found is None or not found.email:
+        return None
+    if found.emailVerified is not True:
+        # Sign-up does not verify addresses: never mail one the user has not proven.
+        raise _Dropped("email_unverified")
+    return str(found.email)
 
 
 class _Dropped(Exception):

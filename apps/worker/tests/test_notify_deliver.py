@@ -59,9 +59,20 @@ async def sf(
         await s.execute(
             text('create table if not exists auth."user" (id text primary key, email text)')
         )
+        await s.execute(
+            text(
+                'alter table auth."user" add column if not exists "emailVerified" boolean'
+                " not null default false"
+            )
+        )
         await s.execute(text('truncate auth."user"'))
-        await s.execute(text("insert into auth.\"user\" values ('u1', 'u1@example.com')"))
-        await s.execute(text("insert into auth.\"user\" values ('u2', 'u2@example.com')"))
+        await s.execute(
+            text(
+                'insert into auth."user" (id, email, "emailVerified") values'
+                " ('u1', 'u1@example.com', true), ('u2', 'u2@example.com', true),"
+                " ('u3', 'u3@example.com', false)"
+            )
+        )
         await s.commit()
     yield session_factory
 
@@ -115,6 +126,16 @@ async def test_deliver_marks_sent_and_is_not_resent(sf: async_sessionmaker[Async
     assert row.status == "sent" and row.sent_at == NOW and row.attempts == 1
     assert (await deliver_pending(sf, email, FakePush(), now=NOW + timedelta(hours=1))).sent == 0
     assert len(email.sent) == 1
+
+
+async def test_unverified_email_is_never_sent(sf: async_sessionmaker[AsyncSession]) -> None:
+    await setup_user(sf, user_id="u3")
+    await queue(sf, user_id="u3")
+    email = FakeEmail()
+    stats = await deliver_pending(sf, email, FakePush(), now=NOW)
+    assert stats.dropped == 1 and email.sent == []
+    [row] = await rows(sf)
+    assert (row.status, row.last_error) == ("dropped", "email_unverified")
 
 
 async def test_user_unsubscribes_after_enqueue_is_dropped_at_send(
