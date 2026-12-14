@@ -34,13 +34,13 @@ export default function PrivacyPage() {
       <ul>
         <li>Railway: hosts the api, background worker, database and Redis cache.</li>
         <li>Vercel: hosts the website.</li>
-        <li>Cloudflare R2: stores telemetry files and encrypted database backups.</li>
+        <li>Cloudflare R2: stores telemetry files and database backups.</li>
       </ul>
       <p>Only if the feature is enabled on this site:</p>
       <ul>
-        <li>Resend: sends email notifications.</li>
-        <li>Anthropic: generates AI strategy explanations (race data only, no personal data).</li>
-        <li>Sentry: receives error reports, which may include request details.</li>
+        <li>Resend, only when email notifications are enabled: sends those emails.</li>
+        <li>Anthropic, only when AI explanations are enabled: writes strategy explanations from race data only (no personal data).</li>
+        <li>Sentry, only when error reporting is enabled: receives error reports, which may include request details.</li>
       </ul>
 
       <h2>Retention</h2>
