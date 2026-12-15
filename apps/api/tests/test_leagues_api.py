@@ -1,5 +1,6 @@
 """Fantasy leagues: invite codes, idempotent joins, membership and removal."""
 
+import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -236,8 +237,9 @@ async def test_former_players_do_not_take_seats_but_stay_on_the_board(
         )
         season_id = (await s.execute(select(Season.id).where(Season.year == YEAR))).scalar_one()
         placeholder = "deleted:" + "0" * 32  # as left by the account purge
-        s.add_all(LeagueMember(league_id=league["id"], user_id=f"seat-{i}") for i in range(48))
-        s.add(LeagueMember(league_id=league["id"], user_id=placeholder))
+        league_id = uuid.UUID(league["id"])  # the column is UUID; a str breaks bulk-insert matching
+        s.add_all(LeagueMember(league_id=league_id, user_id=f"seat-{i}") for i in range(48))
+        s.add(LeagueMember(league_id=league_id, user_id=placeholder))
         s.add(
             FantasyTeam(
                 user_id=placeholder, season_id=season_id, name="Former player", captain_ref="x"
