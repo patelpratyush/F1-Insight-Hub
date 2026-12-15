@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { Button } from "@f1/ui";
+import { AccountDeletedNotice } from "@/components/account-deleted-notice";
 import { NextRaceCard } from "@/components/next-race-card";
 import { pickNextRace } from "@/lib/next-race";
 import { getApi, PUBLIC } from "@/lib/api";
@@ -12,6 +14,7 @@ export default async function Home() {
   const now = new Date();
   return (
     <section className="space-y-6 py-8">
+      <Suspense><AccountDeletedNotice /></Suspense>
       <h1 className="font-[var(--font-display)] text-5xl font-extrabold tracking-wide">F1 INSIGHT HUB</h1>
       <NextRaceCard race={pickNextRace(data ?? [], now)} now={now} />
       <div className="flex gap-3">

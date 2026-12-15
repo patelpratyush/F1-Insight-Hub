@@ -3,10 +3,12 @@
 // and Next's server-action origin check covers CSRF.
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import type { components } from "@f1/contract";
 import { auth } from "./auth";
 import { getApi } from "./api";
 import { env } from "./env";
+import { REAUTH_MAX_PER_IP, REAUTH_MAX_PER_USER, clientIp, hitReauthCounter } from "./reauth-limit";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 type Kind = "driver" | "team" | "race";
@@ -75,4 +77,36 @@ export async function oneClickUnsubscribe(token: string): Promise<void> {
     method: "POST",
     body: new URLSearchParams({ token: token.slice(0, 4096) }),
   });
+}
+
+const TOO_MANY: ActionResult = { ok: false, error: "Too many attempts, try again later" };
+const WRONG_PASSWORD: ActionResult = { ok: false, error: "Incorrect password." };
+
+/** Re-checks the password (rate limited per user and per IP), deletes the account through the
+ * api with a JWT whose auth_time is now, then signs out and goes home. No new session is made:
+ * the password is verified against the stored credential hash. */
+export async function deleteAccount(password: string): Promise<ActionResult> {
+  if (typeof password !== "string" || password.length === 0) return { ok: false, error: "Enter your password." };
+  const h = await headers();
+  const session = await auth.api.getSession({ headers: h });
+  if (!session) return SIGNED_OUT;
+  const { user } = session;
+  // auth.api calls skip Better Auth's HTTP limiter, so this action limits guesses itself,
+  // before the password is looked at.
+  const [perUser, perIp] = await Promise.all([
+    hitReauthCounter(`reauth:user:${user.id}`),
+    hitReauthCounter(`reauth:ip:${clientIp(h)}`),
+  ]);
+  if (perUser > REAUTH_MAX_PER_USER || perIp > REAUTH_MAX_PER_IP) return TOO_MANY;
+  const ctx = await auth.$context;
+  const hash = (await ctx.internalAdapter.findAccounts(user.id)).find((a) => a.providerId === "credential")?.password;
+  if (!hash || !(await ctx.password.verify({ hash, password }))) return WRONG_PASSWORD;
+  const { token } = await auth.api.signJWT({
+    body: { payload: { sub: user.id, email: user.email, auth_time: Math.floor(Date.now() / 1000) } },
+  });
+  const { response } = await getApi(token).DELETE("/v1/account", {});
+  if (!response.ok) return { ok: false, error: "Couldn't delete your account. Try again." };
+  // The api already revoked every session; this just clears the cookies.
+  await auth.api.signOut({ headers: h }).catch(() => undefined);
+  redirect("/?account=deleted");
 }

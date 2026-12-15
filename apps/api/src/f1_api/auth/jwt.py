@@ -15,6 +15,7 @@ class Principal:
     user_id: str
     email: str | None
     role: str | None = None  # "admin" when the web's ADMIN_USER_IDS allowlist matched
+    auth_time: int | None = None  # epoch seconds the web session signed in (re-auth checks)
 
 
 class JwtVerifier:
@@ -75,10 +76,14 @@ class JwtVerifier:
         except Exception as exc:
             raise unauthorized from exc
         role = claims.get("role")
+        auth_time = claims.get("auth_time")
         return Principal(
             user_id=str(claims["sub"]),
             email=claims.get("email"),
             role=role if isinstance(role, str) else None,
+            auth_time=int(auth_time)
+            if isinstance(auth_time, int | float) and not isinstance(auth_time, bool)
+            else None,
         )
 
 

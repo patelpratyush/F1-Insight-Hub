@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NotificationSettings } from "@/components/notification-settings";
@@ -22,6 +23,7 @@ export default async function NotificationSettingsPage() {
     <section className="space-y-4">
       <h1 className="font-[var(--font-display)] text-4xl font-bold">Notifications</h1>
       <NotificationSettings initial={prefs.data} vapidKey={vapid.data?.public_key ?? null} />
+      <Link href="/settings/account" className="text-sm text-carbon-200 underline">Account</Link>
     </section>
   );
 }

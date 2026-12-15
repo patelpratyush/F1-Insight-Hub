@@ -42,3 +42,11 @@ def test_notifications_tick_and_sweep_every_minute() -> None:
         job = next(j for j in WorkerSettings.cron_jobs if j.coroutine is task)
         assert job.minute is None and job.unique is True
     assert notify_deliver_task in WorkerSettings.functions
+
+
+def test_account_purge_registered_with_a_daily_safety_net() -> None:
+    from f1_worker.settings import account_purge_sweep_task, account_purge_task
+
+    assert account_purge_task in WorkerSettings.functions
+    job = next(j for j in WorkerSettings.cron_jobs if j.coroutine is account_purge_sweep_task)
+    assert job.hour == {5} and job.minute == {15} and job.unique is True

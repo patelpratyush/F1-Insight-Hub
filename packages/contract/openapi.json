@@ -296,6 +296,20 @@
         "title": "ConstructorStandingOut",
         "type": "object"
       },
+      "DeletionOut": {
+        "properties": {
+          "status": {
+            "const": "pending_deletion",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "DeletionOut",
+        "type": "object"
+      },
       "DriverPredictionOut": {
         "properties": {
           "dnf_prob": {
@@ -3330,6 +3344,44 @@
         "summary": "Readyz",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/v1/account": {
+      "delete": {
+        "operationId": "deleteAccount",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Account",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/v1/account/export": {
+      "get": {
+        "operationId": "exportAccount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "All personal data"
+          }
+        },
+        "summary": "Export Account",
+        "tags": [
+          "account"
         ]
       }
     },
