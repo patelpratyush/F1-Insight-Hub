@@ -84,13 +84,13 @@ describe("deleteAccount re-auth", () => {
     await expect(deleteAccount("right-password")).rejects.toThrow("REDIRECT /?account=deleted");
   });
 
-  it("accepts the right password once the window has passed, with a fresh auth_time and no new session", async () => {
+  it("accepts the right password once the window has passed, with a 5-minute re-auth token and no new session", async () => {
     for (let i = 0; i < 6; i++) await deleteAccount("wrong");
     expect(await deleteAccount("right-password")).toEqual(TOO_MANY);
     vi.advanceTimersByTime(WINDOW + 1000);
     await expect(deleteAccount("right-password")).rejects.toThrow("REDIRECT /?account=deleted");
     const payload = signJWT.mock.calls[0]?.[0].body.payload;
-    expect(payload).toMatchObject({ sub: "u1", auth_time: Math.floor(Date.now() / 1000) });
+    expect(payload).toEqual({ sub: "u1", reauth: "account-delete", exp: Math.floor(Date.now() / 1000) + 300 });
     expect(del).toHaveBeenCalledWith("/v1/account", {});
   });
 });

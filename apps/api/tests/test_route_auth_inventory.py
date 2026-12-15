@@ -23,8 +23,14 @@ def _api_routes(routes: Iterable[BaseRoute]) -> Iterator[APIRoute]:
             yield from _api_routes(inner.routes)
 
 
+def _authenticates(call: object) -> bool:
+    return call is current_principal or getattr(call, "__qualname__", "").startswith(
+        "reauth_principal."
+    )
+
+
 def _requires_principal(dep: Dependant) -> bool:
-    return dep.call is current_principal or any(_requires_principal(d) for d in dep.dependencies)
+    return _authenticates(dep.call) or any(_requires_principal(d) for d in dep.dependencies)
 
 
 def test_every_write_route_requires_auth_except_allowlist() -> None:

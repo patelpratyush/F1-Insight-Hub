@@ -27,12 +27,7 @@ export const auth = betterAuth({
       jwt: {
         issuer: env.BETTER_AUTH_URL,
         expirationTime: "10m",
-        // Default claims (the user) plus auth_time: when this session signed in, so the api
-        // can demand a recent sign-in for account deletion. iss/aud/sub/exp are set elsewhere.
-        definePayload: ({ user, session }) => ({
-          ...jwtPayload(user, env.ADMIN_USER_IDS),
-          auth_time: Math.floor(new Date(session.createdAt).getTime() / 1000),
-        }),
+        definePayload: ({ user }) => jwtPayload(user, env.ADMIN_USER_IDS),
       },
     }),
     nextCookies(),

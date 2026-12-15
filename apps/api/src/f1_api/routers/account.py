@@ -1,4 +1,3 @@
-import time
 from typing import Annotated
 
 from arq import create_pool
@@ -6,7 +5,7 @@ from arq.connections import RedisSettings
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
-from f1_api.auth.jwt import Principal
+from f1_api.auth.jwt import Principal, reauth_principal
 from f1_api.deps import DbSession
 from f1_api.errors import ProblemError
 from f1_api.middleware.rate_limit import user_rate_limit
@@ -14,7 +13,7 @@ from f1_api.schemas.account import EXPORT_FILENAME, DeletionOut
 from f1_api.services.account import AccountService, export_json
 
 router = APIRouter(prefix="/v1/account", tags=["account"])
-REAUTH_SECONDS = 10 * 60
+REAUTH_PURPOSE = "account-delete"
 
 
 @router.get(
@@ -40,16 +39,8 @@ async def export_account(
 async def delete_account(
     request: Request,
     db: DbSession,
-    user: Annotated[Principal, Depends(user_rate_limit(5, 60))],
+    user: Annotated[Principal, Depends(user_rate_limit(5, 60, reauth_principal(REAUTH_PURPOSE)))],
 ) -> DeletionOut:
-    now = time.time()
-    if user.auth_time is None or not now - REAUTH_SECONDS <= user.auth_time <= now + 60:
-        raise ProblemError(
-            403,
-            "Forbidden",
-            "Sign in again to delete your account",
-            extra={"code": "REAUTH_REQUIRED"},
-        )
     await AccountService(db, user.user_id).mark_deleted()
     # The data that must go now is gone; if Redis is down the worker's daily sweep purges.
     try:

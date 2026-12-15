@@ -15,7 +15,10 @@ class Principal:
     user_id: str
     email: str | None
     role: str | None = None  # "admin" when the web's ADMIN_USER_IDS allowlist matched
-    auth_time: int | None = None  # epoch seconds the web session signed in (re-auth checks)
+    # Purpose of a web re-auth token (minted only after a password check), e.g.
+    # "account-delete"; session tokens never carry it.
+    reauth: str | None = None
+    expires_at: int | None = None  # the token's exp (epoch seconds)
 
 
 class JwtVerifier:
@@ -50,7 +53,7 @@ class JwtVerifier:
             self._fetched_at = self._clock()
         return self._cache
 
-    def verify(self, token: str) -> Principal:
+    def verify(self, token: str, verify_exp: bool = True) -> Principal:
         unauthorized = ProblemError(401, "Unauthorized", "Invalid or expired token")
         try:
             header = jwt.get_unverified_header(token)
@@ -69,31 +72,57 @@ class JwtVerifier:
                 issuer=self.issuer,
                 # Better Auth's jwt plugin sets aud to its base URL, the same as the issuer.
                 audience=self.issuer,
-                options={"require": ["exp", "iss", "sub", "aud"]},
+                options={"require": ["exp", "iss", "sub", "aud"], "verify_exp": verify_exp},
             )
         except ProblemError:
             raise
         except Exception as exc:
             raise unauthorized from exc
         role = claims.get("role")
-        auth_time = claims.get("auth_time")
+        reauth = claims.get("reauth")
         return Principal(
             user_id=str(claims["sub"]),
             email=claims.get("email"),
             role=role if isinstance(role, str) else None,
-            auth_time=int(auth_time)
-            if isinstance(auth_time, int | float) and not isinstance(auth_time, bool)
-            else None,
+            reauth=reauth if isinstance(reauth, str) else None,
+            expires_at=int(claims["exp"]),
         )
 
 
-def current_principal(request: Request) -> Principal:
+def _bearer(request: Request) -> str:
     header = request.headers.get("authorization", "")
     scheme, _, token = header.partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise ProblemError(401, "Unauthorized", "Missing bearer token")
+    return token
+
+
+def current_principal(request: Request) -> Principal:
     verifier: JwtVerifier = request.app.state.verifier
-    return verifier.verify(token)
+    return verifier.verify(_bearer(request))
+
+
+def reauth_principal(purpose: str) -> Callable[[Request], Principal]:
+    """The caller, who must present an unexpired re-auth token minted for `purpose` (the web
+    mints one only after checking the password). Anything else, including an ordinary session
+    token or an expired re-auth token, is 403 REAUTH_REQUIRED; a bad signature is still 401."""
+
+    def dependency(request: Request) -> Principal:
+        verifier: JwtVerifier = request.app.state.verifier
+        # Signature, issuer and audience are checked; exp is checked here so that an expired
+        # re-auth token gets the re-auth answer rather than a generic 401.
+        principal = verifier.verify(_bearer(request), verify_exp=False)
+        fresh = principal.expires_at is not None and principal.expires_at > time.time()
+        if principal.reauth != purpose or not fresh:
+            raise ProblemError(
+                403,
+                "Forbidden",
+                "Confirm your password to continue",
+                extra={"code": "REAUTH_REQUIRED"},
+            )
+        return principal
+
+    return dependency
 
 
 def admin_principal(request: Request) -> Principal:

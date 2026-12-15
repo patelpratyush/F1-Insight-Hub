@@ -2,7 +2,7 @@
 
 import json
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from datetime import date
 from typing import Any
 
@@ -33,8 +33,9 @@ Factory = async_sessionmaker[AsyncSession]
 ME, OTHER = "acct-me", "acct-other"
 
 
-def fresh(user: str, age: int = 30) -> dict[str, str]:
-    return dict(headers_for(user, auth_time=int(time.time()) - age))
+def fresh(user: str, ttl: int = 300, purpose: str = "account-delete") -> dict[str, str]:
+    """A web re-auth token: minted only after a password check, valid for 5 minutes."""
+    return dict(headers_for(user, reauth=purpose, exp=int(time.time()) + ttl))
 
 
 @pytest.fixture
@@ -162,16 +163,37 @@ async def test_export_requires_auth(client: AsyncClient, world: Factory) -> None
     assert (await client.get("/v1/account/export")).status_code == 401
 
 
+async def test_delete_with_a_forged_reauth_token_is_401(
+    client: AsyncClient, world: Factory
+) -> None:
+    from auth_fixtures import make_token
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    forged = make_token(other_key, sub=ME, reauth="account-delete")
+    r = await client.delete("/v1/account", headers={"Authorization": f"Bearer {forged}"})
+    assert r.status_code == 401
+
+
 async def _count(f: Factory, sql: str, **params: object) -> int:
     async with f() as s:
         return int((await s.execute(text(sql), params)).scalar_one())
 
 
-@pytest.mark.parametrize("claims", [{}, {"auth_time": int(time.time()) - 11 * 60}])
-async def test_delete_without_recent_sign_in_is_403(
-    client: AsyncClient, world: Factory, claims: dict[str, Any]
+@pytest.mark.parametrize(
+    "make",
+    [
+        pytest.param(lambda: headers_for(ME), id="session-token"),
+        pytest.param(lambda: headers_for(ME, auth_time=int(time.time())), id="fresh-session"),
+        pytest.param(lambda: fresh(ME, ttl=-10), id="expired-reauth"),
+        pytest.param(lambda: fresh(ME, purpose="password-change"), id="other-purpose"),
+        pytest.param(lambda: headers_for(ME, reauth=True), id="non-string-claim"),
+    ],
+)
+async def test_delete_without_a_valid_reauth_token_is_403(
+    client: AsyncClient, world: Factory, make: Callable[[], dict[str, str]]
 ) -> None:
-    r = await client.delete("/v1/account", headers=headers_for(ME, **claims))
+    r = await client.delete("/v1/account", headers=make())
     assert r.status_code == 403
     assert r.json()["code"] == "REAUTH_REQUIRED"
     assert await _count(world, "select count(*) from favorites where user_id = :u", u=ME) == 1

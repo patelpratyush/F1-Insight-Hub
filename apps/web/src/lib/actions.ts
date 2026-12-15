@@ -83,8 +83,8 @@ const TOO_MANY: ActionResult = { ok: false, error: "Too many attempts, try again
 const WRONG_PASSWORD: ActionResult = { ok: false, error: "Incorrect password." };
 
 /** Re-checks the password (rate limited per user and per IP), deletes the account through the
- * api with a JWT whose auth_time is now, then signs out and goes home. No new session is made:
- * the password is verified against the stored credential hash. */
+ * api with a dedicated short-lived re-auth token, then signs out and goes home. No new session
+ * is made: the password is verified against the stored credential hash. */
 export async function deleteAccount(password: string): Promise<ActionResult> {
   if (typeof password !== "string" || password.length === 0) return { ok: false, error: "Enter your password." };
   const h = await headers();
@@ -101,8 +101,10 @@ export async function deleteAccount(password: string): Promise<ActionResult> {
   const ctx = await auth.$context;
   const hash = (await ctx.internalAdapter.findAccounts(user.id)).find((a) => a.providerId === "credential")?.password;
   if (!hash || !(await ctx.password.verify({ hash, password }))) return WRONG_PASSWORD;
+  // Only this action mints a token with the `reauth` claim, and only after the password check;
+  // session tokens (getToken) never carry it, so a stolen session alone cannot delete.
   const { token } = await auth.api.signJWT({
-    body: { payload: { sub: user.id, email: user.email, auth_time: Math.floor(Date.now() / 1000) } },
+    body: { payload: { sub: user.id, reauth: "account-delete", exp: Math.floor(Date.now() / 1000) + 5 * 60 } },
   });
   const { response } = await getApi(token).DELETE("/v1/account", {});
   if (!response.ok) return { ok: false, error: "Couldn't delete your account. Try again." };

@@ -54,12 +54,15 @@ def rate_limit(limit: int, window_seconds: int) -> Callable[[Request], Awaitable
 
 
 def user_rate_limit(
-    limit: int, window_seconds: int
+    limit: int,
+    window_seconds: int,
+    authenticate: Callable[[Request], Principal] = current_principal,
 ) -> Callable[[Request, Principal], Awaitable[Principal]]:
-    """Authenticates and limits per user per route; use it as the route's principal."""
+    """Authenticates (with `authenticate`) and limits per user per route; use it as the
+    route's principal."""
 
     async def dependency(
-        request: Request, principal: Annotated[Principal, Depends(current_principal)]
+        request: Request, principal: Annotated[Principal, Depends(authenticate)]
     ) -> Principal:
         route = request.scope.get("route")
         path = getattr(route, "path", request.url.path)  # template, so ids cannot dodge it
