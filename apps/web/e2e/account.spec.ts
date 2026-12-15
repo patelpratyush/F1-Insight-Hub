@@ -24,7 +24,7 @@ test("export my data, delete my account, and the password no longer signs in", a
 
   await page.getByLabel("Confirm with your password").fill("wrong-password-123");
   await page.getByRole("button", { name: "Delete my account" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Incorrect password.");
+  await expect(page.getByRole("alert").filter({ hasText: "Incorrect password." })).toBeVisible();
 
   await page.getByLabel("Confirm with your password").fill(password);
   await page.getByRole("button", { name: "Delete my account" }).click();
@@ -36,6 +36,7 @@ test("export my data, delete my account, and the password no longer signs in", a
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await submitAuth(page, "Sign in");
-  await expect(page.getByRole("alert")).toBeVisible();
+  // Next.js also renders an empty route-announcer alert; match the sign-in error.
+  await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toBeVisible();
   await expect(page).toHaveURL(/\/sign-in/);
 });
