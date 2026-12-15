@@ -5,7 +5,7 @@ import pytest
 from auth_fixtures import ISSUER, public_jwk
 from auth_fixtures import make_token as _token
 from cryptography.hazmat.primitives.asymmetric import rsa
-from f1_api.auth.jwt import JwtVerifier, Principal, current_principal
+from f1_api.auth.jwt import JwtVerifier, Principal, current_principal, reauth_principal
 from f1_api.errors import ProblemError, install_error_handlers
 from fastapi import Depends, FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -97,3 +97,33 @@ def test_unknown_kid_refetch_is_rate_limited(key: rsa.RSAPrivateKey) -> None:
     assert calls == 2  # one forced refresh allowed after the interval
 
     assert verifier.verify(_token(key)).user_id == "u1"  # known kid still verifies
+
+
+@pytest.mark.parametrize(
+    ("claims", "status"),
+    [
+        ({"reauth": "account-delete"}, 200),
+        ({}, 403),  # an ordinary session token
+        ({"reauth": "account-delete", "exp": int(time.time()) - 5}, 403),  # expired
+        ({"reauth": "password-change"}, 403),  # minted for something else
+    ],
+)
+async def test_reauth_principal_needs_an_unexpired_token_for_its_purpose(
+    key: rsa.RSAPrivateKey, claims: dict[str, object], status: int
+) -> None:
+    app = _app(key)
+
+    @app.delete("/danger")
+    async def danger(
+        p: Principal = Depends(reauth_principal("account-delete")),  # noqa: B008
+    ) -> dict[str, str]:
+        return {"user_id": p.user_id}
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        r = await c.delete("/danger", headers={"Authorization": f"Bearer {_token(key, **claims)}"})
+        assert (
+            await c.get("/me", headers={"Authorization": f"Bearer {_token(key, **claims)}"})
+        ).status_code == (401 if "exp" in claims else 200)
+    assert r.status_code == status
+    if status == 403:
+        assert r.json()["code"] == "REAUTH_REQUIRED"

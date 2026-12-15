@@ -1,11 +1,12 @@
 """Fantasy leagues: invite codes, idempotent joins, membership and removal."""
 
+import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
 from auth_fixtures import headers_for
-from f1_db.models import LeagueMember, Season
+from f1_db.models import FantasyTeam, LeagueMember, Season
 from f1_db.session import make_engine, make_session_factory
 from httpx import AsyncClient, Response
 from sqlalchemy import func, select, text
@@ -220,3 +221,42 @@ async def test_only_the_owner_sees_the_invite_code(
     assert listed[0]["invite_code"] is None
     owner_list = (await client.get("/v1/fantasy/leagues", headers=auth_headers)).json()
     assert owner_list[0]["invite_code"] == league["invite_code"]
+
+
+async def test_former_players_do_not_take_seats_but_stay_on_the_board(
+    client: AsyncClient, auth_headers: dict[str, str], factory: Factory
+) -> None:
+    league = (await create(client, auth_headers)).json()
+    async with factory() as s:
+        # Better Auth owns auth."user" in production; the leaderboard reads display names.
+        await s.execute(
+            text(
+                'create table if not exists auth."user"'
+                " (id text primary key, name text, email text)"
+            )
+        )
+        season_id = (await s.execute(select(Season.id).where(Season.year == YEAR))).scalar_one()
+        placeholder = "deleted:" + "0" * 32  # as left by the account purge
+        league_id = uuid.UUID(league["id"])  # the column is UUID; a str breaks bulk-insert matching
+        s.add_all(LeagueMember(league_id=league_id, user_id=f"seat-{i}") for i in range(48))
+        s.add(LeagueMember(league_id=league_id, user_id=placeholder))
+        s.add(
+            FantasyTeam(
+                user_id=placeholder, season_id=season_id, name="Former player", captain_ref="x"
+            )
+        )
+        await s.commit()
+    # 50 rows at max_members 50, but only 49 seats taken: one more real member fits.
+    assert (await join(client, headers_for(), league["invite_code"])).status_code == 200
+    assert (await join(client, headers_for(), league["invite_code"])).json()["code"] == "FULL"
+    detail = (await client.get(f"/v1/fantasy/leagues/{league['id']}", headers=auth_headers)).json()
+    assert detail["member_count"] == 50
+    assert "deleted:" not in str(detail)
+    board = await client.get(
+        "/v1/fantasy/leaderboard",
+        params={"season": YEAR, "scope": f"league:{league['id']}"},
+        headers=auth_headers,
+    )
+    assert board.status_code == 200, board.text
+    assert "Former player" in [e["team_name"] for e in board.json()["entries"]]
+    assert "deleted:" not in board.text

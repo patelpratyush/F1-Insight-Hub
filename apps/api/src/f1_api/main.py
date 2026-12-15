@@ -17,6 +17,7 @@ from f1_api.logging_setup import configure_logging
 from f1_api.middleware.request_id import RequestIdMiddleware
 from f1_api.middleware.security_headers import SecurityHeadersMiddleware
 from f1_api.routers import (
+    account,
     calendar,
     drivers,
     fantasy_admin,
@@ -105,4 +106,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(news.router)
     app.include_router(favorites.router)
     app.include_router(notifications.router)
+    app.include_router(account.router)
     return app

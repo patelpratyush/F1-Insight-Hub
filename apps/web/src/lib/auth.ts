@@ -5,8 +5,11 @@ import { Pool } from "pg";
 import { jwtPayload } from "./admin-claim";
 import { env } from "./env";
 
+/** Shared with lib/reauth-limit.ts so re-auth counters use Better Auth's own connection. */
+export const authPool = new Pool({ connectionString: env.AUTH_DATABASE_URL });
+
 export const auth = betterAuth({
-  database: new Pool({ connectionString: env.AUTH_DATABASE_URL }),
+  database: authPool,
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
   emailAndPassword: { enabled: true, requireEmailVerification: false, minPasswordLength: 10 },
@@ -16,7 +19,9 @@ export const auth = betterAuth({
     ...(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
       ? { github: { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET } } : {}),
   },
-  rateLimit: { enabled: true, window: 60, max: 30 },
+  // Database storage: shared by every web instance (memory is per instance), and the account
+  // re-auth limiter (lib/reauth-limit.ts) counts in the same table; no Redis client in web.
+  rateLimit: { enabled: true, window: 60, max: 30, storage: "database" },
   plugins: [
     jwt({
       jwt: {

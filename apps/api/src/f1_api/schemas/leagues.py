@@ -26,7 +26,7 @@ class LeagueOut(BaseModel):
 
 
 class LeagueMemberOut(BaseModel):
-    user_id: str
+    user_id: str | None  # null for a deleted account's anonymised membership
     team_name: str | None  # members are shown by fantasy team name, never by email
     is_owner: bool
     joined_at: datetime

@@ -13,6 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from f1_worker.delivery.email_resend import ResendEmailSender
 from f1_worker.delivery.webpush import WebPushSender
+from f1_worker.jobs.account_purge import account_purge, purge_overdue
 from f1_worker.jobs.backup import run_backup
 from f1_worker.jobs.calendar import ingest_calendar
 from f1_worker.jobs.constructors import ingest_constructor_standings
@@ -163,6 +164,15 @@ async def backup_task(ctx: dict[str, Any]) -> str | None:
     return result.key
 
 
+async def account_purge_task(ctx: dict[str, Any], user_id: str) -> bool:
+    """Enqueued by DELETE /v1/account; idempotent."""
+    return (await account_purge(ctx["session_factory"], user_id)).purged
+
+
+async def account_purge_sweep_task(ctx: dict[str, Any]) -> int:
+    return await purge_overdue(ctx["session_factory"])
+
+
 async def on_startup(ctx: dict[str, Any]) -> None:
     cfg = Config()
     if cfg.sentry_dsn:
@@ -236,6 +246,7 @@ class WorkerSettings:
         rescore_task,
         notify_deliver_task,
         func(backup_task, timeout=2 * 3600, max_tries=1),
+        account_purge_task,
     ]
     cron_jobs: ClassVar[list[CronJob]] = [
         cron(standings_task, minute={0, 30}, unique=True, run_at_startup=True),
@@ -251,6 +262,7 @@ class WorkerSettings:
         cron(notify_tick_task, unique=True),  # every minute; enqueues delivery itself
         cron(notify_deliver_task, unique=True),  # sweeper for retries and deferred rows
         cron(backup_task, hour={2}, minute={15}, unique=True, timeout=2 * 3600, max_tries=1),
+        cron(account_purge_sweep_task, hour={5}, minute={15}, unique=True),  # daily safety net
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown

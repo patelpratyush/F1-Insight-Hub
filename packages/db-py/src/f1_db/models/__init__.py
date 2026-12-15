@@ -1,3 +1,4 @@
+from f1_db.models.account import AccountDeletion
 from f1_db.models.circuits import Circuit
 from f1_db.models.constructors import ConstructorStanding, DriverTeamStint
 from f1_db.models.fantasy import (
@@ -29,6 +30,7 @@ from f1_db.models.telemetry import TelemetryIndex, TelemetryStatus
 from f1_db.models.weather import WeatherSample
 
 __all__ = [
+    "AccountDeletion",
     "AdminAudit",
     "Article",
     "ArticleSource",

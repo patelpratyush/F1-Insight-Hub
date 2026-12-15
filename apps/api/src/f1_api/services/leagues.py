@@ -3,6 +3,7 @@ import uuid
 from f1_core.fantasy.invite import new_invite_code, normalise_invite_code
 from f1_core.ids import uuid7
 from f1_db.models import FantasyTeam, League, LeagueMember, Season
+from f1_db.models.account import DELETED_USER_PREFIX, FORMER_PLAYER
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
@@ -27,12 +28,21 @@ class LeagueService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def _out(self, league: League, user_id: str) -> LeagueOut:
-        count = (
+    async def _member_count(self, league_id: uuid.UUID) -> int:
+        """Members who take a seat: a deleted account's anonymised membership stays for the
+        league leaderboard but cannot be removed (its id is hidden), so it does not count."""
+        count: int = (
             await self.session.execute(
-                select(func.count()).where(LeagueMember.league_id == league.id)
+                select(func.count()).where(
+                    LeagueMember.league_id == league_id,
+                    LeagueMember.user_id.not_like(f"{DELETED_USER_PREFIX}%"),
+                )
             )
         ).scalar_one()
+        return count
+
+    async def _out(self, league: League, user_id: str) -> LeagueOut:
+        count = await self._member_count(league.id)
         year = (
             await self.session.execute(select(Season.year).where(Season.id == league.season_id))
         ).scalar_one()
@@ -115,12 +125,7 @@ class LeagueService:
             raise _invite_not_found()
         member = await self.session.get(LeagueMember, (league.id, user_id))
         if member is None:
-            count = (
-                await self.session.execute(
-                    select(func.count()).where(LeagueMember.league_id == league.id)
-                )
-            ).scalar_one()
-            if count >= league.max_members:
+            if await self._member_count(league.id) >= league.max_members:
                 raise ProblemError(
                     409, "League full", "This league is full.", extra={"code": "FULL"}
                 )
@@ -154,7 +159,10 @@ class LeagueService:
             )
         ).all()
         members = [
-            LeagueMemberOut(
+            # A deleted account's membership: shown by label, never by its placeholder id.
+            LeagueMemberOut(user_id=None, team_name=FORMER_PLAYER, is_owner=False, joined_at=at)
+            if uid.startswith(DELETED_USER_PREFIX)
+            else LeagueMemberOut(
                 user_id=uid, team_name=team, is_owner=uid == league.owner_user_id, joined_at=at
             )
             for uid, at, team in rows
