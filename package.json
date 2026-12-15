@@ -2,7 +2,9 @@
   "name": "f1-insight-hub",
   "private": true,
   "packageManager": "pnpm@9.12.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev --parallel",
@@ -14,5 +16,11 @@
   "devDependencies": {
     "turbo": "^2.3.0",
     "typescript": "^5.6.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "drizzle-orm": ">=0.45.2",
+      "vite": "^6.4.4"
+    }
   }
 }
