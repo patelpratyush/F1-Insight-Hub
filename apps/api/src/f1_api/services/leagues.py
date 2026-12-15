@@ -28,12 +28,21 @@ class LeagueService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def _out(self, league: League, user_id: str) -> LeagueOut:
-        count = (
+    async def _member_count(self, league_id: uuid.UUID) -> int:
+        """Members who take a seat: a deleted account's anonymised membership stays for the
+        league leaderboard but cannot be removed (its id is hidden), so it does not count."""
+        count: int = (
             await self.session.execute(
-                select(func.count()).where(LeagueMember.league_id == league.id)
+                select(func.count()).where(
+                    LeagueMember.league_id == league_id,
+                    LeagueMember.user_id.not_like(f"{DELETED_USER_PREFIX}%"),
+                )
             )
         ).scalar_one()
+        return count
+
+    async def _out(self, league: League, user_id: str) -> LeagueOut:
+        count = await self._member_count(league.id)
         year = (
             await self.session.execute(select(Season.year).where(Season.id == league.season_id))
         ).scalar_one()
@@ -116,12 +125,7 @@ class LeagueService:
             raise _invite_not_found()
         member = await self.session.get(LeagueMember, (league.id, user_id))
         if member is None:
-            count = (
-                await self.session.execute(
-                    select(func.count()).where(LeagueMember.league_id == league.id)
-                )
-            ).scalar_one()
-            if count >= league.max_members:
+            if await self._member_count(league.id) >= league.max_members:
                 raise ProblemError(
                     409, "League full", "This league is full.", extra={"code": "FULL"}
                 )
