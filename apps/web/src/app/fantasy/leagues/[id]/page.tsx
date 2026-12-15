@@ -38,18 +38,20 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
         <div className="space-y-2">
           <h2 className="font-semibold">Members ({league.member_count}/{league.max_members})</h2>
           <ul className="space-y-1">
-            {league.members.map((m) => {
+            {league.members.map((m, i) => {
               const label = m.team_name ?? "No team yet";
-              const canRemove = league.is_owner && !m.is_owner;
-              const canLeave = m.user_id === me && !m.is_owner;
+              // A former player (deleted account) has no id, so it cannot be removed.
+              const userId = m.user_id;
+              const canRemove = league.is_owner && !m.is_owner && userId !== null;
+              const canLeave = userId === me && !m.is_owner;
               return (
-                <li key={m.user_id} className="flex items-center justify-between text-sm">
+                <li key={userId ?? `former-${i}`} className="flex items-center justify-between text-sm">
                   <span>
                     {label}
                     {m.is_owner ? <span className="ml-2 rounded bg-carbon-700 px-1.5 text-xs">Owner</span> : null}
                   </span>
-                  {canLeave || canRemove ? (
-                    <form action={removeMember.bind(null, league.id, m.user_id, canLeave)}>
+                  {userId !== null && (canLeave || canRemove) ? (
+                    <form action={removeMember.bind(null, league.id, userId, canLeave)}>
                       <Button type="submit" variant="ghost" size="sm" aria-label={canLeave ? "Leave league" : `Remove ${label}`}>
                         {canLeave ? "Leave" : "Remove"}
                       </Button>

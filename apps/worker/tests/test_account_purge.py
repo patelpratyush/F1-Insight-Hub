@@ -117,8 +117,11 @@ async def test_purge_anonymises_history_and_settles_leagues(sf: Factory) -> None
     season_id, race_id = await seed_season(sf)
     my_team = await add_team(sf, season_id, race_id, ME, 30)
     await add_team(sf, season_id, race_id, "keep-user", 10)
-    transferred = await add_league(sf, season_id, ME, [("late", 20), ("early", 5)], "OWNED001")
-    alone = await add_league(sf, season_id, ME, [], "OWNED002")
+    # An earlier-joined former player is skipped: a placeholder never becomes owner.
+    transferred = await add_league(
+        sf, season_id, ME, [("late", 20), ("deleted:old", 1), ("early", 5)], "OWNED001"
+    )
+    alone = await add_league(sf, season_id, ME, [("deleted:old", 1)], "OWNED002")
     joined = await add_league(sf, season_id, "keep-user", [(ME, 1)], "JOINED01")
     async with sf() as s:
         s.add(
@@ -158,6 +161,23 @@ async def test_purge_anonymises_history_and_settles_leagues(sf: Factory) -> None
         assert await s.get(League, alone) is None
         assert await s.get(League, joined) is not None
         assert (await s.scalar(select(func.count()).where(LeagueMember.user_id == ME))) == 0
+        # Memberships move to the team's placeholder: the league board still has the history.
+        members = set(
+            (
+                await s.execute(
+                    select(LeagueMember.user_id).where(LeagueMember.league_id == joined)
+                )
+            ).scalars()
+        )
+        assert members == {"keep-user", team.user_id}
+        league_board = (
+            await s.execute(
+                select(FantasyTeam.name)
+                .where(FantasyTeam.season_id == season_id, FantasyTeam.user_id.in_(members))
+                .order_by(FantasyTeam.name)
+            )
+        ).scalars()
+        assert list(league_board) == [ANON_TEAM_NAME, "keep-user racing"]
         assert (await s.scalar(select(func.count()).where(NotificationOutbox.user_id == ME))) == 0
         for table, col in (("user", "id"), ("session", '"userId"'), ("account", '"userId"')):
             mine = f'select count(*) from auth."{table}" where {col} = :u'  # noqa: S608

@@ -1238,7 +1238,7 @@ export interface components {
             /** Team Name */
             team_name: string | null;
             /** User Id */
-            user_id: string;
+            user_id: string | null;
         };
         /** LeagueOut */
         LeagueOut: {

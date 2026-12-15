@@ -236,14 +236,14 @@ async def test_purged_history_never_shows_the_placeholder_id(
 ) -> None:
     # The state account_purge leaves (apps/worker; not importable from the api's deps).
     async with world() as s:
-        await s.execute(
-            text(
-                "update fantasy_teams set user_id = 'deleted:' || md5(user_id),"
-                " name = 'Former player' where user_id = :u"
-            ),
-            {"u": ME},
-        )
-        await s.execute(text("delete from league_members where user_id = :u"), {"u": ME})
+        for table, extra in (("fantasy_teams", ", name = 'Former player'"), ("league_members", "")):
+            await s.execute(
+                text(
+                    f"update {table} set user_id = 'deleted:' || md5(user_id){extra}"  # noqa: S608
+                    " where user_id = :u"
+                ),
+                {"u": ME},
+            )
         await s.execute(text('delete from auth."user" where id = :u'), {"u": ME})
         league_id = (await s.execute(text("select id from leagues"))).scalar_one()
         await s.commit()
@@ -256,11 +256,17 @@ async def test_purged_history_never_shows_the_placeholder_id(
         for scope in ("global", f"league:{league_id}")
     }
     views["export"] = await client.get("/v1/account/export", headers=headers_for(OTHER))
+    views["league"] = await client.get(
+        f"/v1/fantasy/leagues/{league_id}", headers=headers_for(OTHER)
+    )
     for name, r in views.items():
         assert r.status_code == 200, (name, r.text)
         assert "deleted:" not in r.text, name
     teams = [e["team_name"] for e in views["global"].json()["entries"]]
     assert sorted(teams) == ["Former player", f"Team {OTHER}"]
-    # League memberships are removed by the purge, so league boards list remaining members.
     league = [e["team_name"] for e in views[f"league:{league_id}"].json()["entries"]]
-    assert league == [f"Team {OTHER}"]
+    assert sorted(league) == ["Former player", f"Team {OTHER}"]
+    members = views["league"].json()["members"]
+    assert {"user_id": None, "team_name": "Former player", "is_owner": False} in [
+        {k: m[k] for k in ("user_id", "team_name", "is_owner")} for m in members
+    ]

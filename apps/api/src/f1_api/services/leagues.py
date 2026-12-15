@@ -3,6 +3,7 @@ import uuid
 from f1_core.fantasy.invite import new_invite_code, normalise_invite_code
 from f1_core.ids import uuid7
 from f1_db.models import FantasyTeam, League, LeagueMember, Season
+from f1_db.models.account import DELETED_USER_PREFIX, FORMER_PLAYER
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
@@ -154,7 +155,10 @@ class LeagueService:
             )
         ).all()
         members = [
-            LeagueMemberOut(
+            # A deleted account's membership: shown by label, never by its placeholder id.
+            LeagueMemberOut(user_id=None, team_name=FORMER_PLAYER, is_owner=False, joined_at=at)
+            if uid.startswith(DELETED_USER_PREFIX)
+            else LeagueMemberOut(
                 user_id=uid, team_name=team, is_owner=uid == league.owner_user_id, joined_at=at
             )
             for uid, at, team in rows

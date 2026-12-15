@@ -18,10 +18,11 @@ from f1_db.models import (
     NotificationPrefs,
     PushSubscription,
 )
+from f1_db.models.account import DELETED_USER_PREFIX, FORMER_PLAYER
 from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-ANON_TEAM_NAME = "Former player"
+ANON_TEAM_NAME = FORMER_PLAYER
 OVERDUE = timedelta(days=1)
 
 log = structlog.get_logger()
@@ -33,7 +34,7 @@ class PurgeResult:
     teams_anonymised: int = 0
     leagues_transferred: int = 0
     leagues_deleted: int = 0
-    memberships_removed: int = 0
+    memberships_anonymised: int = 0
 
 
 async def account_purge(
@@ -48,13 +49,22 @@ async def account_purge(
         if marker is None or marker.purged_at is not None:
             return PurgeResult(purged=False)
 
+        # fantasy_teams.user_id is NOT NULL (Phase 4 schema): a random placeholder per purge
+        # unlinks teams and league memberships from the person, keeps (user_id, season_id)
+        # unique, and keeps the history in league leaderboards.
+        placeholder = f"{DELETED_USER_PREFIX}{uuid.uuid4().hex}"
         transferred = deleted = 0
         owned = (await s.execute(select(League).where(League.owner_user_id == user_id))).scalars()
         for league in list(owned):
             heir = (
                 await s.execute(
                     select(LeagueMember.user_id)
-                    .where(LeagueMember.league_id == league.id, LeagueMember.user_id != user_id)
+                    .where(
+                        LeagueMember.league_id == league.id,
+                        LeagueMember.user_id != user_id,
+                        # A former player can never own a league.
+                        LeagueMember.user_id.not_like(f"{DELETED_USER_PREFIX}%"),
+                    )
                     .order_by(LeagueMember.joined_at, LeagueMember.user_id)
                     .limit(1)
                 )
@@ -66,13 +76,13 @@ async def account_purge(
                 league.owner_user_id = heir
                 transferred += 1
         await s.flush()
-        memberships = await s.execute(delete(LeagueMember).where(LeagueMember.user_id == user_id))
-        # fantasy_teams.user_id is NOT NULL (Phase 4 schema): a random placeholder per purge
-        # unlinks the rows from the person while keeping (user_id, season_id) unique.
+        memberships = await s.execute(
+            update(LeagueMember).where(LeagueMember.user_id == user_id).values(user_id=placeholder)
+        )
         teams = await s.execute(
             update(FantasyTeam)
             .where(FantasyTeam.user_id == user_id)
-            .values(user_id=f"deleted:{uuid.uuid4().hex}", name=ANON_TEAM_NAME)
+            .values(user_id=placeholder, name=ANON_TEAM_NAME)
         )
         # The api already removed these; a token still valid then may have recreated some.
         for model in (Favorite, NotificationPrefs, PushSubscription, NotificationOutbox):
@@ -89,7 +99,7 @@ async def account_purge(
             teams_anonymised=getattr(teams, "rowcount", 0),
             leagues_transferred=transferred,
             leagues_deleted=deleted,
-            memberships_removed=getattr(memberships, "rowcount", 0),
+            memberships_anonymised=getattr(memberships, "rowcount", 0),
         )
         marker.purged_at = utcnow()
         # No personal data in the audit trail: not even the (pseudonymous) user id.
@@ -101,7 +111,7 @@ async def account_purge(
                     "teams_anonymised": result.teams_anonymised,
                     "leagues_transferred": result.leagues_transferred,
                     "leagues_deleted": result.leagues_deleted,
-                    "memberships_removed": result.memberships_removed,
+                    "memberships_anonymised": result.memberships_anonymised,
                 },
             )
         )
