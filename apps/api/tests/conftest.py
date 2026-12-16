@@ -43,6 +43,7 @@ def settings(pg_url: str, redis_url: str) -> Settings:
         auth_issuer="http://auth.test",
         auth_jwks_url="http://auth.test/jwks",
         cors_origins=["http://localhost:3000"],
+        response_cache_ttl=0,  # tests mutate data between requests; test_response_cache covers it
     )
 
 

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Path, Request, Response
 
 from f1_api.deps import DbSession, check_season
 from f1_api.errors import ProblemError
-from f1_api.http_cache import cached_json
+from f1_api.http_cache import shared_json
 from f1_api.middleware.rate_limit import rate_limit
 from f1_api.schemas.strategy_history import RaceStrategy
 from f1_api.services.strategy_history import StrategyService
@@ -25,7 +25,11 @@ async def strategy(
     round: Annotated[int, Path(ge=1)],
 ) -> Response:
     check_season(season)
-    data = await StrategyService(db).race(season, round)
-    if data is None:
-        raise ProblemError(404, "Not found", f"No race {season} round {round}")
-    return cached_json(request, data)
+
+    async def load() -> object:
+        data = await StrategyService(db).race(season, round)
+        if data is None:
+            raise ProblemError(404, "Not found", f"No race {season} round {round}")
+        return data
+
+    return await shared_json(request, load)
