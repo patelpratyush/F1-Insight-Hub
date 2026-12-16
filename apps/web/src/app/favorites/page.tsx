@@ -17,7 +17,7 @@ export default async function FavoritesPage() {
   const session = await auth.api.getSession({ headers: h });
   if (!session) redirect("/sign-in?next=/favorites");
   const { token } = await auth.api.getToken({ headers: h });
-  const { data } = await getApi(token).GET("/v1/favorites", {});
+  const { data } = await getApi(token, h).GET("/v1/favorites", {});
   const items = data?.items ?? [];
   return (
     <section className="space-y-4">

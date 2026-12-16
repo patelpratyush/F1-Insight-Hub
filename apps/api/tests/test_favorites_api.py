@@ -183,6 +183,9 @@ async def test_rate_limit_is_per_route_not_per_concrete_url(
         ]
         assert codes[:120] == [404] * 120
         assert codes[120] == 429
+        # Same IP, other user: buckets are per user (web server calls share one address).
+        other = await client.put("/v1/favorites/driver/r0", headers=user_headers("u2"))
+        assert other.status_code == 404
     finally:
         await redis.flushdb()
         await redis.aclose()

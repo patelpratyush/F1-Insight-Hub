@@ -2,10 +2,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Response
 
-from f1_api.auth.jwt import Principal, current_principal
+from f1_api.auth.jwt import Principal
 from f1_api.deps import DbSession
 from f1_api.errors import ProblemError
-from f1_api.middleware.rate_limit import rate_limit
+from f1_api.middleware.rate_limit import user_rate_limit
 from f1_api.schemas.favorites import (
     FavoriteImport,
     FavoriteImportResult,
@@ -19,10 +19,9 @@ from f1_api.services.favorites import (
     UnknownRefError,
 )
 
-router = APIRouter(
-    prefix="/v1/favorites", tags=["favorites"], dependencies=[Depends(rate_limit(120, 60))]
-)
-User = Annotated[Principal, Depends(current_principal)]
+router = APIRouter(prefix="/v1/favorites", tags=["favorites"])
+# Per user, not per IP: server-side web calls share one address.
+User = Annotated[Principal, Depends(user_rate_limit(120, 60))]
 Ref = Annotated[str, Path(max_length=100)]
 
 

@@ -6,10 +6,7 @@ export const REAUTH_MAX_PER_USER = 5;
 // Higher than the per-user cap so a shared NAT/office address is not locked out by one user.
 export const REAUTH_MAX_PER_IP = 20;
 
-/** Client IP for limiting: first x-forwarded-for entry (set by Vercel's edge), else x-real-ip. */
-export function clientIp(h: Headers): string {
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip")?.trim() || "unknown";
-}
+export { clientIp } from "./client-ip";
 
 /** Counts one attempt for `key` in a fixed window and returns the count so far. Stored in
  * Better Auth's own `rateLimit` table (rateLimit.storage = "database"): the web has no Redis

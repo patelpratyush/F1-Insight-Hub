@@ -10,10 +10,11 @@ from httpx import ASGITransport, AsyncClient
 from redis.asyncio import Redis
 
 
-def _app(redis: Redis, trusted_proxy_hops: int = 0) -> FastAPI:
+def _app(redis: Redis, trusted_proxy_hops: int = 0, internal_proxy_secret: str = "") -> FastAPI:
     app = FastAPI()
     app.state.redis = redis
     app.state.trusted_proxy_hops = trusted_proxy_hops
+    app.state.internal_proxy_secret = internal_proxy_secret
     install_error_handlers(app)
 
     @app.get("/limited", dependencies=[Depends(rate_limit(3, 60))])
@@ -135,4 +136,56 @@ async def test_user_rate_limit_is_per_user_and_requires_auth(redis_url: str) -> 
         other = await c.post("/write/1", headers=bob)
     assert codes == [200, 200, 429]
     assert other.status_code == 200 and other.json() == "bob"
+    await redis.aclose()
+
+
+SECRET = "s3cret"  # noqa: S105 - test value
+
+
+async def _codes(redis_url: str, secret: str, headers: dict[str, str]) -> list[int]:
+    """Five calls from one socket address; each claims a different client IP via headers."""
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    app = _app(redis, internal_proxy_secret=secret)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        codes = [
+            (
+                await c.get("/limited", headers={**headers, "X-F1-Client-IP": f"203.0.113.{i}"})
+            ).status_code
+            for i in range(5)
+        ]
+    await redis.aclose()
+    return codes
+
+
+async def test_client_ip_header_ignored_when_secret_off(redis_url: str) -> None:
+    codes = await _codes(redis_url, "", {"X-F1-Proxy-Secret": ""})
+    assert codes == [200, 200, 200, 429, 429]
+
+
+async def test_client_ip_header_ignored_with_wrong_secret(redis_url: str) -> None:
+    codes = await _codes(redis_url, SECRET, {"X-F1-Proxy-Secret": "guess"})
+    assert codes == [200, 200, 200, 429, 429]
+
+
+async def test_client_ip_header_used_with_right_secret(redis_url: str) -> None:
+    codes = await _codes(redis_url, SECRET, {"X-F1-Proxy-Secret": SECRET})
+    assert codes == [200] * 5
+
+
+async def test_invalid_client_ip_header_ignored(redis_url: str) -> None:
+    redis = Redis.from_url(redis_url, decode_responses=True)
+    await redis.flushdb()
+    app = _app(redis, internal_proxy_secret=SECRET)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        codes = [
+            (
+                await c.get(
+                    "/limited",
+                    headers={"X-F1-Proxy-Secret": SECRET, "X-F1-Client-IP": f"not-an-ip-{i}"},
+                )
+            ).status_code
+            for i in range(5)
+        ]
+    assert codes == [200, 200, 200, 429, 429]
     await redis.aclose()

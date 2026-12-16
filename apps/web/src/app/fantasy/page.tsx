@@ -11,7 +11,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
   const { season } = await searchParams;
   const year = season && /^\d{4}$/.test(season) ? Number(season) : new Date().getUTCFullYear();
   const { token } = await auth.api.getToken({ headers: h });
-  const { data: board } = await getApi(token).GET("/v1/fantasy/leaderboard", {
+  const { data: board } = await getApi(token, h).GET("/v1/fantasy/leaderboard", {
     params: { query: { season: year } },
     cache: "no-store",
   });

@@ -17,7 +17,7 @@ export default async function StandingsPage({
   const { season } = await searchParams;
   const requested = season && /^\d{4}$/.test(season) ? Number(season) : null;
   const { token } = await auth.api.getToken({ headers: h });
-  const api = getApi(token);
+  const api = getApi(token, h);
   const [standings, fresh] = await Promise.all([
     api.GET("/v1/standings/drivers", {
       params: { query: requested !== null ? { season: requested } : {} },

@@ -1,8 +1,14 @@
 import { createApiClient } from "@f1/contract";
+import { clientIpHeaders } from "./client-ip";
 import { env } from "./env";
 
-export function getApi(token?: string) {
-  return createApiClient(env.API_BASE_URL, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
+/** Pass the incoming request headers on per-viewer calls so the api limits the viewer, not us. */
+export function getApi(token?: string, incoming?: Headers) {
+  const headers = {
+    ...clientIpHeaders(incoming, env.INTERNAL_PROXY_SECRET),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+  return createApiClient(env.API_BASE_URL, Object.keys(headers).length ? { headers } : {});
 }
 
 /** Public data: Next caches the response and revalidates it every 60 s. */

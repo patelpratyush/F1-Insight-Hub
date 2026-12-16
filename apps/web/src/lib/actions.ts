@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import type { components } from "@f1/contract";
 import { auth } from "./auth";
 import { getApi } from "./api";
+import { clientIpHeaders } from "./client-ip";
 import { env } from "./env";
 import { REAUTH_MAX_PER_IP, REAUTH_MAX_PER_USER, clientIp, hitReauthCounter } from "./reauth-limit";
 
@@ -21,7 +22,7 @@ async function userApi() {
   const h = await headers();
   if (!(await auth.api.getSession({ headers: h }))) return null;
   const { token } = await auth.api.getToken({ headers: h });
-  return getApi(token);
+  return getApi(token, h);
 }
 
 const result = (response: Response, error: string): ActionResult =>
@@ -75,6 +76,7 @@ export async function oneClickUnsubscribe(token: string): Promise<void> {
   if (typeof token !== "string" || token.length === 0) return;
   await fetch(`${env.API_BASE_URL}/v1/notifications/unsubscribe`, {
     method: "POST",
+    headers: clientIpHeaders(await headers(), env.INTERNAL_PROXY_SECRET),
     body: new URLSearchParams({ token: token.slice(0, 4096) }),
   });
 }
@@ -106,7 +108,7 @@ export async function deleteAccount(password: string): Promise<ActionResult> {
   const { token } = await auth.api.signJWT({
     body: { payload: { sub: user.id, reauth: "account-delete", exp: Math.floor(Date.now() / 1000) + 5 * 60 } },
   });
-  const { response } = await getApi(token).DELETE("/v1/account", {});
+  const { response } = await getApi(token, h).DELETE("/v1/account", {});
   if (!response.ok) return { ok: false, error: "Couldn't delete your account. Try again." };
   // The api already revoked every session; this just clears the cookies.
   await auth.api.signOut({ headers: h }).catch(() => undefined);

@@ -13,7 +13,7 @@ export default async function NotificationSettingsPage() {
   const session = await auth.api.getSession({ headers: h });
   if (!session) redirect("/sign-in?next=/settings/notifications");
   const { token } = await auth.api.getToken({ headers: h });
-  const api = getApi(token);
+  const api = getApi(token, h);
   const [prefs, vapid] = await Promise.all([
     api.GET("/v1/notifications/prefs", {}),
     api.GET("/v1/notifications/vapid-key", {}),
