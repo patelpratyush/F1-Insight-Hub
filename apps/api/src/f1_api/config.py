@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     sentry_dsn: str = ""
     # X-Forwarded-For entries appended by our proxies. Railway sends "<client>, <edge>" = 2.
     trusted_proxy_hops: int = 0
+    # Shared with the web server: when set, X-F1-Client-IP is trusted on requests that carry
+    # this value in X-F1-Proxy-Secret. Empty = off (rate limits use the socket/forwarded IP).
+    internal_proxy_secret: str = ""
     # Telemetry object storage (S3-compatible). Empty bucket = telemetry disabled (cost-free).
     s3_endpoint: str = ""
     s3_access_key: str = ""

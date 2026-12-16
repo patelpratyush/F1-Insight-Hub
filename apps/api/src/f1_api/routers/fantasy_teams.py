@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from f1_api.auth.jwt import Principal, current_principal
+from f1_api.auth.jwt import Principal
 from f1_api.deps import DbSession
 from f1_api.middleware.rate_limit import rate_limit, user_rate_limit
 from f1_api.schemas.fantasy_teams import FantasyTeamState, PricesOut, TeamIn
@@ -11,14 +11,13 @@ from f1_api.services.fantasy_teams import FantasyTeamService
 router = APIRouter(prefix="/v1/fantasy", tags=["fantasy"])
 
 SeasonParam = Annotated[int, Query(ge=1950, le=2100)]
-Reader = Annotated[Principal, Depends(current_principal)]
+Reader = Annotated[Principal, Depends(user_rate_limit(120, 60))]  # per user, not shared web IP
 Writer = Annotated[Principal, Depends(user_rate_limit(30, 60))]
 
 
 @router.get(
     "/me/team",
     response_model=FantasyTeamState,
-    dependencies=[Depends(rate_limit(120, 60))],
     operation_id="getMyFantasyTeam",
 )
 async def my_team(db: DbSession, principal: Reader, season: SeasonParam) -> FantasyTeamState:

@@ -1,3 +1,5 @@
+import hmac
+import ipaddress
 import logging
 import time
 from collections.abc import Awaitable, Callable
@@ -16,7 +18,16 @@ def client_ip(request: Request) -> str:
 
     Behind N trusted proxies, the Nth address from the right of X-Forwarded-For was appended
     by our own proxy; everything left of it is client-controlled and must be ignored.
+    Our web server calls the api for many viewers from one address; it names the viewer in
+    X-F1-Client-IP, trusted only alongside the shared secret.
     """
+    secret: str = getattr(request.app.state, "internal_proxy_secret", "")
+    proof = request.headers.get("x-f1-proxy-secret", "")
+    if secret and hmac.compare_digest(proof.encode(), secret.encode()):
+        try:
+            return str(ipaddress.ip_address(request.headers.get("x-f1-client-ip", "").strip()))
+        except ValueError:
+            pass
     hops: int = getattr(request.app.state, "trusted_proxy_hops", 0)
     forwarded = [
         h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()

@@ -17,7 +17,7 @@ export default async function LeaguesPage({
   const { join, season } = await searchParams;
   const year = season && /^\d{4}$/.test(season) ? Number(season) : new Date().getUTCFullYear();
   const { token } = await auth.api.getToken({ headers: h });
-  const { data } = await getApi(token).GET("/v1/fantasy/leagues", { cache: "no-store" });
+  const { data } = await getApi(token, h).GET("/v1/fantasy/leagues", { cache: "no-store" });
   return (
     <section className="space-y-6">
       <header className="flex items-end justify-between">

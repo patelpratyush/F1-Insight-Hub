@@ -15,7 +15,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
   if (!session) redirect(`/sign-in?next=/fantasy/leagues/${id}`);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { token } = await auth.api.getToken({ headers: h });
-  const api = getApi(token);
+  const api = getApi(token, h);
   const { data: league } = await api.GET("/v1/fantasy/leagues/{league_id}", {
     params: { path: { league_id: id } },
     cache: "no-store",

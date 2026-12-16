@@ -17,7 +17,7 @@ async function userApi() {
   const h = await headers();
   if (!(await auth.api.getSession({ headers: h }))) redirect("/sign-in?next=/fantasy/leagues");
   const { token } = await auth.api.getToken({ headers: h });
-  return getApi(token);
+  return getApi(token, h);
 }
 
 const problem = (error: unknown) => (error ?? {}) as Problem;

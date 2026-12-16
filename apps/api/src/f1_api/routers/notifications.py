@@ -6,11 +6,11 @@ from f1_core.notifications.preferences import verify_unsubscribe
 from f1_core.notifications.push import canonical_push_endpoint
 from fastapi import APIRouter, Depends, Request, Response
 
-from f1_api.auth.jwt import Principal, current_principal
+from f1_api.auth.jwt import Principal
 from f1_api.config import Settings
 from f1_api.deps import DbSession
 from f1_api.errors import ProblemError
-from f1_api.middleware.rate_limit import rate_limit
+from f1_api.middleware.rate_limit import rate_limit, user_rate_limit
 from f1_api.schemas.notifications import (
     NotificationPrefsIn,
     NotificationPrefsOut,
@@ -25,12 +25,10 @@ from f1_api.services.notifications import (
     PushLimitError,
 )
 
-router = APIRouter(
-    prefix="/v1/notifications",
-    tags=["notifications"],
-    dependencies=[Depends(rate_limit(120, 60))],
-)
-User = Annotated[Principal, Depends(current_principal)]
+router = APIRouter(prefix="/v1/notifications", tags=["notifications"])
+# Per user, not per IP: server-side web calls share one address. Public routes stay per IP.
+User = Annotated[Principal, Depends(user_rate_limit(120, 60))]
+PER_IP = [Depends(rate_limit(120, 60))]
 GENERIC = UnsubscribeResult(detail="If the link was valid, you are unsubscribed.")
 MAX_TOKEN_BODY = 4096
 
@@ -91,12 +89,17 @@ async def unsubscribe_push(db: DbSession, user: User, cfg: Cfg, body: PushUnsubs
     return Response(status_code=204)
 
 
-@router.get("/vapid-key", response_model=VapidKey, operation_id="getVapidKey")
+@router.get("/vapid-key", response_model=VapidKey, dependencies=PER_IP, operation_id="getVapidKey")
 async def get_vapid_key(cfg: Cfg) -> VapidKey:
     return VapidKey(public_key=cfg.vapid_public_key or None)
 
 
-@router.post("/unsubscribe", response_model=UnsubscribeResult, operation_id="oneClickUnsubscribe")
+@router.post(
+    "/unsubscribe",
+    response_model=UnsubscribeResult,
+    dependencies=PER_IP,
+    operation_id="oneClickUnsubscribe",
+)
 async def one_click_unsubscribe(request: Request, db: DbSession, cfg: Cfg) -> UnsubscribeResult:
     """RFC 8058 one-click: public, token from the form body or ?token=. Always the same
     answer, so the response never reveals whether a token or user exists."""

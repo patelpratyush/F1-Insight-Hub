@@ -11,6 +11,8 @@ const schema = z.object({
   GITHUB_CLIENT_SECRET: z.string().optional(),
   // Comma-separated Better Auth user ids whose JWTs carry role=admin (fantasy admin). Empty = no admins.
   ADMIN_USER_IDS: z.string().optional(),
+  // Shared with the api: proves X-F1-Client-IP on server-side calls. Runtime-only; empty = off.
+  INTERNAL_PROXY_SECRET: z.string().optional(),
 });
 
 export const env = schema.parse(process.env);

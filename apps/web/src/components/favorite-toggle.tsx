@@ -10,7 +10,7 @@ export async function FavoriteToggle({ kind, itemRef, label }: { kind: "driver" 
   let initial = false;
   if (session) {
     const { token } = await auth.api.getToken({ headers: h });
-    const { data } = await getApi(token).GET("/v1/favorites", {});
+    const { data } = await getApi(token, h).GET("/v1/favorites", {});
     initial = data?.items.some((f) => f.kind === kind && f.ref === itemRef) ?? false;
   }
   return <FavoriteButton kind={kind} itemRef={itemRef} label={label} initial={initial} signedIn={session !== null} />;

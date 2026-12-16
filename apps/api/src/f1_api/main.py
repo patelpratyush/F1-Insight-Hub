@@ -56,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = cfg
         app.state.explainer = make_explainer(cfg, app.state.redis)
         app.state.trusted_proxy_hops = cfg.trusted_proxy_hops
+        app.state.internal_proxy_secret = cfg.internal_proxy_secret
         app.state.verifier = JwtVerifier(cfg.auth_jwks_url, cfg.auth_issuer)
         app.state.store = (
             ObjectStore(

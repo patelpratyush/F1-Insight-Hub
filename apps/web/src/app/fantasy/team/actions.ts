@@ -18,7 +18,7 @@ export async function saveTeam(input: TeamInput): Promise<SaveResult> {
     return { ok: false, status: 401, code: null, detail: "Sign in again to save your team.", locks_at: null };
   }
   const { token } = await auth.api.getToken({ headers: h });
-  const { data, error, response } = await getApi(token).PUT("/v1/fantasy/me/team", { body: input });
+  const { data, error, response } = await getApi(token, h).PUT("/v1/fantasy/me/team", { body: input });
   if (data) return { ok: true, state: data };
   const p = (error ?? {}) as unknown as Problem; // problem+json, not the generated 422 shape
   return { ok: false, status: response.status, code: p.code ?? null, detail: p.detail ?? null, locks_at: p.locks_at ?? null };

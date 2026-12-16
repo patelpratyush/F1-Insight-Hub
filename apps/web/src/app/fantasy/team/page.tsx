@@ -12,7 +12,7 @@ export default async function FantasyTeamPage({ searchParams }: { searchParams: 
   const { season } = await searchParams;
   const year = season && /^\d{4}$/.test(season) ? Number(season) : new Date().getUTCFullYear();
   const { token } = await auth.api.getToken({ headers: h });
-  const { data, response } = await getApi(token).GET("/v1/fantasy/me/team", {
+  const { data, response } = await getApi(token, h).GET("/v1/fantasy/me/team", {
     params: { query: { season: year } },
     cache: "no-store",
   });
