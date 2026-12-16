@@ -1,4 +1,6 @@
 FROM python:3.12-slim AS base
+# Pick up Debian security fixes newer than the base image (nightly Trivy gate).
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 WORKDIR /app
 COPY pyproject.toml uv.lock ./

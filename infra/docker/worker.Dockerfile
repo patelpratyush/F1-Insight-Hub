@@ -3,6 +3,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 # pg_dump for the daily backup job. Debian's own client is too old for Railway Postgres (16+) and
 # pg_dump refuses servers newer than itself, so take client 18 from the PGDG repo: it dumps 16-18.
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends ca-certificates curl \
     && curl -fsSL -o /usr/share/keyrings/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
     && . /etc/os-release \

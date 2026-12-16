@@ -47,6 +47,8 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+        env:
+          TRIVY_SECRET_CONFIG: infra/trivy-secret.yaml
   upstream-canary:
     # Calls Jolpica and OpenF1 once and runs the real parsers: catches upstream schema drift.
     runs-on: ubuntu-latest
