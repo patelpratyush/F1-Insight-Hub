@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { submitAuth } from "./auth-helpers";
 
-test("unauthenticated user is redirected to sign-in with next param", async ({ page }) => {
+test("standings are public: a signed-out visitor sees them", async ({ page }) => {
   await page.goto("/standings");
-  await expect(page).toHaveURL(/\/sign-in\?next=%2Fstandings/);
+  await expect(page).toHaveURL(/\/standings$/);
+  await expect(page.getByRole("heading", { name: "Driver Standings" })).toBeVisible();
 });
 
 test("sign up, return to standings, and see ingested data", async ({ page }) => {
@@ -19,7 +20,7 @@ test("sign up, return to standings, and see ingested data", async ({ page }) => 
   await expect(page.getByText(/Updated|stale|No data yet/)).toBeVisible();
 });
 
-test("signed-out user signs in and is returned to standings", async ({ page }) => {
+test("signing in with next=/standings returns there", async ({ page }) => {
   const email = `e2e-return-${Date.now()}@example.com`;
   const password = "correct-horse-battery";
   await page.goto("/sign-up");
@@ -30,8 +31,7 @@ test("signed-out user signs in and is returned to standings", async ({ page }) =
   await expect(page).toHaveURL(/\/standings/);
   await page.context().clearCookies();
 
-  await page.goto("/standings");
-  await expect(page).toHaveURL(/\/sign-in\?next=%2Fstandings/);
+  await page.goto("/sign-in?next=%2Fstandings");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await submitAuth(page, "Sign in");
