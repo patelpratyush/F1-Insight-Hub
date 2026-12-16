@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 
 from f1_api.deps import DbSession
 from f1_api.errors import ProblemError
-from f1_api.http_cache import cached_json
+from f1_api.http_cache import shared_json
 from f1_api.middleware.rate_limit import rate_limit
 from f1_api.schemas.news import NewsPage
 from f1_api.services.news import NewsService, decode_cursor
@@ -32,4 +32,4 @@ async def news(
             cursor = decode_cursor(before)
         except ValueError as exc:
             raise ProblemError(422, "Validation error", "Invalid cursor") from exc
-    return cached_json(request, await NewsService(db).page(limit, cursor, driver, team))
+    return await shared_json(request, lambda: NewsService(db).page(limit, cursor, driver, team))

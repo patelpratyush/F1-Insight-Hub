@@ -5008,7 +5008,7 @@
                   "items": {
                     "$ref": "#/components/schemas/DriverStandingOut"
                   },
-                  "title": "Response Getdriverstandings",
+                  "title": "Response 200 Getdriverstandings",
                   "type": "array"
                 }
               }

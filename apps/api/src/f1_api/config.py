@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     email_provider: str = ""
     # Exact extra push hosts beyond the known push services (e2e fake endpoints).
     push_extra_hosts: list[str] = Field(default_factory=list)
+    # Seconds public, non-personal GET responses are served from Redis. 0 = off.
+    response_cache_ttl: int = 30
 
 
 @lru_cache

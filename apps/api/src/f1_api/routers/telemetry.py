@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from f1_api.deps import DbSession, SeasonQuery, StoreDep, check_season, current_year
-from f1_api.http_cache import cached_json, immutable_json, render
+from f1_api.http_cache import immutable_json, render, shared_json
 from f1_api.middleware.rate_limit import rate_limit
 from f1_api.schemas.telemetry import (
     CompareOut,
@@ -54,7 +54,7 @@ async def sessions(
 ) -> Response:
     year = season if season is not None else current_year()
     check_season(year)
-    return cached_json(request, await _service(request, db, store).sessions(year))
+    return await shared_json(request, lambda: _service(request, db, store).sessions(year))
 
 
 @router.get(

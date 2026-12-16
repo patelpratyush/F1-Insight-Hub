@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Path, Request, Response
 
 from f1_api.deps import DbSession, check_season
 from f1_api.errors import ProblemError
-from f1_api.http_cache import cached_json, immutable_json, render
+from f1_api.http_cache import immutable_json, render, shared_json
 from f1_api.middleware.rate_limit import rate_limit
 from f1_api.schemas.predictions import BacktestsOut, PredictionRunOut, PredictionRunSummary
 from f1_api.services.predictions import PredictionsService
@@ -24,10 +24,13 @@ LIMIT = [Depends(rate_limit(120, 60))]
     operation_id="getBacktests",
 )
 async def backtests(request: Request, db: DbSession) -> Response:
-    data = await PredictionsService(db).backtests()
-    if data is None:
-        raise ProblemError(404, "Not found", "No backtest has been published yet")
-    return cached_json(request, data)
+    async def load() -> object:
+        data = await PredictionsService(db).backtests()
+        if data is None:
+            raise ProblemError(404, "Not found", "No backtest has been published yet")
+        return data
+
+    return await shared_json(request, load)
 
 
 # Declared before /{season}/{round}: "runs/<id>" would otherwise match it and fail validation.
@@ -52,10 +55,14 @@ async def run_by_id(request: Request, db: DbSession, run_id: uuid.UUID) -> Respo
 )
 async def latest(request: Request, db: DbSession, season: Season, round: Round) -> Response:
     check_season(season)
-    run = await PredictionsService(db).latest(season, round)
-    if run is None:
-        raise ProblemError(404, "Not found", f"No prediction for {season} round {round} yet")
-    return cached_json(request, run)
+
+    async def load() -> object:
+        run = await PredictionsService(db).latest(season, round)
+        if run is None:
+            raise ProblemError(404, "Not found", f"No prediction for {season} round {round} yet")
+        return run
+
+    return await shared_json(request, load)
 
 
 @router.get(
@@ -66,4 +73,4 @@ async def latest(request: Request, db: DbSession, season: Season, round: Round) 
 )
 async def history(request: Request, db: DbSession, season: Season, round: Round) -> Response:
     check_season(season)
-    return cached_json(request, await PredictionsService(db).history(season, round))
+    return await shared_json(request, lambda: PredictionsService(db).history(season, round))
