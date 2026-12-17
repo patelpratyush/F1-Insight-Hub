@@ -8,8 +8,8 @@ import { teamStyle } from "../team-theme";
 type ConstructorStanding = components["schemas"]["ConstructorStandingOut"];
 type NewsItem = components["schemas"]["NewsItem"];
 
-const panel = "rounded-[14px] bg-carbon-800";
-const h2 = "condensed text-[26px] font-bold leading-tight";
+export const panel = "rounded-[14px] bg-carbon-800";
+export const h2 = "condensed text-[26px] font-bold leading-tight";
 const moreLink = "text-[15px] text-carbon-200 underline underline-offset-4 hover:text-carbon-50";
 
 /** The season's story in one block: the champion (or leader), their number drawn huge in team colour. */
@@ -39,7 +39,7 @@ export function ChampionHero({ leader, gap, rival, complete, color }: {
   );
 }
 
-function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+export function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
     <div>
       <dt className="text-[15px] text-carbon-200">{label}</dt>
@@ -81,7 +81,7 @@ export function ConstructorBars({ rows, colors }: { rows: ConstructorStanding[];
     <div className={`${panel} flex flex-col gap-4 p-6`}>
       <h2 className={h2}>Constructors</h2>
       {rows.map((t) => (
-        <Link key={t.team.ref} href={`/teams/${t.team.ref}`} className="flex flex-col gap-1.5 hover:text-white">
+        <Link key={t.team.ref} href={`/teams/${t.team.ref}`} className="flex min-h-11 flex-col justify-center gap-1.5 hover:text-white">
           <span className="flex justify-between text-base">
             <span className="font-semibold">{t.team.name}</span>
             <span className="tabular-nums text-carbon-200">{t.points} pts</span>
