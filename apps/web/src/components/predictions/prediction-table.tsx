@@ -1,9 +1,9 @@
 "use client";
-
 import { createApiClient, type components } from "@f1/contract";
 import { DataTable } from "@f1/ui";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { teamStyle } from "@/components/team-theme";
+import { useEffect, useMemo, useState } from "react";
 import { LocalTime } from "@/components/local-time";
 import { GridSourceBadge } from "./grid-source-badge";
 import { PositionRange } from "./position-range";
@@ -56,7 +56,7 @@ export function PredictionTable({ drivers, colors }: { drivers: Row[]; colors: R
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.driver.id} className="border-t border-carbon-800" style={colors[r.team_ref] ? ({ "--team": colors[r.team_ref] } as CSSProperties) : undefined}>
+            <tr key={r.driver.id} className="border-t border-carbon-800" style={colors[r.team_ref] ? teamStyle(colors[r.team_ref] ?? "") : undefined}>
               <td className="tabular pr-3 text-right text-carbon-200">{i + 1}</td>
               <td>
                 <span className="flex items-center gap-3">

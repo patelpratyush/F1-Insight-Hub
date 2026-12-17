@@ -5,7 +5,7 @@ import { formatRelativeTime } from "@/lib/format";
 export type NewsItem = components["schemas"]["NewsItem"];
 
 /** Feed URLs are untrusted: only http(s) may become a link. */
-function safeHttpUrl(url: string | undefined): string | null {
+export function safeHttpUrl(url: string | undefined): string | null {
   if (!url) return null;
   try {
     const u = new URL(url);
