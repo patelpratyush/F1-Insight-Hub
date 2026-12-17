@@ -15,7 +15,9 @@ export const metadata: Metadata = {
 // variable wdth axis: the variable upright+italic pair was ~215 KB preloaded and pushed LCP past budget.
 // Body text is never the LCP element: no preload, so the condensed display face gets the bandwidth first.
 const saira = Saira({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-saira", preload: false });
-const sairaCondensed = Saira_Condensed({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-saira-condensed" });
+// "optional": the LCP heading never waits for or re-renders on a late font (Lighthouse saw 2.3 s of
+// render delay with "swap"); cached on later visits, so returning users always get Saira Condensed.
+const sairaCondensed = Saira_Condensed({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-saira-condensed", display: "optional" });
 
 export const viewport: Viewport = { themeColor: "#1C1E24" };
 
