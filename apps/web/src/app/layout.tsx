@@ -17,13 +17,15 @@ export const metadata: Metadata = {
 const saira = Saira({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-saira", preload: false });
 // "optional": the LCP heading never waits for or re-renders on a late font (Lighthouse saw 2.3 s of
 // render delay with "swap"); cached on later visits, so returning users always get Saira Condensed.
-const sairaCondensed = Saira_Condensed({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-saira-condensed", display: "optional" });
+const sairaDisplay = Saira_Condensed({ subsets: ["latin"], weight: "800", variable: "--font-saira-display", display: "optional" });
+// Nav, labels and numbers: never the LCP element, so not preloaded.
+const sairaCondensed = Saira_Condensed({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-saira-condensed", preload: false });
 
 export const viewport: Viewport = { themeColor: "#1C1E24" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${saira.variable} ${sairaCondensed.variable}`}>
+    <html lang="en" className={`${saira.variable} ${sairaDisplay.variable} ${sairaCondensed.variable}`}>
       <body>
         <AppShell apiBaseUrl={env.API_BASE_URL}>{children}</AppShell>
       </body>

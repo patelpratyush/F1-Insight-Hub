@@ -24,7 +24,7 @@
 
 html, body { background: var(--color-carbon-950); color: var(--color-carbon-50); font-family: var(--font-sans); }
 
-.display { font-family: var(--font-display); font-style: italic; /* synthesised oblique: Saira Condensed has no italic */ font-weight: 800; letter-spacing: -0.01em; }
+.display { font-family: var(--font-saira-display), var(--font-display); font-style: italic; /* synthesised oblique: Saira Condensed has no italic */ font-weight: 800; letter-spacing: -0.01em; }
 .condensed { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--color-timing-yellow); outline-offset: 3px; }
 
