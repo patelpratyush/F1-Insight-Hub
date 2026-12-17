@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     auth_issuer: str = "http://localhost:3000"
     auth_jwks_url: str = "http://localhost:3000/api/auth/jwks"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    # Extra origins as one regex matched against the whole Origin (e.g. Vercel preview deployments).
+    # Empty = off. Only use a pattern whose host part only you can create.
+    cors_origin_regex: str = ""
     sentry_dsn: str = ""
     # X-Forwarded-For entries appended by our proxies. Railway sends "<client>, <edge>" = 2.
     trusted_proxy_hops: int = 0
