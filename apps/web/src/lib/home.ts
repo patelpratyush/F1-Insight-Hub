@@ -31,3 +31,8 @@ export function seasonStats(races: RaceSummary[], rows: DriverStanding[], now: D
 export function barWidth(points: number, leader: number): string {
   return `${leader > 0 ? Math.max(1, Math.round((points / leader) * 100)) : 1}%`;
 }
+
+/** Standings gap column: the leader reads "Leader", everyone else "+N" points behind. */
+export function gapToLeader(points: number, lead: number): string {
+  return points >= lead ? "Leader" : `+${lead - points}`;
+}

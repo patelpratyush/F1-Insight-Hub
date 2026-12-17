@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barWidth, seasonStats, towerRows } from "./home";
+import { barWidth, gapToLeader, seasonStats, towerRows } from "./home";
 
 const row = (code: string, team: string, points: number, wins = 0) => ({
   driver: { code, family_name: code, given_name: code, id: code, number: 1, ref: code.toLowerCase() },
@@ -43,5 +43,12 @@ describe("barWidth", () => {
     expect(barWidth(368, 736)).toBe("50%");
     expect(barWidth(0, 736)).toBe("1%");
     expect(barWidth(5, 0)).toBe("1%");
+  });
+});
+
+describe("gapToLeader", () => {
+  it("labels the leader and shows everyone else's deficit, fractions included", () => {
+    expect(gapToLeader(423.5, 423.5)).toBe("Leader");
+    expect(gapToLeader(400, 423.5)).toBe("+23.5");
   });
 });

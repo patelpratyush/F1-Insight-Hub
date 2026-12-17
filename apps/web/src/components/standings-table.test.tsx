@@ -14,6 +14,14 @@ describe("StandingsTable", () => {
     render(<StandingsTable rows={[row()]} />);
     expect(screen.getByText("423.5")).toBeInTheDocument();
   });
+  it("shows each driver's gap to the leader as table rows", () => {
+    const second = row({ position: 2, points: 400, driver: { id: "d2", ref: "piastri", code: "PIA", given_name: "Oscar", family_name: "Piastri", number: 81 } });
+    render(<StandingsTable rows={[row(), second]} colors={{ mclaren: "#FF8000" }} />);
+    expect(screen.getAllByRole("row")).toHaveLength(3);
+    expect(screen.getByText("Leader")).toBeInTheDocument();
+    expect(screen.getByText("+23.5")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Oscar Piastri/ })).toHaveAttribute("href", "/drivers/piastri");
+  });
   it("renders an empty state", () => {
     render(<StandingsTable rows={[]} />);
     expect(screen.getByText(/no standings/i)).toBeInTheDocument();
