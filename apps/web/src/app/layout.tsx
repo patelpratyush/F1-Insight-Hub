@@ -13,7 +13,8 @@ export const metadata: Metadata = {
 
 // Self-hosted at build time (no runtime Google request; CSP stays self-only). Static weights, not the
 // variable wdth axis: the variable upright+italic pair was ~215 KB preloaded and pushed LCP past budget.
-const saira = Saira({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-saira" });
+// Body text is never the LCP element: no preload, so the condensed display face gets the bandwidth first.
+const saira = Saira({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-saira", preload: false });
 const sairaCondensed = Saira_Condensed({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-saira-condensed" });
 
 export const viewport: Viewport = { themeColor: "#1C1E24" };
