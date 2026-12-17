@@ -28,3 +28,7 @@ export function formatRelativeTime(iso: string, now: Date = new Date()): string 
   if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
   return `${Math.floor(minutes / 1440)} d ago`;
 }
+
+/** News tag refs to readable names: "red_bull" -> "Red Bull". */
+export const tagLabel = (ref: string): string =>
+  ref.split("_").filter(Boolean).map((w) => w[0]!.toUpperCase() + w.slice(1)).join(" ");

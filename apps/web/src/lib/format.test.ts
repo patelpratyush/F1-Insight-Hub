@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatGap, formatLapTime, formatLocalDateTime, formatRelativeTime } from "./format";
+import { formatGap, formatLapTime, formatLocalDateTime, formatRelativeTime, tagLabel } from "./format";
 
 describe("formatLapTime", () => {
   it("formats minutes, seconds, millis", () => expect(formatLapTime(81456)).toBe("1:21.456"));
@@ -25,4 +25,13 @@ describe("formatRelativeTime", () => {
   it("uses hours", () => expect(formatRelativeTime("2025-06-01T09:00:00Z", now)).toBe("3 h ago"));
   it("uses days", () => expect(formatRelativeTime("2025-05-29T12:00:00Z", now)).toBe("3 d ago"));
   it("clamps future times", () => expect(formatRelativeTime("2025-06-01T12:05:00Z", now)).toBe("just now"));
+});
+
+describe("tagLabel", () => {
+  it("title-cases snake_case refs", () => {
+    expect(tagLabel("max_verstappen")).toBe("Max Verstappen");
+    expect(tagLabel("red_bull")).toBe("Red Bull");
+    expect(tagLabel("norris")).toBe("Norris");
+  });
+  it("ignores empty segments", () => expect(tagLabel("_aston__martin_")).toBe("Aston Martin"));
 });

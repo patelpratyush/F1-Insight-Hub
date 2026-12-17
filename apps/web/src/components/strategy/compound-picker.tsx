@@ -5,13 +5,13 @@ const LABEL: Record<Compound, string> = { SOFT: "Soft", MEDIUM: "Medium", HARD: 
 
 export function CompoundPicker({ label, value, onChange }: { label: string; value: Compound; onChange: (c: Compound) => void }) {
   return (
-    <span className="flex items-center gap-2 text-sm">
+    <span className="flex items-center gap-2">
       <span aria-hidden className={cn("h-3 w-3 rounded-full", compoundClass[value])} />
       <select
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value as Compound)}
-        className="rounded border border-carbon-700 bg-carbon-800 px-2 py-1"
+        className="min-h-11 rounded-lg border border-carbon-700 bg-carbon-800 px-3 text-[15px] text-carbon-50 hover:border-carbon-500"
       >
         {COMPOUNDS.map((c) => (
           <option key={c} value={c}>
