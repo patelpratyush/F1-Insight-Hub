@@ -40,6 +40,7 @@ describe("resultGap", () => {
   it("shows the gap to the winner", () => expect(resultGap({ position: 2, time_ms: leader + 1234, status: "Finished" }, leader)).toBe("+1.234"));
   it("shows the status without a time", () => expect(resultGap({ position: 15, time_ms: null, status: "+1 Lap" }, leader)).toBe("+1 Lap"));
   it("shows the status for a non-finisher", () => expect(resultGap({ position: null, time_ms: leader, status: "Retired" }, leader)).toBe("Retired"));
+});
 
 describe("tagLabel", () => {
   it("title-cases snake_case refs", () => {
