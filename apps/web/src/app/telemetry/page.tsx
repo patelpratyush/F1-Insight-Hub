@@ -11,11 +11,11 @@ export default async function TelemetryPage({ searchParams }: { searchParams: Pr
   const seasons = Array.from({ length: thisYear - FIRST_TELEMETRY_SEASON + 1 }, (_, i) => thisYear - i);
   const { data, response } = await getApi().GET("/v1/telemetry/sessions", { params: { query: { season } }, ...PUBLIC });
   return (
-    <section className="space-y-6">
-      <header>
-        <h1 className="font-[var(--font-display)] text-4xl font-bold">Telemetry</h1>
-        <p className="text-carbon-200">Compare any two laps: speed, throttle, brake and gear by distance.</p>
-        <p className="text-sm text-carbon-500">Telemetry is available from {FIRST_TELEMETRY_SEASON} onwards.</p>
+    <section className="space-y-8">
+      <header className="space-y-3">
+        <h1 className="display text-5xl md:text-7xl">Telemetry</h1>
+        <p className="max-w-2xl text-lg text-carbon-200">Compare any two laps: speed, throttle, brake and gear by distance.</p>
+        <p className="text-[15px] text-carbon-500">Telemetry is available from {FIRST_TELEMETRY_SEASON} onwards.</p>
       </header>
       {response.status === 503 ? (
         <TelemetryUnavailable title="Telemetry isn't enabled yet" detail="Lap telemetry will appear here once processing is switched on." />

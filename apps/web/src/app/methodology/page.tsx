@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Card, DataTable } from "@f1/ui";
+import { DataTable } from "@f1/ui";
 import { getApi, PUBLIC } from "@/lib/api";
 
 export const metadata: Metadata = { title: "Methodology" };
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <Card id={id} className="space-y-3">
-      <h2 className="font-[var(--font-display)] text-2xl font-bold">{title}</h2>
-      <div className="space-y-3 text-carbon-200">{children}</div>
-    </Card>
+    <section id={id} className="scroll-mt-20 space-y-3 rounded-[14px] bg-carbon-800 p-6">
+      <h2 className="condensed text-[26px] font-bold leading-tight">{title}</h2>
+      <div className="space-y-3 text-[17px] leading-relaxed text-carbon-200">{children}</div>
+    </section>
   );
 }
 
@@ -42,7 +42,7 @@ async function Backtests() {
           </thead>
           <tbody>
             {data.seasons.map((s) => (
-              <tr key={s.season} className="border-t border-carbon-800">
+              <tr key={s.season} className="border-t border-carbon-950/60">
                 <td>{s.season}</td>
                 <td>{s.reset ? <span className="rounded bg-timing-purple px-2 py-0.5 text-xs font-bold text-white">Regulation reset</span> : "Normal"}</td>
                 <td className="text-right">{s.n_races}</td>
@@ -61,9 +61,9 @@ async function Backtests() {
 export default function MethodologyPage() {
   return (
     <section className="max-w-3xl space-y-6">
-      <header>
-        <h1 className="font-[var(--font-display)] text-4xl font-bold">Methodology</h1>
-        <p className="text-carbon-200">How predictions and strategy simulations are made, how well they have done, and where they fall short.</p>
+      <header className="space-y-3 pb-2">
+        <h1 className="display text-5xl md:text-7xl">Methodology</h1>
+        <p className="text-lg text-carbon-200">How predictions and strategy simulations are made, how well they have done, and where they fall short.</p>
       </header>
 
       <Section id="ratings" title="Rating model">

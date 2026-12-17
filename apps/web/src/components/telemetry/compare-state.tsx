@@ -47,19 +47,19 @@ export function CompareState({ laps, selected }: { laps: TelemetryLap[]; selecte
   const [driver, setDriver] = useState(selected.a?.driver ?? drivers[0]?.ref ?? "");
   return (
     <div className="space-y-3">
-      <label className="flex items-center gap-2 text-sm text-carbon-200">
+      <label className="flex flex-wrap items-center gap-3 text-[15px] text-carbon-200">
         Driver
         <select
           value={driver}
           onChange={(e) => setDriver(e.target.value)}
-          className="rounded border border-carbon-700 bg-carbon-900 px-2 py-1 text-white"
+          className="min-h-11 rounded-lg border border-carbon-700 bg-carbon-950 px-3 text-carbon-50 accent-brand hover:border-carbon-500"
         >
           {drivers.map((d) => (
             <option key={d.ref} value={d.ref}>{d.given_name} {d.family_name}</option>
           ))}
         </select>
       </label>
-      <p className="text-xs text-carbon-500">Pick two laps: the first becomes A, the second B. Click a chosen lap again to clear it.</p>
+      <p className="text-[15px] text-carbon-500">Pick two laps: the first becomes A, the second B. Click a chosen lap again to clear it.</p>
       <div className="max-h-[28rem] overflow-y-auto">
         <LapTable
           laps={laps.filter((l) => l.driver.ref === driver)}
@@ -85,9 +85,9 @@ export function ProcessingState() {
     return () => { clearInterval(tick); clearInterval(poll); };
   }, [router]);
   return (
-    <div role="status" className="rounded-[var(--radius-card)] border border-carbon-700 p-5">
-      <p className="font-bold">Processing telemetry…</p>
-      <p className="text-sm text-carbon-500">
+    <div role="status" className="rounded-[14px] bg-carbon-800 p-6">
+      <p className="condensed text-[22px] font-bold">Processing telemetry…</p>
+      <p className="mt-1 text-carbon-200">
         This session&apos;s laps are being prepared. This page checks again every 10 seconds
         (waiting <span className="tabular">{elapsed}</span> s).
       </p>
@@ -105,7 +105,7 @@ function CompareTrack({ track, data, syncKey }: { track: TelemetryTrack; data: T
   const y = useMemo(() => resample(track.y, n), [track.y, n]);
   return (
     <figure aria-label="Track map" className="space-y-2">
-      <figcaption className="text-sm uppercase tracking-widest text-carbon-500">Track (lap A speed)</figcaption>
+      <figcaption className="condensed text-xl font-bold">Track (lap A speed)</figcaption>
       <TrackMap x={x} y={y} colorBy="speed" values={data.a.speed_kph} cursorIndex={cursor} />
     </figure>
   );

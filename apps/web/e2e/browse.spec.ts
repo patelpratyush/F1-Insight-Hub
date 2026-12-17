@@ -6,10 +6,10 @@ import { expect, test, type Page } from "@playwright/test";
 const teamVar = (page: Page, testId: string) =>
   page.getByTestId(testId).evaluate((el) => getComputedStyle(el).getPropertyValue("--team").trim());
 
-test("home shows the next race card", async ({ page }) => {
+test("home leads with the champion once the season is over", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Season complete")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Chinese Grand Prix" })).toBeVisible();
+  await expect(page.getByText("2025 world champion")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Off-season" })).toBeVisible();
 });
 
 test("command palette search navigates to the driver", async ({ page }) => {

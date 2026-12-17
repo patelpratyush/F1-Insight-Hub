@@ -48,3 +48,7 @@ export function resultGap(r: { position: number | null; time_ms: number | null; 
   if (leaderMs === null || r.time_ms <= leaderMs) return formatRaceTime(r.time_ms);
   return `+${((r.time_ms - leaderMs) / 1000).toFixed(3)}`;
 }
+
+/** News tag refs to readable names: "red_bull" -> "Red Bull". */
+export const tagLabel = (ref: string): string =>
+  ref.split("_").filter(Boolean).map((w) => w[0]!.toUpperCase() + w.slice(1)).join(" ");

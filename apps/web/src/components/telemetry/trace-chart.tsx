@@ -88,7 +88,7 @@ export function ChartFigure({
   return (
     <figure ref={fig} aria-label={title} data-cursor-index="" className="space-y-2">
       <figcaption className="flex items-baseline justify-between gap-2">
-        <span className="text-sm uppercase tracking-widest text-carbon-500">{title}</span>
+        <span className="condensed text-xl font-bold">{title}</span>
         {caption}
         {x.length > 0 ? (
           <button type="button" onClick={() => setTable((t) => !t)} aria-expanded={table} className="text-xs text-carbon-200 underline hover:text-white">

@@ -10,7 +10,7 @@ const item = (over: Partial<NewsItem> = {}): NewsItem => ({
   image_url: null,
   published_at: "2025-06-01T09:00:00Z",
   sources: [{ name: "Autosport", url: "https://example.com/a" }, { name: "RaceFans", url: "https://example.org/b" }],
-  tags: { drivers: ["norris"], teams: ["mclaren"] },
+  tags: { drivers: ["norris"], teams: ["red_bull"] },
   ...over,
 });
 
@@ -28,8 +28,9 @@ describe("NewsCard", () => {
     expect(screen.getByText(/Autosport/)).toBeInTheDocument();
     expect(screen.getByText(/RaceFans/)).toBeInTheDocument();
     expect(screen.getByText("3 h ago")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "norris" })).toHaveAttribute("href", "/drivers/norris");
-    expect(screen.getByRole("link", { name: "mclaren" })).toHaveAttribute("href", "/teams/mclaren");
+    expect(screen.getByText("3 h ago").parentElement).toHaveTextContent(/^Autosport, RaceFans, 3 h ago$/);
+    expect(screen.getByRole("link", { name: "Norris" })).toHaveAttribute("href", "/drivers/norris");
+    expect(screen.getByRole("link", { name: "Red Bull" })).toHaveAttribute("href", "/teams/red_bull");
   });
 
   it("renders a hostile title and excerpt as text", () => {
@@ -37,6 +38,16 @@ describe("NewsCard", () => {
     const { container } = render(<NewsCard item={item({ title: hostile, excerpt: hostile })} now={NOW} />);
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getAllByText(hostile)).toHaveLength(2);
+  });
+
+  it("shows an http(s) feed image lazily and drops other schemes", () => {
+    const { container, rerender } = render(<NewsCard item={item({ image_url: "https://cdn.example.com/a.jpg" })} now={NOW} />);
+    const img = container.querySelector("img");
+    expect(img).toHaveAttribute("src", "https://cdn.example.com/a.jpg");
+    expect(img).toHaveAttribute("loading", "lazy");
+    expect(img).toHaveAttribute("alt", "");
+    rerender(<NewsCard item={item({ image_url: "javascript:alert(1)" })} now={NOW} />);
+    expect(container.querySelector("img")).toBeNull();
   });
 
   it("does not link a javascript: url", () => {

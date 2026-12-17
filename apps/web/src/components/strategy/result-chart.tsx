@@ -20,29 +20,29 @@ export function ResultChart({ comparisons }: { comparisons: Comparison[] }) {
   const pct = (v: number) => `${((v - min) / (hi + pad - min)) * 100}%`;
   return (
     <figure aria-label="Simulated race time by strategy" className="space-y-3">
-      <figcaption className="text-sm uppercase tracking-widest text-carbon-500">Race time (mean, p10 to p90)</figcaption>
+      <figcaption className="condensed text-xl font-bold">Race time (mean, p10 to p90)</figcaption>
       <ol className="space-y-4">
         {comparisons.map((c, i) => {
           const label = `${c.name} (Strategy ${c.index + 1})`;
           const best = i === 0; // sorted fastest first
           return (
             <li key={c.index} aria-label={label} className="space-y-1">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-[15px]">
                 <span>
                   <span className="font-bold">{c.name}</span> <span className="text-carbon-500">Strategy {c.index + 1}</span>
                 </span>
-                <span className="tabular text-carbon-200">
-                  {formatRaceTime(c.mean_time_s)} · {best ? "Best" : `+${c.delta_to_best_s.toFixed(1)} s`}
+                <span className="condensed text-lg text-carbon-200">
+                  {formatRaceTime(c.mean_time_s)}, {best ? "best" : `+${c.delta_to_best_s.toFixed(1)} s`}
                 </span>
               </div>
-              <div className="relative h-4 rounded bg-carbon-800" aria-hidden>
+              <div className="relative h-4 rounded bg-carbon-950" aria-hidden>
                 <div className={`absolute inset-y-0 left-0 rounded ${best ? "bg-team" : "bg-carbon-500"}`} style={{ width: pct(c.mean_time_s) }} />
                 <div className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-white" style={{ left: pct(c.p10_s), width: `calc(${pct(c.p90_s)} - ${pct(c.p10_s)})` }} />
                 <div className="absolute inset-y-0.5 w-0.5 bg-white" style={{ left: pct(c.p10_s) }} />
                 <div className="absolute inset-y-0.5 w-0.5 bg-white" style={{ left: pct(c.p90_s) }} />
               </div>
-              <p className="text-xs text-carbon-500">
-                <span>{`Fastest in ${Math.round(c.win_prob_vs_best * 100)}% of simulations`}</span> · p10 {formatRaceTime(c.p10_s)} to p90 {formatRaceTime(c.p90_s)}
+              <p className="text-sm text-carbon-500">
+                <span>{`Fastest in ${Math.round(c.win_prob_vs_best * 100)}% of simulations`}</span>. p10 {formatRaceTime(c.p10_s)} to p90 {formatRaceTime(c.p90_s)}
               </p>
             </li>
           );
