@@ -16,10 +16,10 @@ describe("formatPct", () => {
 });
 
 describe("ProbabilityBar", () => {
-  it.each([0, 1])("renders %s without NaN and a valid bar width", (v) => {
+  it.each([[0, "1%"], [1, "100%"]])("renders %s without NaN and a valid bar width", (v, width) => {
     const { container } = render(<ProbabilityBar value={v} />);
     expect(container.textContent).not.toContain("NaN");
     const bar = container.querySelector<HTMLElement>("[data-testid=prob-fill]");
-    expect(bar?.style.width).toBe(`${v * 100}%`);
+    expect(bar?.style.width).toBe(width); // barWidth keeps a 1% sliver so empty bars still read as a track
   });
 });

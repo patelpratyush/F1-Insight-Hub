@@ -10,12 +10,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const { data } = await getApi().GET("/v1/calendar", { params: { query }, ...PUBLIC });
   const races = data ?? [];
   return (
-    <section className="space-y-6">
-      <h1 className="font-[var(--font-display)] text-4xl font-bold">
-        {races[0] ? `${races[0].season} Calendar` : "Calendar"}
-      </h1>
-      <p className="text-sm text-carbon-500">Session times are shown in your local time.</p>
-      <CalendarGrid races={races} />
+    <section className="flex flex-col gap-6">
+      <header>
+        <h1 className="display text-5xl md:text-7xl">{races[0] ? `${races[0].season} calendar` : "Calendar"}</h1>
+        <p className="mt-2 text-lg text-carbon-200">
+          {races.length > 0 ? `${races.length} rounds. ` : ""}Session times are shown in your local time.
+        </p>
+      </header>
+      <CalendarGrid races={races} now={new Date()} />
     </section>
   );
 }
