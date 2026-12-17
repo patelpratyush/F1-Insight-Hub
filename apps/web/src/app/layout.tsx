@@ -1,6 +1,6 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
-import { Saira } from "next/font/google";
+import { Saira, Saira_Condensed } from "next/font/google";
 import { AppShell } from "@/components/app-shell";
 import { env } from "@/lib/env";
 
@@ -11,14 +11,16 @@ export const metadata: Metadata = {
   icons: { apple: "/icons/icon-192.png" },
 };
 
-// Self-hosted at build time (no runtime request to Google, CSP stays self-only); wdth gives the condensed cut.
-const saira = Saira({ subsets: ["latin"], axes: ["wdth"], style: ["normal", "italic"], variable: "--font-saira" });
+// Self-hosted at build time (no runtime Google request; CSP stays self-only). Static weights, not the
+// variable wdth axis: the variable upright+italic pair was ~215 KB preloaded and pushed LCP past budget.
+const saira = Saira({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-saira" });
+const sairaCondensed = Saira_Condensed({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-saira-condensed" });
 
 export const viewport: Viewport = { themeColor: "#1C1E24" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={saira.variable}>
+    <html lang="en" className={`${saira.variable} ${sairaCondensed.variable}`}>
       <body>
         <AppShell apiBaseUrl={env.API_BASE_URL}>{children}</AppShell>
       </body>
