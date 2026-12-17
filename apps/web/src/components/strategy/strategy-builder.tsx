@@ -1,7 +1,7 @@
 "use client";
 
 import { createApiClient, type components } from "@f1/contract";
-import { Button, Card, cn, compoundClass } from "@f1/ui";
+import { Button, cn, compoundClass } from "@f1/ui";
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { MAX_STOPS, MAX_STRATEGIES, moveBoundary, validateStrategyForm, type FieldError, type StintValue, type StrategyValue } from "@/lib/strategy-form";
 import { CompoundPicker } from "./compound-picker";
@@ -16,6 +16,10 @@ type Status =
   | { kind: "error"; message: string; strategy?: number };
 
 const N = 5000;
+const panel = "rounded-[14px] bg-carbon-800 p-5 md:p-6";
+const label = "block text-[15px] text-carbon-200";
+const range = "h-11 w-full cursor-pointer accent-brand";
+const secondary = "min-h-11 bg-carbon-700 px-4 text-[15px] hover:bg-carbon-700/70";
 const oneStop = (name: string, total: number): StrategyValue => {
   const first = Math.floor(total * 0.45);
   return { name, stints: [{ compound: "MEDIUM", laps: first }, { compound: "HARD", laps: total - first }] };
@@ -72,56 +76,56 @@ export function StrategyBuilder({ apiBaseUrl }: { apiBaseUrl: string }) {
 
   return (
     <div className="space-y-6">
-      <Card className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="space-y-1 text-sm">
-          <span className="block text-carbon-500">Race laps</span>
+      <div className={cn(panel, "grid gap-5 sm:grid-cols-2 lg:grid-cols-4")}>
+        <label className="space-y-1.5">
+          <span className={label}>Race laps</span>
           <input
             type="number"
             min={20}
             max={80}
             value={Number.isNaN(totalLaps) ? "" : totalLaps}
             onChange={(e) => changeTotal(e.target.valueAsNumber)}
-            className="w-24 rounded border border-carbon-700 bg-carbon-800 px-2 py-1 tabular"
+            className="condensed w-28 text-xl min-h-11 rounded-lg border border-carbon-700 bg-carbon-950 px-3 text-carbon-50 hover:border-carbon-500"
           />
         </label>
-        <label className="space-y-1 text-sm">
-          <span className="block text-carbon-500">Pit loss: {pitLoss} s</span>
-          <input type="range" min={10} max={40} step={0.5} value={pitLoss} onChange={(e) => setPitLoss(e.target.valueAsNumber)} className="w-full" />
+        <label className="space-y-1.5">
+          <span className={label}>Pit loss: <span className="condensed text-lg font-bold text-carbon-50">{pitLoss} s</span></span>
+          <input type="range" min={10} max={40} step={0.5} value={pitLoss} onChange={(e) => setPitLoss(e.target.valueAsNumber)} className={range} />
         </label>
-        <label className="space-y-1 text-sm">
-          <span className="block text-carbon-500">Safety car chance: {Math.round(safetyCar * 100)}%</span>
-          <input type="range" min={0} max={1} step={0.05} value={safetyCar} onChange={(e) => setSafetyCar(e.target.valueAsNumber)} className="w-full" />
+        <label className="space-y-1.5">
+          <span className={label}>Safety car chance: <span className="condensed text-lg font-bold text-carbon-50">{Math.round(safetyCar * 100)}%</span></span>
+          <input type="range" min={0} max={1} step={0.05} value={safetyCar} onChange={(e) => setSafetyCar(e.target.valueAsNumber)} className={range} />
         </label>
-        <label className="flex items-center gap-2 self-end text-sm">
-          <input type="checkbox" checked={wet} onChange={(e) => setWet(e.target.checked)} />
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 self-end text-[15px] text-carbon-200">
+          <input type="checkbox" checked={wet} onChange={(e) => setWet(e.target.checked)} className="h-5 w-5 accent-brand" />
           Wet race
         </label>
         {errors.form && <FieldMessage error={errors.form} />}
-      </Card>
+      </div>
 
       <ol className="space-y-4">
         {strategies.map((s, i) => (
           <li key={i}>
-            <Card className="space-y-3">
+            <div className={cn(panel, "space-y-4")}>
               <div className="flex flex-wrap items-center gap-3">
-                <span className="rounded bg-carbon-800 px-2 py-0.5 text-xs font-bold uppercase tracking-widest text-carbon-200">Strategy {i + 1}</span>
+                <span className="condensed text-[26px] font-bold leading-none">Strategy {i + 1}</span>
                 <input
                   aria-label={`Strategy ${i + 1} name`}
                   value={s.name}
                   maxLength={40}
                   onChange={(e) => editOne(i, (x) => ({ ...x, name: e.target.value }))}
-                  className="flex-1 rounded border border-carbon-700 bg-carbon-800 px-2 py-1"
+                  className="min-w-0 flex-1 min-h-11 rounded-lg border border-carbon-700 bg-carbon-950 px-3 text-carbon-50 hover:border-carbon-500"
                 />
-                <Button variant="ghost" size="sm" disabled={strategies.length <= 1} onClick={() => edit(strategies.filter((_, j) => j !== i))}>
+                <Button variant="ghost" size="sm" className="min-h-11 px-4 text-[15px] hover:bg-carbon-950" disabled={strategies.length <= 1} onClick={() => edit(strategies.filter((_, j) => j !== i))}>
                   Remove strategy
                 </Button>
               </div>
               <StintBar label={`Strategy ${i + 1}`} stints={s.stints} onChange={(stints) => editOne(i, (x) => ({ ...x, stints }))} />
               <ul className="flex flex-wrap gap-3">
                 {s.stints.map((stint, k) => (
-                  <li key={k} className="flex items-center gap-2 rounded border border-carbon-800 px-2 py-1">
-                    <span className="text-xs text-carbon-500">
-                      Stint {k + 1} · {stint.laps} laps
+                  <li key={k} className="flex items-center gap-3 rounded-lg bg-carbon-950 py-1 pl-3 pr-1">
+                    <span className="text-sm text-carbon-200">
+                      Stint {k + 1}, <span className="condensed text-base font-bold text-carbon-50">{stint.laps}</span> laps
                     </span>
                     <CompoundPicker
                       label={`Stint ${k + 1} compound`}
@@ -132,7 +136,7 @@ export function StrategyBuilder({ apiBaseUrl }: { apiBaseUrl: string }) {
                       <button
                         type="button"
                         aria-label={`Remove stint ${k + 1}`}
-                        className="px-1 text-carbon-500 hover:text-white"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-xl text-carbon-200 hover:bg-carbon-800 hover:text-carbon-50"
                         onClick={() => editOne(i, (x) => ({ ...x, stints: removeStint(x.stints, k) }))}
                       >
                         ×
@@ -144,22 +148,23 @@ export function StrategyBuilder({ apiBaseUrl }: { apiBaseUrl: string }) {
               <Button
                 variant="secondary"
                 size="sm"
+                className={secondary}
                 disabled={s.stints.length > MAX_STOPS || (s.stints.at(-1)?.laps ?? 0) < 2}
                 onClick={() => editOne(i, (x) => ({ ...x, stints: addStint(x.stints) }))}
               >
                 Add stint
               </Button>
               {(serverError(i) ?? errors.strategies[i]) && <FieldMessage error={(serverError(i) ?? errors.strategies[i])!} />}
-            </Card>
+            </div>
           </li>
         ))}
       </ol>
 
       <div className="flex flex-wrap gap-3">
-        <Button variant="secondary" disabled={strategies.length >= MAX_STRATEGIES} onClick={() => edit([...strategies, oneStop(`Plan ${strategies.length + 1}`, totalLaps)])}>
+        <Button variant="secondary" className={secondary} disabled={strategies.length >= MAX_STRATEGIES} onClick={() => edit([...strategies, oneStop(`Plan ${strategies.length + 1}`, totalLaps)])}>
           Add strategy
         </Button>
-        <Button disabled={status.kind === "loading"} onClick={() => void run()}>
+        <Button className="min-h-11 bg-brand px-5 text-[15px] font-bold" disabled={status.kind === "loading"} onClick={() => void run()}>
           Run simulation
         </Button>
       </div>
@@ -173,9 +178,9 @@ export function StrategyBuilder({ apiBaseUrl }: { apiBaseUrl: string }) {
         {status.kind === "error" && status.strategy === undefined && <FieldMessage error={{ code: "", message: status.message }} />}
         {status.kind === "ready" && (
           <div className="grid gap-6 lg:grid-cols-2">
-            <Card>
+            <div className={panel}>
               <ResultChart comparisons={status.result.comparisons} />
-            </Card>
+            </div>
             <ExplanationCard explanation={status.result.explanation} source={status.result.explanation_source} />
           </div>
         )}
@@ -232,12 +237,12 @@ function StintBar({ label, stints, onChange }: { label: string; stints: StintVal
   };
 
   return (
-    <div className="relative h-8 touch-none select-none rounded bg-carbon-800">
+    <div className="relative h-10 touch-none select-none rounded-lg bg-carbon-950">
       {stints.map((s, k) => (
         <div
           key={k}
           aria-hidden
-          className={cn("absolute inset-y-0 border-r border-carbon-900 text-center text-xs font-bold leading-8 text-carbon-950", compoundClass[s.compound])}
+          className={cn("absolute inset-y-0 border-r-2 border-carbon-800 text-center text-xs font-bold leading-10 text-carbon-950", compoundClass[s.compound])}
           style={{ left: pct(starts[k] ?? 0), width: pct(s.laps) }}
         >
           {s.laps}

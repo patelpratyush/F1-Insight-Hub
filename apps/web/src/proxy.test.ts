@@ -8,21 +8,26 @@ afterEach(() => {
 });
 
 describe("proxy", () => {
-  it("redirects an unauthenticated /standings request to sign-in with next", () => {
-    const res = proxy(new NextRequest("http://localhost:3000/standings"));
+  it("redirects an unauthenticated /favorites request to sign-in with next", () => {
+    const res = proxy(new NextRequest("http://localhost:3000/favorites"));
     expect(res.status).toBe(307);
     const location = new URL(res.headers.get("location") ?? "");
     expect(location.pathname).toBe("/sign-in");
-    expect(location.searchParams.get("next")).toBe("/standings");
+    expect(location.searchParams.get("next")).toBe("/favorites");
   });
 
-  it.each(["/favorites", "/settings/notifications"])("protects %s too", (path) => {
+  it("serves standings to signed-out visitors: they are public data", () => {
+    const res = proxy(new NextRequest("http://localhost:3000/standings"));
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it.each(["/fantasy", "/settings/notifications"])("protects %s too", (path) => {
     const res = proxy(new NextRequest(`http://localhost:3000${path}`));
     expect(new URL(res.headers.get("location") ?? "").searchParams.get("next")).toBe(path);
   });
 
   it("lets a request with a session cookie through", () => {
-    const req = new NextRequest("http://localhost:3000/standings", {
+    const req = new NextRequest("http://localhost:3000/favorites", {
       headers: { cookie: "better-auth.session_token=abc.def" },
     });
     const res = proxy(req);
@@ -30,7 +35,7 @@ describe("proxy", () => {
     expect(res.headers.get("x-middleware-next")).toBe("1");
   });
 
-  it("does not require a session outside /standings", () => {
+  it("does not require a session on public pages", () => {
     const res = proxy(new NextRequest("http://localhost:3000/"));
     expect(res.headers.get("location")).toBeNull();
     expect(res.headers.get("x-middleware-next")).toBe("1");

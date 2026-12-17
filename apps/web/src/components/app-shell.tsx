@@ -1,24 +1,27 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CommandPaletteHost } from "./command-palette-host";
-import { LeftRail } from "./left-rail";
+import { MobileTabBar, SiteHeader } from "./site-nav";
 
 export function SiteFooter() {
   return (
-    <footer className="mx-auto flex max-w-5xl gap-4 px-6 pb-24 text-xs text-carbon-500 md:pb-6">
+    <footer className="mx-auto flex max-w-7xl flex-wrap gap-x-5 gap-y-2 border-t border-carbon-700 px-6 pb-28 pt-5 text-sm text-carbon-500 md:px-8 md:pb-8">
       <Link href="/privacy" className="hover:underline">Privacy</Link>
       <Link href="/terms" className="hover:underline">Terms</Link>
       <Link href="/about" className="hover:underline">About</Link>
+      <Link href="/methodology" className="hover:underline">Methodology</Link>
+      <span className="md:ml-auto">Data: Jolpica, OpenF1. Not affiliated with Formula 1.</span>
     </footer>
   );
 }
 
 export function AppShell({ apiBaseUrl, children }: { apiBaseUrl: string; children: ReactNode }) {
   return (
-    <div className="md:pl-48">
-      <LeftRail />
-      <main className="mx-auto max-w-5xl p-6">{children}</main>
+    <div>
+      <SiteHeader />
+      <main className="mx-auto max-w-7xl px-5 py-6 md:px-8 md:py-10">{children}</main>
       <SiteFooter />
+      <MobileTabBar />
       <CommandPaletteHost apiBaseUrl={apiBaseUrl} />
     </div>
   );

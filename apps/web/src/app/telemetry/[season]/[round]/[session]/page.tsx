@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card } from "@f1/ui";
 import type { TelemetryLap } from "@f1/contract";
 import { CompareCharts, CompareState, ProcessingState } from "@/components/telemetry/compare-state";
 import { FIRST_TELEMETRY_SEASON, SESSION_LABELS, TelemetryUnavailable } from "@/components/telemetry/session-picker";
@@ -67,18 +66,17 @@ export default async function TelemetrySessionPage({ params, searchParams }: { p
   const selected = parseCompare(new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : []))));
 
   const header = (
-    <header>
-      <Link href={`/telemetry?season=${season}`} className="text-xs uppercase tracking-widest text-carbon-500 hover:text-white">
-        ← {season} sessions
+    <header className="space-y-2">
+      <Link href={`/telemetry?season=${season}`} className="inline-flex min-h-11 items-center text-[15px] text-carbon-200 underline underline-offset-4 hover:text-carbon-50">
+        All {season} sessions
       </Link>
-      <h1 className="font-[var(--font-display)] text-4xl font-bold">
-        Round {round} · {SESSION_LABELS[session]}
-      </h1>
+      <h1 className="display text-5xl md:text-7xl">{SESSION_LABELS[session]}</h1>
+      <p className="text-lg text-carbon-200">{season} season, round {round}</p>
     </header>
   );
   if (path.season < FIRST_TELEMETRY_SEASON) {
     return (
-      <section className="space-y-6">
+      <section className="space-y-8">
         {header}
         <TelemetryUnavailable title="No telemetry for this season" detail={`Telemetry is available from ${FIRST_TELEMETRY_SEASON} onwards.`} />
       </section>
@@ -104,21 +102,21 @@ export default async function TelemetrySessionPage({ params, searchParams }: { p
     const lapB = find(selected.b);
     body = (
       <>
-        <Card>
+        <div className="rounded-[14px] bg-carbon-800 p-5 md:p-6">
           <CompareState laps={data.laps} selected={selected} />
-        </Card>
+        </div>
         {lapA && lapB ? (
-          <Card>
+          <div className="rounded-[14px] bg-carbon-800 p-5 md:p-6">
             <Comparison path={path} a={lapA} b={lapB} />
-          </Card>
+          </div>
         ) : (
-          <p className="text-sm text-carbon-500">Select two comparable laps to see their traces.</p>
+          <p className="text-carbon-200">Select two comparable laps to see their traces.</p>
         )}
       </>
     );
   }
   return (
-    <section className="space-y-6">
+    <section className="space-y-8">
       {header}
       {body}
     </section>

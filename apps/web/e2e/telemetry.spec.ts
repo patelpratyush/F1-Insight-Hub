@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 test("compare two laps: synced charts, delta sign and LCP budget", async ({ page }) => {
   await page.goto("/telemetry?season=2025");
   await expect(page.getByText("Telemetry is available from 2023 onwards")).toBeVisible();
-  await page.getByRole("link", { name: "Race · Ready" }).click();
+  await page.getByRole("link", { name: "Race, ready" }).click();
   await expect(page).toHaveURL(/\/telemetry\/2025\/1\/R$/);
 
   await page.getByLabel("Driver").selectOption("norris");

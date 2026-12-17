@@ -11,7 +11,7 @@ export function GridSourceBadge({ source }: { source: "official" | "predicted" }
     <span
       title={hint}
       className={cn(
-        "rounded px-2 py-0.5 text-xs font-bold uppercase",
+        "rounded px-2 py-0.5 text-sm font-bold",
         source === "official" ? "bg-timing-green text-carbon-950" : "bg-timing-yellow text-carbon-950",
       )}
     >

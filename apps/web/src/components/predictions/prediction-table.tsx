@@ -1,9 +1,9 @@
 "use client";
-
 import { createApiClient, type components } from "@f1/contract";
-import { DataTable } from "@f1/ui";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { teamStyle } from "@/components/team-theme";
+import { useEffect, useMemo, useState } from "react";
+import { NEUTRAL } from "@/lib/home";
 import { LocalTime } from "@/components/local-time";
 import { GridSourceBadge } from "./grid-source-badge";
 import { PositionRange } from "./position-range";
@@ -37,16 +37,16 @@ export function PredictionTable({ drivers, colors }: { drivers: Row[]; colors: R
     setSort((s) => (s.key === key ? { key, dir: s.dir === "ascending" ? "descending" : "ascending" } : { key, dir: firstDir }));
 
   return (
-    <div className="overflow-x-auto">
-      <DataTable>
+    <div className="overflow-x-auto rounded-[14px] bg-carbon-800 px-2 py-3 md:px-4">
+      <table className="w-full text-left tabular-nums">
         <caption className="sr-only">Race prediction per driver. Column headers sort the table.</caption>
-        <thead>
+        <thead className="text-sm text-carbon-500">
           <tr>
-            <th scope="col" className="w-10 pr-3 text-right">#</th>
-            <th scope="col">Driver</th>
+            <th scope="col" className="w-10 pr-3 text-right font-normal">#</th>
+            <th scope="col" className="pl-1 font-normal">Driver</th>
             {COLUMNS.map((c) => (
-              <th key={c.key} scope="col" aria-sort={sort.key === c.key ? sort.dir : "none"} className="px-2 text-right">
-                <button type="button" title={c.hint} onClick={() => toggle(c.key, c.firstDir)} className="inline-flex items-center gap-1 hover:text-white">
+              <th key={c.key} scope="col" aria-sort={sort.key === c.key ? sort.dir : "none"} className="px-2 text-right font-normal">
+                <button type="button" title={c.hint} onClick={() => toggle(c.key, c.firstDir)} className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap hover:text-white">
                   {c.label}
                   <span aria-hidden>{sort.key === c.key ? (sort.dir === "ascending" ? "▲" : "▼") : ""}</span>
                 </button>
@@ -56,18 +56,18 @@ export function PredictionTable({ drivers, colors }: { drivers: Row[]; colors: R
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.driver.id} className="border-t border-carbon-800" style={colors[r.team_ref] ? ({ "--team": colors[r.team_ref] } as CSSProperties) : undefined}>
-              <td className="tabular pr-3 text-right text-carbon-200">{i + 1}</td>
-              <td>
+            <tr key={r.driver.id} className="border-t border-carbon-950/60" style={teamStyle(colors[r.team_ref] ?? NEUTRAL)}>
+              <td className="condensed py-2 pr-3 text-right text-[22px] font-bold text-carbon-500">{i + 1}</td>
+              <td className="py-2 pl-1">
                 <span className="flex items-center gap-3">
-                  <span aria-hidden className="h-6 w-1 rounded" style={{ background: "var(--team)" }} />
-                  <span className="font-[var(--font-display)] text-lg font-bold tracking-wide">{r.driver.code ?? r.driver.family_name.slice(0, 3).toUpperCase()}</span>
-                  <Link href={`/drivers/${r.driver.ref}`} className="hidden text-carbon-200 hover:underline sm:inline">
+                  <span aria-hidden className="h-7 w-1.5 shrink-0 rounded-sm bg-team" />
+                  <span className="condensed w-12 text-xl font-extrabold tracking-wide">{r.driver.code ?? r.driver.family_name.slice(0, 3).toUpperCase()}</span>
+                  <Link href={`/drivers/${r.driver.ref}`} className="hidden min-h-11 items-center whitespace-nowrap text-[15px] text-carbon-200 hover:text-carbon-50 hover:underline sm:inline-flex">
                     {r.driver.given_name} {r.driver.family_name}
                   </Link>
                 </span>
               </td>
-              <td className="tabular px-2 text-right">{r.grid}</td>
+              <td className="condensed px-2 text-right text-lg text-carbon-200">{r.grid}</td>
               <td className="px-2 text-right"><ProbabilityBar value={r.win_prob} /></td>
               <td className="px-2 text-right"><ProbabilityBar value={r.podium_prob} /></td>
               <td className="px-2 text-right"><ProbabilityBar value={r.points_prob} /></td>
@@ -76,7 +76,7 @@ export function PredictionTable({ drivers, colors }: { drivers: Row[]; colors: R
             </tr>
           ))}
         </tbody>
-      </DataTable>
+      </table>
     </div>
   );
 }
@@ -128,9 +128,9 @@ export function PredictionView({ apiBaseUrl, season, round }: { apiBaseUrl: stri
       error: ["Couldn't load the prediction", load.kind === "error" ? load.message : ""],
     }[load.kind];
     return (
-      <div role="status" className="rounded-[var(--radius-card)] border border-carbon-800 bg-carbon-900 px-6 py-12 text-center">
-        <p className="font-[var(--font-display)] text-2xl font-bold">{copy[0]}</p>
-        <p className="mt-2 text-sm text-carbon-500">{copy[1]}</p>
+      <div role="status" className="rounded-[14px] bg-carbon-800 px-6 py-12 text-center">
+        <p className="condensed text-[26px] font-bold">{copy[0]}</p>
+        <p className="mt-2 text-carbon-200">{copy[1]}</p>
       </div>
     );
   }
@@ -139,24 +139,24 @@ export function PredictionView({ apiBaseUrl, season, round }: { apiBaseUrl: stri
   const earlier = history.filter((h) => h.id !== run.id);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3 text-sm text-carbon-200">
+      <div className="flex flex-wrap items-center gap-3 text-[15px] text-carbon-200">
         <GridSourceBadge source={run.grid_source} />
         <span>
-          <Link href="/methodology" className="underline hover:text-white">Model v{run.model_version.replace(/^v/, "")}</Link>, ran <LocalTime iso={run.created_at} />
+          <Link href="/methodology" className="underline underline-offset-4 hover:text-white">Model v{run.model_version.replace(/^v/, "")}</Link>, ran <LocalTime iso={run.created_at} />
         </span>
       </div>
       <PredictionTable drivers={run.drivers} colors={colors} />
-      <p className="text-sm text-carbon-500">
+      <p className="max-w-3xl text-[15px] leading-relaxed text-carbon-200">
         These are probabilities from thousands of simulated races, not a forecast of one result. The bar under Expected position spans
         the middle 95% of simulated finishes; a wide bar means the model is unsure. Hover a column header for what it measures.
       </p>
       {earlier.length > 0 ? (
-        <details className="text-sm text-carbon-200">
-          <summary className="cursor-pointer">Earlier runs ({earlier.length})</summary>
+        <details className="text-[15px] text-carbon-200">
+          <summary className="flex min-h-11 cursor-pointer items-center">Earlier runs ({earlier.length})</summary>
           <ul className="mt-2 space-y-1">
             {earlier.map((h) => (
-              <li key={h.id} className="tabular">
-                <LocalTime iso={h.created_at} /> · model v{h.model_version.replace(/^v/, "")} · {h.grid_source} grid
+              <li key={h.id} className="tabular-nums">
+                <LocalTime iso={h.created_at} />, model v{h.model_version.replace(/^v/, "")}, {h.grid_source} grid
               </li>
             ))}
           </ul>

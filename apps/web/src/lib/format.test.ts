@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatGap, formatLapTime, formatLocalDateTime, formatRelativeTime } from "./format";
+import { formatGap, formatLapTime, formatLocalDateTime, formatRaceTime, formatRelativeTime, raceDay, resultGap, tagLabel } from "./format";
 
 describe("formatLapTime", () => {
   it("formats minutes, seconds, millis", () => expect(formatLapTime(81456)).toBe("1:21.456"));
@@ -25,4 +25,28 @@ describe("formatRelativeTime", () => {
   it("uses hours", () => expect(formatRelativeTime("2025-06-01T09:00:00Z", now)).toBe("3 h ago"));
   it("uses days", () => expect(formatRelativeTime("2025-05-29T12:00:00Z", now)).toBe("3 d ago"));
   it("clamps future times", () => expect(formatRelativeTime("2025-06-01T12:05:00Z", now)).toBe("just now"));
+});
+
+describe("raceDay", () => {
+  it("reads like a timing screen date", () => expect(raceDay("2026-03-08")).toBe("Sun 8 Mar"));
+});
+describe("formatRaceTime", () => {
+  it("adds hours with padded minutes and seconds", () => expect(formatRaceTime(3_605_123)).toBe("1:00:05.123"));
+  it("falls back to lap time under an hour", () => expect(formatRaceTime(81456)).toBe("1:21.456"));
+});
+describe("resultGap", () => {
+  const leader = 5_400_000;
+  it("shows the winner's race time", () => expect(resultGap({ position: 1, time_ms: leader, status: "Finished" }, leader)).toBe("1:30:00.000"));
+  it("shows the gap to the winner", () => expect(resultGap({ position: 2, time_ms: leader + 1234, status: "Finished" }, leader)).toBe("+1.234"));
+  it("shows the status without a time", () => expect(resultGap({ position: 15, time_ms: null, status: "+1 Lap" }, leader)).toBe("+1 Lap"));
+  it("shows the status for a non-finisher", () => expect(resultGap({ position: null, time_ms: leader, status: "Retired" }, leader)).toBe("Retired"));
+});
+
+describe("tagLabel", () => {
+  it("title-cases snake_case refs", () => {
+    expect(tagLabel("max_verstappen")).toBe("Max Verstappen");
+    expect(tagLabel("red_bull")).toBe("Red Bull");
+    expect(tagLabel("norris")).toBe("Norris");
+  });
+  it("ignores empty segments", () => expect(tagLabel("_aston__martin_")).toBe("Aston Martin"));
 });

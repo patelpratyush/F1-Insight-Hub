@@ -22,9 +22,15 @@ function Form() {
         router.push(safeNext(params.get("next")));
       }}
     >
-      <h1 className="font-[var(--font-display)] text-3xl font-bold">Sign in</h1>
-      <input name="email" type="email" required aria-label="Email" className="rounded-md bg-carbon-800 p-3" />
-      <input name="password" type="password" required aria-label="Password" className="rounded-md bg-carbon-800 p-3" />
+      <h1 className="display text-5xl">Sign in</h1>
+      <label className="flex flex-col gap-1.5 text-sm font-semibold text-carbon-200">
+        Email
+        <input name="email" type="email" required autoComplete="email" className="rounded-md border border-carbon-700 bg-carbon-800 p-3 text-base font-normal text-carbon-50" />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-semibold text-carbon-200">
+        Password
+        <input name="password" type="password" required autoComplete="current-password" className="rounded-md border border-carbon-700 bg-carbon-800 p-3 text-base font-normal text-carbon-50" />
+      </label>
       {error ? <p role="alert" className="text-brand">{error}</p> : null}
       <Button type="submit">Sign in</Button>
       <a href="/sign-up" className="text-sm text-carbon-200 underline">Create an account</a>

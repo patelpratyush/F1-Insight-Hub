@@ -6,7 +6,7 @@ import { formatLapTime } from "@/lib/format";
 export function SectorBars({ a, b }: { a: TelemetryLap; b: TelemetryLap }) {
   return (
     <figure aria-label="Sector times" className="space-y-2">
-      <figcaption className="text-sm uppercase tracking-widest text-carbon-500">Sectors</figcaption>
+      <figcaption className="condensed text-xl font-bold">Sectors</figcaption>
       <ul className="space-y-2">
         {[a, b].map((lap, n) => {
           const code = lap.driver.code ?? lap.driver.family_name.toUpperCase();

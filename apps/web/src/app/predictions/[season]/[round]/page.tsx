@@ -16,11 +16,15 @@ export default async function PredictionPage({ params }: { params: Params }) {
   // Same source and default as the CSP connect-src in proxy.ts (see replay/[season]/[round]/page.tsx).
   const api = (process.env.API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
   return (
-    <section className="space-y-6">
-      <header>
-        <p className="text-xs uppercase tracking-widest text-carbon-500">{season} · Round {round}</p>
-        <h1 className="font-[var(--font-display)] text-4xl font-bold">Race prediction</h1>
-        <Link href={`/races/${season}/${round}`} className="text-sm text-carbon-200 hover:underline">Race details →</Link>
+    <section className="flex flex-col gap-6">
+      <header className="flex flex-col gap-2">
+        <p className="text-lg text-carbon-200">
+          Round <span className="condensed font-bold text-carbon-50">{round}</span> of the {season} season
+        </p>
+        <h1 className="display text-5xl md:text-7xl">Race prediction</h1>
+        <Link href={`/races/${season}/${round}`} className="inline-flex min-h-11 items-center self-start text-[15px] text-carbon-200 underline underline-offset-4 hover:text-carbon-50">
+          Race details
+        </Link>
       </header>
       <PredictionView apiBaseUrl={api} season={Number(season)} round={Number(round)} />
     </section>

@@ -28,3 +28,27 @@ export function formatRelativeTime(iso: string, now: Date = new Date()): string 
   if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
   return `${Math.floor(minutes / 1440)} d ago`;
 }
+
+const dayFmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+
+/** A race date ("2026-03-08") as "Sun 8 Mar"; read as UTC so the day never shifts. */
+export const raceDay = (date: string): string => dayFmt.format(new Date(`${date}T00:00:00Z`)).replace(",", "");
+
+/** Total race time: h:mm:ss.sss past the hour, lap-time style below it. */
+export function formatRaceTime(ms: number): string {
+  const h = Math.floor(ms / 3_600_000);
+  if (h === 0) return formatLapTime(ms);
+  const m = Math.floor((ms % 3_600_000) / 60000);
+  return `${h}:${String(m).padStart(2, "0")}:${formatLapTime(ms % 60000).padStart(6, "0")}`;
+}
+
+/** Timing-tower gap column: winner's time, +seconds to the winner, else the status ("+1 Lap", "Retired"). */
+export function resultGap(r: { position: number | null; time_ms: number | null; status: string }, leaderMs: number | null): string {
+  if (r.position === null || r.time_ms === null) return r.status;
+  if (leaderMs === null || r.time_ms <= leaderMs) return formatRaceTime(r.time_ms);
+  return `+${((r.time_ms - leaderMs) / 1000).toFixed(3)}`;
+}
+
+/** News tag refs to readable names: "red_bull" -> "Red Bull". */
+export const tagLabel = (ref: string): string =>
+  ref.split("_").filter(Boolean).map((w) => w[0]!.toUpperCase() + w.slice(1)).join(" ");
