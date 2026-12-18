@@ -81,6 +81,29 @@ class ParsedConstructorStanding:
     team_nationality: str | None
 
 
+@dataclass(frozen=True)
+class EntryDriver:
+    ref: str
+    code: str | None
+    given_name: str
+    family_name: str
+    number: int | None
+    nationality: str | None
+
+
+@dataclass(frozen=True)
+class EntryTeam:
+    ref: str
+    name: str
+    nationality: str | None
+
+
+@dataclass(frozen=True)
+class EntryList:
+    drivers: list[EntryDriver]
+    teams: list[EntryTeam]
+
+
 def _result(session_type: str, item: dict[str, Any]) -> ParsedResult:
     d, c = item["Driver"], item["Constructor"]
     number = d.get("permanentNumber")
@@ -237,3 +260,25 @@ class JolpicaClient:
             )
             for item in block["ConstructorStandings"]
         ]
+
+    async def entry_list(self, year: int) -> EntryList:
+        """The season's drivers and teams; both empty until Jolpica publishes them."""
+        d = await self._get_json(f"/{year}/drivers.json?limit=100")
+        c = await self._get_json(f"/{year}/constructors.json?limit=100")
+        return EntryList(
+            drivers=[
+                EntryDriver(
+                    ref=i["driverId"],
+                    code=i.get("code"),
+                    given_name=i["givenName"],
+                    family_name=i["familyName"],
+                    number=int(n) if (n := i.get("permanentNumber")) else None,
+                    nationality=i.get("nationality"),
+                )
+                for i in d["MRData"]["DriverTable"]["Drivers"]
+            ],
+            teams=[
+                EntryTeam(i["constructorId"], i["name"], i.get("nationality"))
+                for i in c["MRData"]["ConstructorTable"]["Constructors"]
+            ],
+        )
