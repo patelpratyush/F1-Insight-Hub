@@ -17,6 +17,7 @@ from f1_worker.jobs.account_purge import account_purge, purge_overdue
 from f1_worker.jobs.backup import run_backup
 from f1_worker.jobs.calendar import ingest_calendar
 from f1_worker.jobs.constructors import ingest_constructor_standings
+from f1_worker.jobs.entry_list import ingest_entry_list
 from f1_worker.jobs.fantasy_scoring import score_race, tick_fantasy
 from f1_worker.jobs.live_flush import flush_live_session
 from f1_worker.jobs.live_poll import poll_live_session
@@ -80,6 +81,10 @@ async def calendar_task(ctx: dict[str, Any]) -> int:
 async def constructors_task(ctx: dict[str, Any]) -> int:
     year = datetime.now(UTC).year
     return await ingest_constructor_standings(ctx["session_factory"], ctx["jolpica"], year)
+
+
+async def entry_list_task(ctx: dict[str, Any]) -> int:
+    return await ingest_entry_list(ctx["session_factory"], ctx["jolpica"], datetime.now(UTC).year)
 
 
 async def results_task(ctx: dict[str, Any]) -> int:
@@ -253,6 +258,7 @@ class WorkerSettings:
         cron(tick_sessions, unique=True),  # every minute
         cron(calendar_task, hour={3}, minute={0}, unique=True, run_at_startup=True),
         cron(constructors_task, minute={10}, unique=True),
+        cron(entry_list_task, hour={3}, minute={5}, unique=True),  # after the calendar
         cron(results_task, minute={20}, unique=True),
         cron(telemetry_backfill_task, hour={4}, minute={30}, unique=True),
         cron(weather_task, hour={0, 3, 6, 9, 12, 15, 18, 21}, minute={40}, unique=True),

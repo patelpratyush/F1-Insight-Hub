@@ -3,15 +3,9 @@
 The owner runs these steps by hand; nothing here is automated. Tick the matching lines in
 `docs/launch-checklist.md` as you go.
 
-## 1. Freeze `legacy`
-1. GitHub > Settings > Branches (or Rules > Rulesets): protect `legacy` as read-only (lock
-   branch, no force push, no deletion).
-2. Tag the final commit and push the tag:
-   ```bash
-   git fetch origin legacy
-   git tag -a legacy-final origin/legacy -m "Final state of the legacy app"
-   git push origin legacy-final
-   ```
+## 1. Freeze `legacy` (done 2026-12-17)
+The old app's final commit is the tag `legacy-final`; the `legacy` branch was deleted. Every
+commit is also in `main`'s history. To bring it back: `git branch legacy legacy-final`.
 
 ## 2. Staging soak (48 h)
 There is no staging environment today (cost-free). If you set one up (a second Railway

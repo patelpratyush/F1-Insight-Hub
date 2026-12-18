@@ -27,10 +27,13 @@
 - **Round 1** (`seed_initial_prices`): the field is this season's drivers and constructors
   (from results, driver-team stints and standings); strength is their latest standings points;
   rookies and new teams get the median. Phase 3 ratings can replace points later.
-- **Known gap: a new season is unpriced until its first results arrive**, because Phase 1
-  ingests no entry list; round 1 cannot be played. Fix: ingest Jolpica's season driver and
-  constructor lists. To open a round by hand on a local or staging database, see
-  `apps/worker/scripts/seed_fantasy.py` (test data only: never run it on production).
+- **Before the first results** the field comes from Jolpica's season driver and constructor
+  lists (`entry_list_task`, daily at 03:05 UTC, `apps/worker/src/f1_worker/jobs/entry_list.py`).
+  It waits for at least 20 drivers and 10 teams, then prices round 1; later entries are added
+  without moving published prices, and it stops once the season has results. If Jolpica
+  publishes the lists too late, round 1 stays unpriced: in the week before the first race check
+  `curl https://api.jolpi.ca/ergast/f1/<year>/drivers.json` and `/v1/fantasy/prices`.
+  `apps/worker/scripts/seed_fantasy.py` is test data only: never run it on production.
 - **After each scored race** (`update_round_prices`): each price moves at most 0.5M towards a
   target set by its average points over the last 3 finished races.
 - **Watch for price drift.** The guarantee that the 5 dearest drivers plus 2 dearest

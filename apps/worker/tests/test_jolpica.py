@@ -77,3 +77,35 @@ async def test_backoff_is_exponential_and_honours_retry_after(
     )
     await JolpicaClient(retry_wait=0.5).driver_standings(2025)
     assert sleeps == [2.0]
+
+
+@respx.mock
+async def test_parses_the_season_entry_list() -> None:
+    base = "https://api.jolpi.ca/ergast/f1/2027"
+    driver = {"driverId": "rookie", "givenName": "New", "familyName": "Face"}
+    known = driver | {
+        "driverId": "norris",
+        "code": "NOR",
+        "permanentNumber": "4",
+        "nationality": "British",
+    }
+    drivers = {"MRData": {"DriverTable": {"season": "2027", "Drivers": [known, driver]}}}
+    teams = {
+        "MRData": {
+            "ConstructorTable": {
+                "Constructors": [
+                    {"constructorId": "mclaren", "name": "McLaren", "nationality": "British"}
+                ]
+            }
+        }
+    }
+    respx.get(f"{base}/drivers.json?limit=100").mock(return_value=httpx.Response(200, json=drivers))
+    respx.get(f"{base}/constructors.json?limit=100").mock(
+        return_value=httpx.Response(200, json=teams)
+    )
+    entry = await JolpicaClient().entry_list(2027)
+    assert [(d.ref, d.code, d.number) for d in entry.drivers] == [
+        ("norris", "NOR", 4),
+        ("rookie", None, None),
+    ]
+    assert [(t.ref, t.name) for t in entry.teams] == [("mclaren", "McLaren")]

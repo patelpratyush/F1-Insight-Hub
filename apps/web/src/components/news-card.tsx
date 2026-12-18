@@ -18,10 +18,13 @@ export function safeHttpUrl(url: string | undefined | null): string | null {
 
 const chip = "inline-flex min-h-11 items-center rounded-full bg-carbon-950 px-3.5 text-sm text-carbon-200 hover:text-carbon-50";
 
-/** One story; `lead` is the big first story with the image beside the text on wide screens. */
-export function NewsCard({ item, now, lead = false }: { item: NewsItem; now?: Date; lead?: boolean }) {
+/**
+ * One story; `lead` is the big first story. `photos` is off: the approved feed use is headline,
+ * short excerpt and link, so turn it on only once the publishers' terms allow their images.
+ */
+export function NewsCard({ item, now, lead = false, photos = false }: { item: NewsItem; now?: Date; lead?: boolean; photos?: boolean }) {
   const href = safeHttpUrl(item.sources[0]?.url);
-  const image = safeHttpUrl(item.image_url);
+  const image = photos ? safeHttpUrl(item.image_url) : null;
   const tags = [
     ...item.tags.drivers.map((d) => ({ key: `d-${d}`, href: `/drivers/${encodeURIComponent(d)}`, label: tagLabel(d) })),
     ...item.tags.teams.map((t) => ({ key: `t-${t}`, href: `/teams/${encodeURIComponent(t)}`, label: tagLabel(t) })),
