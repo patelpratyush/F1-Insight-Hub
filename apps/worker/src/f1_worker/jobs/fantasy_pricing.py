@@ -46,8 +46,7 @@ async def _write(s: AsyncSession, season_id: uuid.UUID, rnd: int, prices: Prices
 
 
 # This season's field: anyone with a result, a driver-team stint or a standings row in it.
-# shortcut: Phase 1 ingests no entry list, so a season is unpriced until its first results
-# land; ingest Jolpica's season driver/constructor lists if pre-season picks are needed.
+# Before the first results, jobs/entry_list.py passes Jolpica's published entry list instead.
 FIELD_SQL = """
 select d.ref from drivers d where d.id in (
     select sr.driver_id from session_results sr join races r on r.id = sr.race_id
@@ -64,11 +63,15 @@ select t.ref from teams t where t.id in (
 """
 
 
-async def seed_initial_prices(session_factory: Factory, year: int) -> int:
+async def seed_initial_prices(
+    session_factory: Factory, year: int, entry: tuple[list[str], list[str]] | None = None
+) -> int:
     """Round 1 prices for a season with none yet. The field is this season's drivers and
-    constructors; strength is their latest standings points at or before `year`, and refs
-    with no standings (rookies, new teams) get the field median. shortcut: points stand in
-    for Phase 3 rating mu; switch to ratings once Phase 3 lands."""
+    constructors, or `entry` (driver refs, team refs) before any result exists; with `entry`,
+    refs missing from an already priced season are added and existing prices stay. Strength
+    is their latest standings points at or before `year`, and refs with no standings
+    (rookies, new teams) get the field median. shortcut: points stand in for Phase 3
+    rating mu; switch to ratings once Phase 3 lands."""
     async with session_factory() as s:
         season_id = (
             await s.execute(select(Season.id).where(Season.year == year))
@@ -76,11 +79,18 @@ async def seed_initial_prices(session_factory: Factory, year: int) -> int:
         if season_id is None:
             return 0
         if (
-            await s.execute(select(FantasyPrice.id).where(FantasyPrice.season_id == season_id))
-        ).first():
+            entry is None
+            and (
+                await s.execute(select(FantasyPrice.id).where(FantasyPrice.season_id == season_id))
+            ).first()
+        ):
             return 0
-        field = (await s.execute(text(FIELD_SQL), {"sid": season_id})).scalars().all()
-        team_field = (await s.execute(text(TEAM_FIELD_SQL), {"sid": season_id})).scalars().all()
+        field = list((await s.execute(text(FIELD_SQL), {"sid": season_id})).scalars())
+        team_field = list((await s.execute(text(TEAM_FIELD_SQL), {"sid": season_id})).scalars())
+        if entry is not None:
+            if field or team_field:
+                return 0  # under way: results define the field, the list adds practice drivers
+            field, team_field = entry
         if not field or not team_field:
             return 0
         drivers = {

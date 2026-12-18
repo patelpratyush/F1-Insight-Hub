@@ -47,6 +47,7 @@ describe("tagLabel", () => {
     expect(tagLabel("max_verstappen")).toBe("Max Verstappen");
     expect(tagLabel("red_bull")).toBe("Red Bull");
     expect(tagLabel("norris")).toBe("Norris");
+    expect(tagLabel("mclaren")).toBe("McLaren");
   });
   it("ignores empty segments", () => expect(tagLabel("_aston__martin_")).toBe("Aston Martin"));
 });
