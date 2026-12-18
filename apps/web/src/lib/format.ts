@@ -49,6 +49,8 @@ export function resultGap(r: { position: number | null; time_ms: number | null; 
   return `+${((r.time_ms - leaderMs) / 1000).toFixed(3)}`;
 }
 
+const TAG_NAMES: Record<string, string> = { mclaren: "McLaren", rb: "RB" };
+
 /** News tag refs to readable names: "red_bull" -> "Red Bull". */
 export const tagLabel = (ref: string): string =>
-  ref.split("_").filter(Boolean).map((w) => w[0]!.toUpperCase() + w.slice(1)).join(" ");
+  TAG_NAMES[ref] ?? ref.split("_").filter(Boolean).map((w) => w[0]!.toUpperCase() + w.slice(1)).join(" ");
