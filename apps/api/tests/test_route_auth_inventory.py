@@ -49,3 +49,17 @@ def test_allowlisted_public_writes_exist() -> None:
     app = create_app(Settings())
     routes = {(m, r.path) for r in _api_routes(app.routes) for m in r.methods or ()}
     assert routes >= PUBLIC_WRITE_ALLOWLIST
+
+
+def _rate_limited(dep: Dependant) -> bool:
+    name = getattr(dep.call, "__qualname__", "")
+    return name.startswith(("rate_limit.", "user_rate_limit.")) or any(
+        _rate_limited(d) for d in dep.dependencies
+    )
+
+
+def test_every_signed_in_route_is_rate_limited() -> None:
+    app = create_app(Settings())
+    signed_in = [r for r in _api_routes(app.routes) if _requires_principal(r.dependant)]
+    assert signed_in
+    assert [r.path for r in signed_in if not _rate_limited(r.dependant)] == []

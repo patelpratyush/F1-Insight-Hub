@@ -30,8 +30,8 @@ Record each drill in the log at the bottom.
 Never restore into the production database: `--clean` drops every object the dump contains.
 
 1. Start a scratch Postgres of the **same major version as production**, e.g.
-   `docker run -d --name restore-scratch -e POSTGRES_USER=f1 -e POSTGRES_PASSWORD=f1 -e POSTGRES_DB=f1 -p 5474:5432 postgres:16-alpine`
-   (match the tag to `select version()` on Railway).
+   `docker run -d --name restore-scratch -e POSTGRES_USER=f1 -e POSTGRES_PASSWORD=f1 -e POSTGRES_DB=f1 -p 5474:5432 postgres:18-alpine`
+   (production runs Postgres 18; match the tag to `select version()` on Railway).
 2. Have `pg_restore` >= the version that made the dump (18): `brew install postgresql@18`, or
    run it from `postgres:18-alpine` with `--network host`.
 3. Export R2 read credentials (an R2 token with Object Read on `f1-telemetry` is enough):
@@ -68,6 +68,17 @@ prints a warning. Any other restore error fails the drill.
 | Date (UTC) | Environment | Backup | Size | Backup | Download | Restore | Checks | Result |
 |---|---|---|---|---|---|---|---|---|
 | 2026-12-14 | local (seeded dev data) | `backups/2026/12/14/f1-20261214T000238Z.dump` | 117,462 B | 0.88 s | 0.05 s | 1.99 s | 0.33 s | OK |
+| 2026-12-17 | **production backup**, local scratch target | `backups/2026/12/17/f1-20261217T021500Z.dump` | 1354.6 KiB | scheduled 02:15 run | 0.76 s | 1.28 s | 1.89 s | OK |
+
+### 2026-12-17 production drill details
+
+- Newest scheduled backup from R2 into an empty `postgres:18-alpine` (production is 18.7), bound
+  to localhost and removed afterwards; row counts compared read-only with production.
+- Schema `0008_p5_account` = repo head; `auth` schema present. Counts equal production for
+  seasons, drivers, teams, races, session_results, driver_standings, news_sources and auth.user;
+  articles 226 of 256 (30 arrived after the backup).
+- Api on the restored database: standings, calendar, news and freshness returned 200.
+- Satisfies the launch gate until 2026-12-24; repeat it if launch is later.
 
 ### 2026-12-14 local drill details
 

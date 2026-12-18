@@ -40,13 +40,18 @@ describe("NewsCard", () => {
     expect(screen.getAllByText(hostile)).toHaveLength(2);
   });
 
-  it("shows an http(s) feed image lazily and drops other schemes", () => {
-    const { container, rerender } = render(<NewsCard item={item({ image_url: "https://cdn.example.com/a.jpg" })} now={NOW} />);
+  it("shows no publisher photo by default", () => {
+    const { container } = render(<NewsCard item={item({ image_url: "https://cdn.example.com/a.jpg" })} now={NOW} />);
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("with photos on, shows an http(s) feed image lazily and drops other schemes", () => {
+    const { container, rerender } = render(<NewsCard item={item({ image_url: "https://cdn.example.com/a.jpg" })} now={NOW} photos />);
     const img = container.querySelector("img");
     expect(img).toHaveAttribute("src", "https://cdn.example.com/a.jpg");
     expect(img).toHaveAttribute("loading", "lazy");
     expect(img).toHaveAttribute("alt", "");
-    rerender(<NewsCard item={item({ image_url: "javascript:alert(1)" })} now={NOW} />);
+    rerender(<NewsCard item={item({ image_url: "javascript:alert(1)" })} now={NOW} photos />);
     expect(container.querySelector("img")).toBeNull();
   });
 
