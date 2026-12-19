@@ -8,7 +8,7 @@ line; write the date and evidence (link, command output) next to it.
 - [ ] Load tests pass against the target environment (`infra/k6`): `read_heavy` p95 < 200 ms, `live_sse`, `write_mix`. **Open:** `read_heavy` p95 was 1.3 s (median 46 ms, no errors) on a laptop with the cache on; not measured on Railway.
 - [ ] OWASP ZAP baseline clean, no high findings (nightly job; needs the `STAGING_URL` repo variable).
 - [x] axe clean (`apps/web/e2e/a11y.spec.ts`, includes `/privacy`, `/terms`, `/about`). Runs in CI e2e.
-- [ ] Open items in `docs/security-review.md` resolved or accepted, including the web CSP `'unsafe-inline'` scripts (move to nonces).
+- [ ] Open items in `docs/security-review.md` resolved or accepted. Web CSP `'unsafe-inline'` scripts accepted 2026-12-17; left: the ZAP scan (row 12), which needs a `STAGING_URL`.
 
 ## Data safety
 - [x] Backups enabled (daily since 2026-12-14): `BACKUP_ENABLED=true` plus `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` on the worker; a dump appears under `backups/` in R2.
