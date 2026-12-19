@@ -4,15 +4,15 @@ Every gate must be ticked before the production cutover. The owner executes and 
 line; write the date and evidence (link, command output) next to it.
 
 ## Quality gates
-- [ ] CI green on `main` (all jobs).
-- [ ] Load tests pass against the target environment (`infra/k6`): `read_heavy` p95 < 200 ms, `live_sse`, `write_mix`.
+- [x] CI green on `main` (all jobs). 2026-12-17.
+- [ ] Load tests pass against the target environment (`infra/k6`): `read_heavy` p95 < 200 ms, `live_sse`, `write_mix`. **Open:** `read_heavy` p95 was 1.3 s (median 46 ms, no errors) on a laptop with the cache on; not measured on Railway.
 - [ ] OWASP ZAP baseline clean, no high findings (nightly job; needs the `STAGING_URL` repo variable).
-- [ ] axe clean (`apps/web/e2e/a11y.spec.ts`, includes `/privacy`, `/terms`, `/about`).
+- [x] axe clean (`apps/web/e2e/a11y.spec.ts`, includes `/privacy`, `/terms`, `/about`). Runs in CI e2e.
 - [ ] Open items in `docs/security-review.md` resolved or accepted, including the web CSP `'unsafe-inline'` scripts (move to nonces).
 
 ## Data safety
-- [ ] Backups enabled: `BACKUP_ENABLED=true` plus `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` on the worker; a dump appears under `backups/` in R2.
-- [ ] Restore drill done within the last 7 days and recorded in `docs/runbooks/restore-drill.md`.
+- [x] Backups enabled (daily since 2026-12-14): `BACKUP_ENABLED=true` plus `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` on the worker; a dump appears under `backups/` in R2.
+- [x] Restore drill done within the last 7 days and recorded in `docs/runbooks/restore-drill.md`. 2026-12-17, production backup; valid until 2026-12-24.
 
 ## Operations
 - [ ] Monitoring set up as in `docs/runbooks/monitoring.md` (Railway monitors, Vercel notifications, manual checks scheduled).
@@ -30,10 +30,10 @@ line; write the date and evidence (link, command output) next to it.
 - [ ] Privacy, Terms and About pages reviewed.
 - [ ] Contact email filled in: replace the placeholder `privacy@your-domain.example` in `apps/web/src/app/(legal)/legal.tsx` (TODO) with a real, monitored address.
 - [ ] Privacy processors match what is enabled (Resend, Anthropic, Sentry only if their env vars are set).
-- [ ] **User signs off the news feed terms (BBC Sport, Autosport, Motorsport.com, RaceFans): headline + 280-char excerpt + link out.**
+- [ ] **User signs off the news feed terms (BBC Sport, Autosport, Motorsport.com, RaceFans): headline + 280-char excerpt + link out.** Photos are hidden; showing them (`photos` on `NewsCard`) needs each publisher's image terms checked too.
 
 ## Cutover (`docs/runbooks/cutover.md`)
-- [ ] `legacy` branch frozen (read-only) and tagged `legacy-final`.
+- [x] Old app tagged `legacy-final`; `legacy` branch deleted. 2026-12-17.
 - [ ] Staging soak: 48 h with synthetic checks, zero Sev1 (or the documented no-staging fallback).
 - [ ] Production deploy: migrations on api deploy, then api, worker, web; smoke checks pass (`/readyz`, freshness, one live replay, sign-up/sign-in).
 - [ ] Domain points to Vercel; old host redirects for 90 days.
