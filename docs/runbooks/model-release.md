@@ -13,10 +13,10 @@ runs keep their version; never edit a released version's behaviour in place.
 
 ## 2. Backtest locally
 
-    uv run python apps/worker/scripts/run_backtest.py --seasons 2014-2025 --n-sims 2000
+    uv run python apps/worker/scripts/run_backtest.py --seasons 2014-2026 --n-sims 2000
 
-It replays 2014-2025 walk-forward from the committed fixture
-(`apps/worker/tests/data/backtest_2014_2025.parquet`, recorded from Jolpica) in a few seconds,
+It replays 2014-2026 walk-forward from the committed fixture
+(`apps/worker/tests/data/backtest_2014_2026.parquet`, recorded from Jolpica) in a few seconds,
 prints the metrics table (normal and regulation-reset seasons separately, plus each season) and
 checks the gate against `baselines/backtest_baseline.json`:
 
@@ -29,7 +29,7 @@ PR that touches the model, the baseline or the fixture, and comments the table o
 To add a finished season to the fixture (once a year), re-record it (about 15 minutes, paced for
 Jolpica's limits; `--cache-dir` resumes after a failure):
 
-    uv run python apps/worker/scripts/build_backtest_fixture.py --seasons 2014-2026 \
+    uv run python apps/worker/scripts/build_backtest_fixture.py --seasons 2014-2027 \
       --cache-dir /tmp/jolpica-cache
 
 ## 3. Update the baseline (only with PR approval)

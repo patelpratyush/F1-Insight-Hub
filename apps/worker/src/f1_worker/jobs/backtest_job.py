@@ -9,11 +9,11 @@ from f1_core.ratings import Entry, dnf_reason
 from f1_db.models import BacktestResult
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-FIXTURE = Path(__file__).resolve().parents[3] / "tests" / "data" / "backtest_2014_2025.parquet"
+FIXTURE = Path(__file__).resolve().parents[3] / "tests" / "data" / "backtest_2014_2026.parquet"
 
 
 def parse_seasons(spec: str) -> list[int]:
-    """'2014-2025' or '2019' -> list of seasons."""
+    """'2014-2026' or '2019' -> list of seasons."""
     first, _, last = spec.partition("-")
     return list(range(int(first), int(last or first) + 1))
 

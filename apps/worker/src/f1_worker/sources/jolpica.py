@@ -109,6 +109,8 @@ def _result(session_type: str, item: dict[str, Any]) -> ParsedResult:
     number = d.get("permanentNumber")
     grid = item.get("grid")
     millis = (item.get("Time") or {}).get("millis")
+    # Race and sprint rows carry positionText (R, D, W, ...); qualifying rows only position.
+    position = str(item.get("positionText", item.get("position")))
     return ParsedResult(
         session_type=session_type,
         driver_ref=d["driverId"],
@@ -120,7 +122,7 @@ def _result(session_type: str, item: dict[str, Any]) -> ParsedResult:
         team_ref=c["constructorId"],
         team_name=c["name"],
         team_nationality=c.get("nationality"),
-        position=int(item["position"]) if str(item.get("positionText", "")).isdigit() else None,
+        position=int(position) if position.isdigit() else None,
         grid=int(grid) if grid not in (None, "") else None,
         status=item.get("status", "Finished"),
         points=Decimal(item.get("points", "0")),

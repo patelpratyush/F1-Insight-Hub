@@ -72,9 +72,10 @@ def test_different_seed_differs_but_summaries_close() -> None:
 
 
 def test_stronger_rating_wins_more_often() -> None:
-    wins = by_ref(ctx(mus={"d10": 1.5}))
-    assert wins["d10"] == max(wins.values())
-    assert wins["d10"] > 3 * wins["d11"]
+    front_row = by_ref(ctx(mus={"d01": 1.5}))
+    assert front_row["d01"] == max(front_row.values())  # beats an average driver on pole
+    # From 11th the grid keeps the pole-sitter favourite, but the rating still counts.
+    assert by_ref(ctx(mus={"d10": 1.5}))["d10"] > 3 * by_ref(ctx())["d10"]
 
 
 def test_pole_sitter_advantage_larger_on_hard_to_overtake_track() -> None:

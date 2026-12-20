@@ -109,3 +109,20 @@ async def test_parses_the_season_entry_list() -> None:
         ("rookie", None, None),
     ]
     assert [(t.ref, t.name) for t in entry.teams] == [("mclaren", "McLaren")]
+
+
+@respx.mock
+async def test_qualifying_rows_keep_their_position() -> None:
+    """Jolpica's qualifying rows have `position` but no `positionText`."""
+    row = {
+        "number": "4",
+        "position": "1",
+        "Driver": {"driverId": "norris", "givenName": "Lando", "familyName": "Norris"},
+        "Constructor": {"constructorId": "mclaren", "name": "McLaren"},
+        "Q1": "1:15.912",
+    }
+    body = {"MRData": {"RaceTable": {"Races": [{"QualifyingResults": [row]}]}}}
+    respx.get("https://api.jolpi.ca/ergast/f1/2025/1/qualifying.json").mock(
+        return_value=httpx.Response(200, json=body)
+    )
+    assert [r.position for r in await JolpicaClient().qualifying(2025, 1)] == [1]

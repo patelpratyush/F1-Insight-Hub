@@ -10,16 +10,18 @@ from f1_core.ratings import Ratings
 
 # Version of the whole prediction model (ratings + simulation). Bump on any change to
 # f1_core.ratings or f1_core.race_sim that can change an output; stored on every run/snapshot.
-MODEL_VERSION = "1.0.0"
+MODEL_VERSION = "1.1.0"
 
 # Grid advantage of pole over last on a track where overtaking is impossible (difficulty 1.0).
-GRID_WEIGHT = 0.6
+# Tuned with SIGMA_RACE on 2014-2021, for predictions both before and after qualifying.
+GRID_WEIGHT = 8.0
 # Race-day pace noise every driver has on top of rating uncertainty (setup, starts, strategy).
-SIGMA_RACE = 0.5
+SIGMA_RACE = 1.2
 # Extra pace noise at rain probability 1.0 (scaled linearly by the probability).
 SIGMA_RAIN = 0.8
-# Per-car DNF probability in a dry race (team reliability prior), and the bump at rain 1.0.
-BASE_DNF = 0.06
+# Per-car DNF probability in a dry race (about 17% in 2014-2021, 13% in 2022-2026), and the
+# bump at rain 1.0.
+BASE_DNF = 0.14
 RAIN_DNF_BUMP = 0.08
 # A safety car keeps this fraction of the pace gaps (compresses the field by 40%).
 SC_GAP_KEEP = 0.6

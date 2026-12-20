@@ -9,7 +9,7 @@ on:
       - packages/core-py/src/f1_core/tracks.py
       - packages/core-py/src/f1_core/backtest/**
       - baselines/backtest_baseline.json
-      - apps/worker/tests/data/backtest_2014_2025.parquet
+      - apps/worker/tests/data/backtest_2014_2026.parquet
 permissions:
   contents: read
   pull-requests: write
@@ -21,11 +21,11 @@ jobs:
       - uses: astral-sh/setup-uv@v4
         with: { enable-cache: true }
       - run: uv sync --all-packages --frozen
-      - name: Backtest (fixture 2014-2025, 2000 sims per race)
+      - name: Backtest (fixture 2014-2026, 2000 sims per race)
         id: run
         run: |
           set +e
-          uv run python apps/worker/scripts/run_backtest.py --seasons 2014-2025 --n-sims 2000 \
+          uv run python apps/worker/scripts/run_backtest.py --seasons 2014-2026 --n-sims 2000 \
             --markdown backtest.md | tee backtest.log
           echo "code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
       - name: Comment metrics on the PR

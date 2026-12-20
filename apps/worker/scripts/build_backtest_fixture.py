@@ -3,7 +3,7 @@
 The fixture is committed so CI's backtest gate never touches the network (like Phase 1's
 recorded seeds). Paced at one request per 2.5 s to stay well under Jolpica's rate limits.
 
-    uv run python apps/worker/scripts/build_backtest_fixture.py --seasons 2014-2025
+    uv run python apps/worker/scripts/build_backtest_fixture.py --seasons 2014-2026
 """
 
 import argparse
@@ -54,7 +54,7 @@ async def _session(
 
 async def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seasons", default="2014-2025")
+    parser.add_argument("--seasons", default="2014-2026")
     parser.add_argument("--out", type=Path, default=FIXTURE)
     parser.add_argument("--cache-dir", type=Path, help="keep each season's rows here to resume")
     args = parser.parse_args(argv)
