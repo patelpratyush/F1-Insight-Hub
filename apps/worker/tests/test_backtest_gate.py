@@ -50,18 +50,20 @@ def test_load_fixture_builds_seasons_with_dnf_reasons(tmp_path: Path) -> None:
     assert load_fixture(tmp_path / "f.parquet", [2019]) == []
 
 
-def test_committed_fixture_is_small_and_covers_2014_2025() -> None:
+def test_committed_fixture_is_small_and_covers_2014_2026() -> None:
     assert FIXTURE.stat().st_size < 5 * 1024 * 1024
-    seasons = load_fixture(FIXTURE, parse_seasons("2014-2025"))
-    assert [s.season for s in seasons] == list(range(2014, 2026))
+    seasons = load_fixture(FIXTURE, parse_seasons("2014-2026"))
+    assert [s.season for s in seasons] == list(range(2014, 2027))
     assert all(len(s.races) >= 17 for s in seasons)
+    # Without positions the model would be scored on an alphabetical grid.
+    assert all(e.position for s in seasons for r in s.races for e in r.qualifying)
 
 
 def test_committed_baseline_passes_its_own_gate() -> None:
     """CI's gate: the current model on the fixture must not regress against the baseline."""
     baseline = Baseline.from_json(json.loads(BASELINE.read_text()))
     assert set(baseline.groups) == {"normal", "reset"}
-    report = walk_forward(load_fixture(FIXTURE, parse_seasons("2014-2025")), default_model, 2000)
+    report = walk_forward(load_fixture(FIXTURE, parse_seasons("2014-2026")), default_model, 2000)
     gate = check_gate(report.groups, baseline)
     assert gate.ok, gate.reasons
 
@@ -74,6 +76,7 @@ async def test_script_gate_fails_on_a_stricter_baseline(tmp_path: Path) -> None:
     md = tmp_path / "m.md"
     assert await run_backtest.main([*args, "--baseline", str(base), "--markdown", str(md)]) == 0
     assert "| normal |" in md.read_text()
+    assert "| 2021 | 2 | 100% | 100% |" in md.read_text()  # "a" took pole and won both
     data = json.loads(base.read_text())
     data["groups"]["normal"]["brier_win"] *= 0.5
     base.write_text(json.dumps(data))

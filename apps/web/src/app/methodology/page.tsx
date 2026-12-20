@@ -88,7 +88,7 @@ export default function MethodologyPage() {
       <Section id="simulation" title="Race simulation">
         <p>
           Each prediction runs 10,000 Monte Carlo races. Every simulated race draws a performance for each driver from their rating and its
-          uncertainty, plus race-day noise and retirements, then records the finishing order. Win, podium and points probabilities are the
+          uncertainty, their grid position (worth more where overtaking is hard), plus race-day noise and retirements, then records the finishing order. Win, podium and points probabilities are the
           share of simulations where each happened, so they always sum correctly across the grid.
         </p>
         <p>
@@ -129,10 +129,20 @@ export default function MethodologyPage() {
 
       <Section id="backtest" title="Backtest">
         <p>
-          The model is replayed walk-forward over 2014 to 2025: each race is predicted using only what was known before it, then scored.
-          Regulation-reset seasons are scored separately from normal ones. For model 1.0.0 that gave a win Brier score of 0.0338 over 191
-          normal-season races and 0.0353 over 61 reset-season races, with rank correlations of 0.736 and 0.735. A model change that makes
+          The model is replayed walk-forward over 2014 to 2026: each race is predicted using only what was known before it, then scored.
+          Regulation-reset seasons are scored separately from normal ones. For model 1.1.0 that gave a win Brier score of 0.0306 over 191
+          normal-season races and 0.0322 over 84 reset-season races, with rank correlations of 0.799 and 0.814. A model change that makes
           these worse beyond a small tolerance fails CI.
+        </p>
+        <p>
+          Across those 275 races the model&apos;s favourite after qualifying won 57% of the time. Always picking the pole-sitter would have
+          won 55%, so at naming the winner the model is only about as good as pole position. What it adds is how likely each result is, for
+          the whole field. Before qualifying, when the grid is only estimated, the favourite won 44% of the time. The settings were tuned on
+          2014 to 2021.
+        </p>
+        <p>
+          Model 1.0.0 was scored on a wrong starting grid, because qualifying positions were missing from its data. Its published scores
+          were replaced when that was fixed in 1.1.0.
         </p>
         <Backtests />
       </Section>
@@ -141,10 +151,12 @@ export default function MethodologyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li>The backtest uses a rain probability of 0 for every race, because no historical weather forecasts are recorded. Wet-race behaviour is untested against history.</li>
           <li>
-            Quality varies a lot by season: the win Brier score ranges from 0.017 in 2023 to 0.042 in 2025. 2025 is close to the 0.0475
-            you would get by giving every driver the same chance, so in an open season the model adds little.
+            Quality varies by season: the win Brier score ranges from 0.018 in 2023 to 0.036 in 2017. Giving every driver the same chance
+            would score about 0.047. In 2025 and 2026 the pole-sitter won more often than the model&apos;s favourite.
           </li>
           <li>Round 1 predictions made before qualifying use last season&apos;s entry list. New teams and line-up changes appear only once qualifying results are in.</li>
+          <li>The starting grid is the qualifying order, so grid penalties are not included.</li>
+          <li>Practice pace, car upgrades and team-specific reliability are not used: every car has the same chance of retiring.</li>
           <li>Track profiles (tyre wear, overtaking difficulty) are editorial estimates, not measured values.</li>
           <li>Predictions never claim accuracy beyond the published backtest above.</li>
         </ul>

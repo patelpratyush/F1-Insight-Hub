@@ -1,6 +1,6 @@
 """Walk-forward backtest on the recorded fixture, gated against the stored baseline.
 
-    uv run python apps/worker/scripts/run_backtest.py --seasons 2014-2025 --n-sims 2000
+    uv run python apps/worker/scripts/run_backtest.py --seasons 2014-2026 --n-sims 2000
     ... --write-baseline   # replace baselines/backtest_baseline.json (needs PR approval)
     ... --store            # also write per-season rows to backtest_results (DATABASE_URL)
 
@@ -13,8 +13,17 @@ import json
 import os
 from pathlib import Path
 
-from f1_core.backtest import BacktestReport, Baseline, check_gate, default_model, walk_forward
-from f1_core.race_sim import MODEL_VERSION
+from f1_core.backtest import (
+    BacktestReport,
+    Baseline,
+    RaceInputs,
+    SeasonData,
+    check_gate,
+    default_model,
+    walk_forward,
+)
+from f1_core.race_sim import MODEL_VERSION, DriverPrediction
+from f1_core.ratings import Ratings
 from f1_db.session import make_engine, make_session_factory
 from f1_worker.jobs.backtest_job import FIXTURE, load_fixture, parse_seasons, store_report
 
@@ -40,9 +49,33 @@ def markdown(report: BacktestReport) -> str:
     return "\n".join(lines) + "\n"
 
 
+def winners_table(seasons: list[SeasonData], picks: dict[tuple[int, int], tuple[str, str]]) -> str:
+    """How often the model's favourite won, next to always picking the pole-sitter."""
+    lines = ["", "| Season | Races | Favourite won | Pole won |", "|---|---|---|---|"]
+    total: list[tuple[bool, bool]] = []
+    for s in seasons:
+        hits = [
+            (favourite == e.driver_ref, pole == e.driver_ref)
+            for r in s.races
+            if (s.season, r.round) in picks
+            for favourite, pole in [picks[(s.season, r.round)]]
+            for e in r.race
+            if e.position == 1
+        ]
+        total += hits
+        lines.append(_winners_row(str(s.season), hits))
+    return "\n".join([*lines, _winners_row("all", total)]) + "\n"
+
+
+def _winners_row(name: str, hits: list[tuple[bool, bool]]) -> str:
+    n = len(hits) or 1
+    model, pole = sum(m for m, _ in hits) / n, sum(p for _, p in hits) / n
+    return f"| {name} | {len(hits)} | {model:.0%} | {pole:.0%} |"
+
+
 async def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seasons", default="2014-2025")
+    parser.add_argument("--seasons", default="2014-2026")
     parser.add_argument("--n-sims", type=int, default=2000)
     parser.add_argument("--fixture", type=Path, default=FIXTURE)
     parser.add_argument("--baseline", type=Path, default=BASELINE)
@@ -51,10 +84,18 @@ async def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--markdown", type=Path, help="also write the metrics table here")
     args = parser.parse_args(argv)
 
-    report = walk_forward(
-        load_fixture(args.fixture, parse_seasons(args.seasons)), default_model, args.n_sims
-    )
-    table = markdown(report)
+    seasons = load_fixture(args.fixture, parse_seasons(args.seasons))
+    picks: dict[tuple[int, int], tuple[str, str]] = {}
+
+    def model(ratings: Ratings, inputs: RaceInputs, n: int, seed: int) -> list[DriverPrediction]:
+        preds = default_model(ratings, inputs, n, seed)
+        favourite = max(preds, key=lambda p: p.win_prob).driver_ref
+        pole = min(inputs.grid, key=lambda d: inputs.grid[d])
+        picks[(inputs.season, inputs.round)] = (favourite, pole)
+        return preds
+
+    report = walk_forward(seasons, model, args.n_sims)
+    table = markdown(report) + winners_table(seasons, picks)
     print(table)
     if args.markdown:
         args.markdown.write_text(table)

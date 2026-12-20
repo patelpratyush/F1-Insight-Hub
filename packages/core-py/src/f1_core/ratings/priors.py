@@ -50,7 +50,7 @@ class RatingParams:
     driver_regression_reset: float = 0.2
     reset_k_boost: float = 2.0
     reset_boost_rounds: int = 4
-    quali_weight: float = 0.5  # qualifying update relative to a race
+    quali_weight: float = 0.25  # qualifying update relative to a race (the grid counts too)
     quali_weight_reset: float = 1.0  # in the boosted rounds of a reset season
 
 
