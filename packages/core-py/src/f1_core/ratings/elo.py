@@ -2,6 +2,7 @@
 
 import math
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -26,6 +27,26 @@ class RaceOutcome:
     finishing: list[Entry]
 
 
+def seed_new_teams(
+    r: Ratings,
+    team_refs: Iterable[str],
+    params: RatingParams = RatingParams(),  # noqa: B008 - frozen, safe as a default
+) -> Ratings:
+    """Adds teams never seen before at the average of the rated teams among `team_refs`.
+    Team ratings drift over the years (mechanical DNFs remove rating from the pool), so a
+    fixed 0 would put a new team far above or below the field."""
+    refs = set(team_refs)
+    known = [r.teams[t].mu for t in refs if t in r.teams]
+    new = refs - set(r.teams)
+    if not new:
+        return r
+    mean = sum(known) / len(known) if known else 0.0
+    return Ratings(
+        drivers=r.drivers,
+        teams={**r.teams, **{t: Rating(mean, params.sigma_new, 0) for t in sorted(new)}},
+    )
+
+
 def update_ratings(
     prior: Ratings,
     outcome: RaceOutcome,
@@ -43,10 +64,9 @@ def update_ratings(
     if len(classified) < 2:
         return prior
     drivers = dict(prior.drivers)
-    teams = dict(prior.teams)
+    teams = dict(seed_new_teams(prior, (e.team_ref for e in outcome.finishing), params).teams)
     for e in outcome.finishing:
         drivers.setdefault(e.driver_ref, Rating(0.0, params.sigma_new, 0))
-        teams.setdefault(e.team_ref, Rating(0.0, params.sigma_new, 0))
 
     k = params.k * weight
     if outcome.season in REGULATION_RESETS and outcome.round <= params.reset_boost_rounds:

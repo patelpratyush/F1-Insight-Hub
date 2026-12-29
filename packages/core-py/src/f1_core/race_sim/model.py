@@ -2,6 +2,7 @@
 head-to-head)."""
 
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 import numpy.typing as npt
@@ -10,13 +11,17 @@ from f1_core.ratings import Ratings
 
 # Version of the whole prediction model (ratings + simulation). Bump on any change to
 # f1_core.ratings or f1_core.race_sim that can change an output; stored on every run/snapshot.
-MODEL_VERSION = "1.1.0"
+MODEL_VERSION = "1.2.0"
 
 # Grid advantage of pole over last on a track where overtaking is impossible (difficulty 1.0).
-# Tuned with SIGMA_RACE on 2014-2021, for predictions both before and after qualifying.
+# Tuned with SIGMA_RACE on 2014-2023 (2024-2026 held out). The advantage of slot i (0 = pole)
+# is GRID_WEIGHT * ((d - i) / d) ** GRID_POWER: worth more per place at the front.
 GRID_WEIGHT = 8.0
+GRID_POWER = 2.0
+# Before qualifying the grid is only estimated from ratings, so it counts for less.
+GRID_WEIGHT_PREDICTED = 4.0
 # Race-day pace noise every driver has on top of rating uncertainty (setup, starts, strategy).
-SIGMA_RACE = 1.2
+SIGMA_RACE = 1.0
 # Extra pace noise at rain probability 1.0 (scaled linearly by the probability).
 SIGMA_RAIN = 0.8
 # Per-car DNF probability in a dry race (about 17% in 2014-2021, 13% in 2022-2026), and the
@@ -39,6 +44,9 @@ class TrackProfile:
 NEUTRAL_TRACK = TrackProfile(overtaking_difficulty=0.5, power_sensitivity=0.5, deg_severity=0.5)
 
 
+GridSource = Literal["official", "predicted"]
+
+
 @dataclass(frozen=True)
 class RaceContext:
     grid: dict[str, int]  # driver_ref -> grid slot (1 = pole)
@@ -47,6 +55,7 @@ class RaceContext:
     rain_probability: float
     track: TrackProfile
     safety_car_rate: float
+    grid_source: GridSource = "official"
 
 
 @dataclass(frozen=True)

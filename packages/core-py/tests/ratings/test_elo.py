@@ -127,3 +127,14 @@ def test_ratings_mean_is_conserved_across_update(order: list[int]) -> None:
     before_sum = sum(r.mu for r in prior.drivers.values()) + sum(r.mu for r in prior.teams.values())
     after_sum = sum(r.mu for r in after.drivers.values()) + sum(r.mu for r in after.teams.values())
     assert after_sum == pytest.approx(before_sum, abs=1e-9)
+
+
+def test_new_team_starts_at_the_field_average_not_zero() -> None:
+    """Team ratings drift over years (Cadillac 2026 joined a field averaging -5.3)."""
+    prior = Ratings(
+        drivers={},
+        teams={"ta": Rating(-5.0, 0.3, 50), "tb": Rating(-5.0, 0.3, 50)},
+    )
+    after = update_ratings(prior, race("a", "b", "c"))
+    assert after.teams["tc"].mu < -5.0  # started at -5 and finished last
+    assert after.teams["tc"].sigma == pytest.approx(RatingParams().sigma_new * 0.97)

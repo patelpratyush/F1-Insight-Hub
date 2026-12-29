@@ -1,15 +1,19 @@
 """Per-driver probabilities from a simulation. DNFs count as lost for win/podium/points."""
 
 from dataclasses import asdict, dataclass
-from typing import Any, Literal
+from typing import Any
 
 import numpy as np
 
-from f1_core.race_sim.model import MODEL_VERSION, RaceContext, SimulationResult, TrackProfile
+from f1_core.race_sim.model import (
+    MODEL_VERSION,
+    GridSource,
+    RaceContext,
+    SimulationResult,
+    TrackProfile,
+)
 from f1_core.race_sim.simulate import simulate_race
 from f1_core.ratings import Ratings, ratings_from_json, ratings_to_json
-
-GridSource = Literal["official", "predicted"]
 
 
 @dataclass(frozen=True)
@@ -76,6 +80,7 @@ def replay_run(inputs: dict[str, Any]) -> dict[str, Any]:
         rain_probability=float(inputs["rain_probability"]),
         track=TrackProfile(**inputs["track"]),
         safety_car_rate=float(inputs["safety_car_rate"]),
+        grid_source=inputs["grid_source"],
     )
     preds = summarize(simulate_race(ctx, n=int(inputs["n"]), seed=int(inputs["seed"])))
     return {"drivers": [{**asdict(p), "position_ci95": list(p.position_ci95)} for p in preds]}

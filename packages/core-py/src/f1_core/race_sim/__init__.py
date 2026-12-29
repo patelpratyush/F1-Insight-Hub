@@ -4,6 +4,7 @@ from f1_core.race_sim.model import (
     DEFAULT_SAFETY_CAR_RATE,
     MODEL_VERSION,
     NEUTRAL_TRACK,
+    GridSource,
     RaceContext,
     SimulationResult,
     TrackProfile,
@@ -11,7 +12,6 @@ from f1_core.race_sim.model import (
 from f1_core.race_sim.simulate import simulate_race
 from f1_core.race_sim.summary import (
     DriverPrediction,
-    GridSource,
     replay_run,
     run_inputs,
     summarize,

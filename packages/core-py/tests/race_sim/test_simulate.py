@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from f1_core.race_sim import (
@@ -8,6 +10,7 @@ from f1_core.race_sim import (
     simulate_race,
     summarize,
 )
+from f1_core.race_sim.simulate import grid_bonus
 from f1_core.ratings import Rating, Ratings
 
 
@@ -85,15 +88,16 @@ def test_pole_sitter_advantage_larger_on_hard_to_overtake_track() -> None:
 
 
 def test_rain_widens_distribution_and_still_sums_to_one() -> None:
-    dry_result = simulate_race(ctx(mus={"d05": 1.0}), n=5000, seed=0)
-    wet_result = simulate_race(ctx(mus={"d05": 1.0}, rain=1.0), n=5000, seed=0)
+    # the favourite: the strongest driver, on pole
+    dry_result = simulate_race(ctx(mus={"d00": 1.0}), n=5000, seed=0)
+    wet_result = simulate_race(ctx(mus={"d00": 1.0}, rain=1.0), n=5000, seed=0)
     dry, wet = summarize(dry_result), summarize(wet_result)
-    assert wet[5].win_prob < dry[5].win_prob
-    assert wet[5].dnf_prob > dry[5].dnf_prob
+    assert wet[0].win_prob < dry[0].win_prob
+    assert wet[0].dnf_prob > dry[0].dnf_prob
 
     # spread of the favourite's finishing position among the cars that finished
     def spread(result: SimulationResult) -> float:
-        return float(result.finish_matrix[~result.dnf_matrix[:, 5], 5].std())
+        return float(result.finish_matrix[~result.dnf_matrix[:, 0], 0].std())
 
     assert spread(wet_result) > spread(dry_result)
     assert sum(p.win_prob for p in wet) == pytest.approx(1.0)
@@ -139,3 +143,32 @@ def test_zero_and_hundred_percent_probabilities_are_finite() -> None:
     assert leader.win_prob + leader.dnf_prob == pytest.approx(1.0)
     assert min(p.win_prob for p in preds) == 0.0
     assert all(np.isfinite(p.expected_position) for p in preds)
+
+
+def test_new_team_is_rated_like_the_field_not_above_it() -> None:
+    c = ctx()
+    teams = {t: Rating(-5.0, 0.3, 50) for t in c.ratings.teams}
+    del teams["td19"]  # a brand-new team, starting last
+    new = by_ref(replace(c, ratings=Ratings(drivers=c.ratings.drivers, teams=teams)))
+    known = by_ref(
+        replace(
+            c,
+            ratings=Ratings(
+                drivers=c.ratings.drivers, teams={**teams, "td19": Rating(-5.0, 1.0, 0)}
+            ),
+        )
+    )
+    assert new["d19"] == known["d19"]  # same chance as an average car from that slot
+    assert new["d19"] < 0.05  # before the fix: 43%, favourite from last
+
+
+def test_grid_advantage_is_worth_more_per_place_at_the_front() -> None:
+    bonus = grid_bonus(ctx(), 20)
+    assert list(bonus) == sorted(bonus, reverse=True)
+    assert bonus[0] - bonus[1] > 1.5 * (bonus[10] - bonus[11])
+
+
+def test_an_estimated_grid_counts_less_than_the_official_one() -> None:
+    official = by_ref(ctx())["d00"]
+    estimated = by_ref(replace(ctx(), grid_source="predicted"))["d00"]
+    assert estimated < 0.75 * official
