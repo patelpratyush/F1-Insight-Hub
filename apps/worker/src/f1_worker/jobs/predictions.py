@@ -75,6 +75,7 @@ async def create_prediction_run(
             rain_probability=await _rain_probability(s, race),
             track=track_profile(circuit_ref),
             safety_car_rate=DEFAULT_SAFETY_CAR_RATE,
+            grid_source=grid_source,
         )
         run_seed = secrets.randbelow(2**31) if seed is None else seed
         inputs = run_inputs(ctx, n=n, seed=run_seed, grid_source=grid_source)

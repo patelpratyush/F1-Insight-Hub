@@ -88,7 +88,7 @@ export default function MethodologyPage() {
       <Section id="simulation" title="Race simulation">
         <p>
           Each prediction runs 10,000 Monte Carlo races. Every simulated race draws a performance for each driver from their rating and its
-          uncertainty, their grid position (worth more where overtaking is hard), plus race-day noise and retirements, then records the finishing order. Win, podium and points probabilities are the
+          uncertainty, their grid position (worth more where overtaking is hard, and more per place near the front), plus race-day noise and retirements, then records the finishing order. Win, podium and points probabilities are the
           share of simulations where each happened, so they always sum correctly across the grid.
         </p>
         <p>
@@ -130,19 +130,21 @@ export default function MethodologyPage() {
       <Section id="backtest" title="Backtest">
         <p>
           The model is replayed walk-forward over 2014 to 2026: each race is predicted using only what was known before it, then scored.
-          Regulation-reset seasons are scored separately from normal ones. For model 1.1.0 that gave a win Brier score of 0.0306 over 191
-          normal-season races and 0.0322 over 84 reset-season races, with rank correlations of 0.799 and 0.814. A model change that makes
+          Regulation-reset seasons are scored separately from normal ones. For model 1.2.0 that gave a win Brier score of 0.0284 over 191
+          normal-season races and 0.0305 over 84 reset-season races, with rank correlations of 0.800 and 0.822. A model change that makes
           these worse beyond a small tolerance fails CI.
         </p>
         <p>
-          Across those 275 races the model&apos;s favourite after qualifying won 57% of the time. Always picking the pole-sitter would have
-          won 55%, so at naming the winner the model is only about as good as pole position. What it adds is how likely each result is, for
-          the whole field. Before qualifying, when the grid is only estimated, the favourite won 44% of the time. The settings were tuned on
-          2014 to 2021.
+          Across those 275 races the model&apos;s favourite after qualifying won 59% of the time. Always picking the pole-sitter would have
+          won 55%, so at naming the winner the model is only a little better than pole position. What it adds is how likely each result is, for
+          the whole field. Before qualifying, when the grid is only estimated, the favourite won 43% of the time. The settings were tuned on
+          2014 to 2023 only; 2024 to 2026 were kept back as a final test, where the model also beat a simple forecast built from grid
+          position alone.
         </p>
         <p>
           Model 1.0.0 was scored on a wrong starting grid, because qualifying positions were missing from its data. Its published scores
-          were replaced when that was fixed in 1.1.0.
+          were replaced when that was fixed in 1.1.0. Before 1.2.0, a brand-new team started far above the rest of the field, which made
+          Cadillac&apos;s drivers favourites from the back of the grid at their first race in 2026.
         </p>
         <Backtests />
       </Section>
@@ -151,8 +153,8 @@ export default function MethodologyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li>The backtest uses a rain probability of 0 for every race, because no historical weather forecasts are recorded. Wet-race behaviour is untested against history.</li>
           <li>
-            Quality varies by season: the win Brier score ranges from 0.018 in 2023 to 0.036 in 2017. Giving every driver the same chance
-            would score about 0.047. In 2025 and 2026 the pole-sitter won more often than the model&apos;s favourite.
+            Quality varies by season: the win Brier score ranges from 0.014 in 2023 to 0.034 in 2017. Giving every driver the same chance
+            would score about 0.047. In 2025 and 2026 the pole-sitter still won more often than the model&apos;s favourite.
           </li>
           <li>Round 1 predictions made before qualifying use last season&apos;s entry list. New teams and line-up changes appear only once qualifying results are in.</li>
           <li>The starting grid is the qualifying order, so grid penalties are not included.</li>

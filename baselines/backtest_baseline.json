@@ -1,23 +1,23 @@
 {
-  "model_version": "1.1.0",
+  "model_version": "1.2.0",
   "groups": {
     "normal": {
-      "brier_win": 0.03064999505980239,
-      "brier_podium": 0.06659385452418096,
-      "log_loss_win": 0.10290629352061657,
-      "rank_corr": 0.7993968066477174,
+      "brier_win": 0.02836873751950078,
+      "brier_podium": 0.06465258814352574,
+      "log_loss_win": 0.09768856522367472,
+      "rank_corr": 0.7997282823826284,
       "n_races": 191
     },
     "reset": {
-      "brier_win": 0.03219782798165138,
-      "brier_podium": 0.06955736123853211,
-      "log_loss_win": 0.10597820170503891,
-      "rank_corr": 0.8141024530288131,
+      "brier_win": 0.03053740166284404,
+      "brier_podium": 0.06768787069954128,
+      "log_loss_win": 0.10062575584753233,
+      "rank_corr": 0.8218540713426825,
       "n_races": 84
     }
   },
   "rank_corr_floor": {
-    "normal": 0.7794,
-    "reset": 0.7941
+    "normal": 0.7797,
+    "reset": 0.8019
   }
 }

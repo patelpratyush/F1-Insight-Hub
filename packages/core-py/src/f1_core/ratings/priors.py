@@ -37,7 +37,7 @@ class Ratings:
 @dataclass(frozen=True)
 class RatingParams:
     k: float = 0.9  # update step per race (logistic scale: 1.0 mu ~ 73% head-to-head)
-    team_share: float = 0.6  # share of each pairwise update credited to the team (car)
+    team_share: float = 0.5  # share of each pairwise update credited to the team (car)
     sigma_new: float = 1.0  # uncertainty of an unseen driver or team
     sigma_floor: float = 0.25
     sigma_decay: float = 0.97  # per observed race
@@ -46,7 +46,7 @@ class RatingParams:
     rookie_races: int = 3  # driver mu fully trusted from this many races, shrunk before
     team_regression_normal: float = 0.35
     team_regression_reset: float = 0.95
-    driver_regression_normal: float = 0.35
+    driver_regression_normal: float = 0.2
     driver_regression_reset: float = 0.2
     reset_k_boost: float = 2.0
     reset_boost_rounds: int = 4
