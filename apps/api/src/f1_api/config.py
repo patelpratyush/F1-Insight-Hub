@@ -20,7 +20,8 @@ class Settings(BaseSettings):
     # Empty = off. Only use a pattern whose host part only you can create.
     cors_origin_regex: str = ""
     sentry_dsn: str = ""
-    # X-Forwarded-For entries appended by our proxies. Railway sends "<client>, <edge>" = 2.
+    # X-Forwarded-For entries appended by our proxies. Railway sends "<client>, <edge>" = 2;
+    # Vercel replaces the header with the client alone = 1.
     trusted_proxy_hops: int = 0
     # Shared with the web server: when set, X-F1-Client-IP is trusted on requests that carry
     # this value in X-F1-Proxy-Secret. Empty = off (rate limits use the socket/forwarded IP).

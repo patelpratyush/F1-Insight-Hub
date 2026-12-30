@@ -7,6 +7,9 @@ import { raceDay } from "@/lib/format";
 import { keepLastGood } from "@/lib/last-good";
 import { upcomingRace } from "@/lib/next-race";
 
+/** Said here too: a page built while the API is down makes no cached request to take it from, and would never refresh. */
+export const revalidate = 60;
+
 export const metadata: Metadata = { title: "Predictions" };
 
 export default async function PredictionsPage() {

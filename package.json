@@ -21,6 +21,7 @@
   },
   "pnpm": {
     "overrides": {
+      "cross-spawn": "^7.1.1",
       "drizzle-orm": ">=0.45.2",
       "vite": "^6.4.4"
     }

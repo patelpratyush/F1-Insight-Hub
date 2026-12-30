@@ -33,6 +33,9 @@ for (const path of ["/", "/predictions", "/methodology", "/garage", "/strategy"]
   test(`${path} opens`, async ({ page }) => {
     const response = await page.goto(path);
     expect(response!.status()).toBe(200);
+    // A page put together during an outage has to look for the API again, not stay as it is until the next deployment.
+    const kept = /s-maxage=(\d+)/.exec((await response!.headerValue("cache-control")) ?? "")?.[1];
+    expect(Number(kept ?? 0)).toBeLessThanOrEqual(60);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText("This page didn't load")).toHaveCount(0);
   });

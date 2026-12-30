@@ -11,6 +11,9 @@ import { keepLastGood } from "@/lib/last-good";
 import { isAhead, pickNextRace } from "@/lib/next-race";
 import { teamColors } from "@/lib/team-colors";
 
+/** Said here too: a page built while the API is down makes no cached request to take it from, and would never refresh. */
+export const revalidate = 60;
+
 /** The most recent race that has been run, preferring one whose laps can be replayed. */
 async function latestRace(races: RaceSummary[], now: Date): Promise<Featured | null> {
   const run = races.filter((r) => new Date(`${r.race_date}T23:59:59Z`) <= now).sort((a, b) => b.round - a.round);
