@@ -54,6 +54,7 @@ class _Channels:
     pos_t: np.ndarray
     x: np.ndarray
     y: np.ndarray
+    z: np.ndarray
 
 
 class OpenF1Session:
@@ -109,6 +110,7 @@ class OpenF1Session:
             x=np.interp(t, ch.pos_t, ch.x) if has_pos else np.zeros(len(t)),
             y=np.interp(t, ch.pos_t, ch.y) if has_pos else np.zeros(len(t)),
             lap_time_ms=lap.lap_time_ms if lap else None,
+            z=np.interp(t, ch.pos_t, ch.z) if has_pos else None,
         )
 
 
@@ -129,6 +131,7 @@ def _channels(car: list[dict[str, Any]], pos: list[dict[str, Any]]) -> _Channels
         pos_t=np.array([_ts(r["date"]).timestamp() for r in pos], dtype=np.float64),
         x=_num(pos, "x"),
         y=_num(pos, "y"),
+        z=_num(pos, "z"),
     )
 
 

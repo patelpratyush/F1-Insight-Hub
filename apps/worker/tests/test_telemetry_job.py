@@ -1,6 +1,7 @@
 import importlib.util
 import io
 import uuid
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from types import ModuleType
@@ -8,7 +9,7 @@ from types import ModuleType
 import numpy as np
 import pyarrow.parquet as pq
 import pytest
-from f1_core.telemetry.resample import RawLap
+from f1_core.telemetry.resample import RawLap, resample_lap
 from f1_core.telemetry.sectors import LapSummary
 from f1_db.models import (
     Driver,
@@ -25,6 +26,7 @@ from f1_worker.jobs.telemetry import (
     COLUMNS,
     process_session_telemetry,
     sessions_needing_telemetry,
+    to_parquet,
 )
 from f1_worker.sources.openf1_telemetry import UnsupportedSessionError
 from sqlalchemy import func, select, text
@@ -160,7 +162,7 @@ async def test_processes_valid_laps_and_skips_invalid(
         session_factory, store, FakeLoader(FakeSessionData(VALID_THREE, TEL)), race_session_id
     )
     assert n == 1
-    key = f"telemetry/{YEAR}/5/R/max_verstappen/1.parquet"
+    key = f"telemetry/{YEAR}/5/R/max_verstappen/1.v2.parquet"
     assert list(store.objects) == [key]
     table = pq.read_table(io.BytesIO(store.objects[key]))
     assert table.column_names == list(COLUMNS) and table.num_rows == 500
@@ -170,6 +172,13 @@ async def test_processes_valid_laps_and_skips_invalid(
     assert (idx.lap_number, idx.object_key, idx.points, idx.quality) == (1, key, 500, "good")
     assert laps == 3  # every lap is recorded, valid or not
     assert (await _status(session_factory, race_session_id)).status == "ready"
+
+
+def test_elevation_is_stored_when_the_source_has_it() -> None:
+    raw = replace(make_raw(), z=np.linspace(0, 50, 900))
+    table = pq.read_table(io.BytesIO(to_parquet(resample_lap(raw, 500))))
+    assert table.column_names == [*COLUMNS, "z"]
+    assert table.column("z").to_pylist()[-1] == pytest.approx(50)
 
 
 async def test_rerun_does_not_rewrite_existing_objects(

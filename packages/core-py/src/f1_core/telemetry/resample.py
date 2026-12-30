@@ -24,6 +24,7 @@ class RawLap:
     x: F
     y: F
     lap_time_ms: int | None
+    z: F | None = None  # elevation, where the source has it
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,7 @@ class ResampledLap:
     y: F
     lap_time_ms: int | None
     quality: Quality
+    z: F | None = None
 
 
 def resample_lap(raw: RawLap, n_points: int = 500) -> ResampledLap:
@@ -84,4 +86,5 @@ def resample_lap(raw: RawLap, n_points: int = 500) -> ResampledLap:
         y=lerp(raw.y),
         lap_time_ms=raw.lap_time_ms,
         quality="degraded" if degraded else "good",
+        z=None if raw.z is None else lerp(raw.z),
     )

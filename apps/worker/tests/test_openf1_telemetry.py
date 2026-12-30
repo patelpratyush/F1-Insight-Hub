@@ -77,7 +77,7 @@ CAR = [
     }
     for s in range(0, 380, 5)
 ]
-POS = [{"date": iso(s), "x": float(s), "y": float(-s), "z": 0} for s in range(0, 380, 10)]
+POS = [{"date": iso(s), "x": float(s), "y": float(-s), "z": s / 10} for s in range(0, 380, 10)]
 
 
 def mock_session(**over: Any) -> None:
@@ -124,6 +124,8 @@ async def test_lap_telemetry_slices_the_lap_and_interpolates_position() -> None:
     assert raw.t_s[0] == 0.0 and raw.t_s[-1] == 90.0 and len(raw.t_s) == 19
     assert raw.speed_kph[0] == 300.0 and raw.brake.sum() == 1 and raw.gear.dtype == np.int64
     np.testing.assert_allclose(raw.x, np.arange(100, 191, 5, dtype=float))
+    assert raw.z is not None
+    np.testing.assert_allclose(raw.z, raw.x / 10)
     assert raw.lap_time_ms == 90000
     assert data.lap_telemetry("16", 1) is None  # no lap window
     assert data.lap_telemetry("1", 99) is None

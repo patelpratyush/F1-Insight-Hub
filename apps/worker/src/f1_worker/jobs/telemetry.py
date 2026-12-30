@@ -31,6 +31,9 @@ from f1_worker.sources.openf1_telemetry import FIRST_TELEMETRY_YEAR, SessionData
 
 COLUMNS = ("distance_m", "time_s", "speed_kph", "throttle_pct", "brake", "gear", "rpm", "x", "y")
 POINTS = 500
+# Objects are immutable, so a change to their contents needs a new suffix: v2 added `z`. The api
+# reads both, and the index row says which file a lap has.
+KEY_SUFFIX = "v2.parquet"
 SOURCE = "openf1"
 TELEMETRY_TYPES = ("R", "Q", "SPRINT", "SQ")
 
@@ -50,7 +53,8 @@ class Loader(Protocol):
 
 
 def to_parquet(lap: ResampledLap) -> bytes:
-    table = pa.table({c: getattr(lap, c) for c in COLUMNS})
+    columns = COLUMNS if lap.z is None else (*COLUMNS, "z")
+    table = pa.table({c: getattr(lap, c) for c in columns})
     buf = io.BytesIO()
     pq.write_table(table, buf, compression="zstd")
     return buf.getvalue()
@@ -126,7 +130,7 @@ async def process_session_telemetry(
             if raw is None:
                 continue
             resampled = resample_lap(raw, POINTS)
-            key = f"telemetry/{year}/{rnd}/{rs.type}/{refs[did]}/{lap.lap_number}.parquet"
+            key = f"telemetry/{year}/{rnd}/{rs.type}/{refs[did]}/{lap.lap_number}.{KEY_SUFFIX}"
             if not await store.aexists(key):  # immutable: write only missing keys
                 await store.aput_bytes(key, to_parquet(resampled), "application/vnd.apache.parquet")
             index_rows.append(
