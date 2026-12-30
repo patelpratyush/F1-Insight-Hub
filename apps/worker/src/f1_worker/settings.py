@@ -9,6 +9,7 @@ from arq.connections import RedisSettings
 from arq.cron import CronJob
 from f1_db.session import make_engine, make_session_factory
 from f1_db.storage import ObjectStore
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from f1_worker.delivery.email_resend import ResendEmailSender
@@ -43,6 +44,7 @@ class Config(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     database_url: str = "postgresql+asyncpg://f1:f1@localhost:5432/f1"
     redis_url: str = "redis://localhost:6379/0"
+
     environment: str = "development"
     sentry_dsn: str = ""
     # OpenF1 free tier allows 30 requests/min; one poll hits 7 endpoints.
@@ -67,6 +69,11 @@ class Config(BaseSettings):
     notify_predictions_enabled: bool = False
     # Daily pg_dump to object storage; also needs the S3 settings above (cost-free default: off).
     backup_enabled: bool = False
+
+    @field_validator("redis_url")
+    @classmethod
+    def _off_is_empty(cls, value: str) -> str:
+        return "" if value.strip().lower() == "off" else value  # as on the api
 
 
 async def standings_task(ctx: dict[str, Any]) -> int:

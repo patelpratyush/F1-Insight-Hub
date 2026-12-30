@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,7 +11,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://f1:f1@localhost:5432/f1"
     # Connections kept open per process. Serverless runs many small processes: use 1 or 2 there.
     db_pool_size: int = 10
-    # Empty = no Redis: caches, locks and rate limits live in this process and live timing is off.
+    # "off" or empty = no Redis: caches, locks and rate limits live in this process, and live
+    # timing is off.
     redis_url: str = "redis://localhost:6379/0"
     auth_issuer: str = "http://localhost:3000"
     auth_jwks_url: str = "http://localhost:3000/api/auth/jwks"
@@ -45,6 +46,12 @@ class Settings(BaseSettings):
     push_extra_hosts: list[str] = Field(default_factory=list)
     # Seconds public, non-personal GET responses are served from Redis. 0 = off.
     response_cache_ttl: int = 30
+
+    @field_validator("redis_url")
+    @classmethod
+    def _off_is_empty(cls, value: str) -> str:
+        # Some hosting dashboards refuse to store an empty value.
+        return "" if value.strip().lower() == "off" else value
 
 
 @lru_cache

@@ -3,6 +3,7 @@
     uv run python -m f1_worker.run_once                         # everything that is due
     uv run python -m f1_worker.run_once --only standings,news   # these, due or not
     uv run python -m f1_worker.run_once --reprocess outdated --season 2025 --rounds 1-3
+    uv run python -m f1_worker.run_once --reprocess season --season 2025  # all of it
     uv run python -m f1_worker.run_once --dry-run               # say what is due, change nothing
 
 What is due is worked out from the database, never from the clock alone, so a run that comes late,
@@ -34,6 +35,7 @@ from f1_db.models import (
     Race,
     RaceSession,
     Season,
+    SessionResult,
     Stint,
     TelemetryIndex,
     TelemetryStatus,
@@ -44,9 +46,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from f1_worker import settings
 from f1_worker.jobs.backup import redact
+from f1_worker.jobs.calendar import ingest_calendar
+from f1_worker.jobs.constructors import ingest_constructor_standings
 from f1_worker.jobs.fantasy_scoring import tick_fantasy
 from f1_worker.jobs.live_flush import flush_live_session
-from f1_worker.jobs.predictions import next_race_id
+from f1_worker.jobs.predictions import create_prediction_run, next_race_id
+from f1_worker.jobs.ratings import rebuild_ratings
+from f1_worker.jobs.results import ingest_results
+from f1_worker.jobs.standings import ingest_driver_standings
 from f1_worker.jobs.telemetry import KEY_SUFFIX, TELEMETRY_TYPES, sessions_needing_telemetry
 from f1_worker.resilience import CircuitOpenError
 from f1_worker.runs import record_run
@@ -317,6 +324,48 @@ async def run_purge(ctx: Ctx) -> int:
     return run.rows
 
 
+async def only_when_asked(_ctx: Ctx, _now: datetime) -> str | None:
+    return None
+
+
+async def run_season(ctx: Ctx) -> int:
+    """A whole season from Jolpica into a database that hasn't got it: the other jobs only follow
+    the current year. Rounds that have race results are left alone, so asking again picks up where
+    a run stopped, and predictions already made are never replaced."""
+    f: Factory = ctx["session_factory"]
+    year: int = ctx["season"]
+    await ingest_calendar(f, ctx["jolpica"], year)
+    await tick_sessions(ctx)
+    in_season = select(Season.id).where(Season.year == year).scalar_subquery()
+    raced = exists().where(SessionResult.race_id == Race.id, SessionResult.session_type == "R")
+    async with f() as s:
+        rounds = await s.scalars(
+            select(Race.round)
+            .where(Race.season_id == in_season, Race.race_date < utcnow().date(), ~raced)
+            .order_by(Race.round)
+        )
+        missing = list(rounds)
+    for rnd in missing:  # in order: which team a driver was with is worked out from it
+        await ingest_results(f, ctx["jolpica"], year, rnd)
+    await ingest_driver_standings(f, ctx["jolpica"], year)
+    await ingest_constructor_standings(f, ctx["jolpica"], year)
+    await rebuild_ratings(f, year)
+    async with f() as s:
+        races = await s.scalars(
+            select(Race.id)
+            .where(
+                Race.season_id == in_season,
+                raced,
+                ~exists().where(PredictionRun.race_id == Race.id),
+            )
+            .order_by(Race.round)
+        )
+        unpredicted = list(races)
+    for race_id in unpredicted:
+        await create_prediction_run(f, race_id)
+    return len(missing)
+
+
 DAILY = timedelta(hours=22)
 JOBS: tuple[Job, ...] = (
     Job("backup", 1800, backup_due, run_backup),  # before anything is changed
@@ -332,6 +381,7 @@ JOBS: tuple[Job, ...] = (
     Job("news", 180, older_than("news", timedelta(minutes=50)), settings.news_task),
     Job("notifications", 300, notify_due, run_notify),
     Job("account_purge", 300, older_than("account_purge_sweep", DAILY), run_purge),
+    Job("season", 3600, only_when_asked, run_season),
     Job("laps", 900, laps_due, run_laps),
     Job("telemetry", 3600, telemetry_due, run_telemetry),  # longest last
 )
@@ -509,7 +559,7 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     p.add_argument("--only", default="", help="comma-separated: " + ", ".join(j.name for j in JOBS))
     p.add_argument("--max-minutes", type=float, default=25)
-    p.add_argument("--reprocess", choices=("outdated", "failed", "laps"))
+    p.add_argument("--reprocess", choices=("outdated", "failed", "laps", "season"))
     p.add_argument("--season", type=int, default=datetime.now(UTC).year)
     p.add_argument("--rounds", default="1-30")
     p.add_argument("--dry-run", action="store_true")
@@ -535,7 +585,10 @@ async def main(argv: list[str] | None = None) -> int:
             if lease is None:
                 print("Another run is still going; leaving it to finish.")
                 return 0
-        if args.reprocess:
+        ctx["season"] = args.season
+        if args.reprocess == "season":
+            args.only = {"season"}
+        elif args.reprocess:
             ctx["reprocess"] = await sessions_to_reprocess(
                 f, args.reprocess, args.season, parse_rounds(args.rounds)
             )

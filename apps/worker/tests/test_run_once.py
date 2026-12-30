@@ -1,6 +1,7 @@
 import time
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -9,6 +10,7 @@ from f1_core.ids import uuid7
 from f1_db.base import utcnow
 from f1_db.models import (
     IngestionRun,
+    PredictionRun,
     Race,
     RaceSession,
     Season,
@@ -17,6 +19,7 @@ from f1_db.models import (
 )
 from f1_worker import run_once, settings
 from f1_worker.run_once import JOBS, Job, NoQueue, Outcome, attempt, run_due
+from f1_worker.sources.jolpica import ParsedRace, ParsedResult
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -303,6 +306,56 @@ async def test_finds_the_sessions_worth_fetching_again(
             select(TelemetryStatus.status).where(TelemetryStatus.race_session_id == sessions["old"])
         )
     assert status == "ready"
+
+
+class OneSeason:
+    """Jolpica with a season of three rounds, the last still to come."""
+
+    def __init__(self) -> None:
+        self.asked: list[int] = []
+
+    async def calendar(self, year: int) -> list[ParsedRace]:
+        when = [date(year, 3, 9), date(year, 3, 23), utcnow().date() + timedelta(days=30)]
+        return [
+            ParsedRace(n, f"GP {n}", f"c{n}", "C", "L", "X", 1.0, 1.0, d, {})
+            for n, d in enumerate(when, 1)
+        ]
+
+    async def results(self, _year: int, rnd: int, kind: str = "R") -> list[ParsedResult]:
+        if kind == "R":
+            self.asked.append(rnd)
+        return [
+            ParsedResult(kind, d, d[:3].upper(), "A", d, n, None, t, t, None, n, n, "Finished",
+                         Decimal(1), None)
+            for n, (d, t) in enumerate((("albon", "williams"), ("gasly", "alpine")), 1)
+        ]  # fmt: skip
+
+    async def qualifying(self, year: int, rnd: int) -> list[ParsedResult]:
+        return await self.results(year, rnd, "Q")
+
+    async def none(self, *_: int) -> list[Any]:
+        return []
+
+    sprint = driver_standings = constructor_standings = none
+
+
+async def test_a_past_season_is_fetched_whole_and_only_once(
+    ctx: dict[str, Any], session_factory: Factory
+) -> None:
+    async with session_factory() as s, s.begin():
+        await s.execute(text("truncate prediction_runs, races, seasons, circuits cascade"))
+    source = OneSeason()
+    ctx |= {"jolpica": source, "season": 2024}
+    [done] = await run_due(ctx, {"season"})
+    assert (done.status, done.detail) == ("ok", "2")
+    assert source.asked == [1, 2]  # in order, and not the race still to come
+    async with session_factory() as s:
+        runs = set(await s.scalars(select(PredictionRun.id)))
+    assert len(runs) == 2
+    await run_due(ctx, {"season"})
+    assert source.asked == [1, 2]
+    async with session_factory() as s:
+        assert set(await s.scalars(select(PredictionRun.id))) == runs  # none made again
 
 
 def test_arguments() -> None:
