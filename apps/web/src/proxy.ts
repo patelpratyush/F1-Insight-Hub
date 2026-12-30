@@ -10,7 +10,8 @@ function contentSecurityPolicy(): string {
     "default-src 'self'",
     "img-src 'self' data: https:",
     "style-src 'self' 'unsafe-inline'",
-    "script-src 'self' 'unsafe-inline'",
+    // wasm-unsafe-eval: the 3D models are meshopt-compressed and their decoder is WebAssembly. It allows no JS eval.
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
     `connect-src 'self' ${api}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
