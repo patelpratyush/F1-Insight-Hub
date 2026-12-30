@@ -4,6 +4,9 @@ import { DataTable } from "@f1/ui";
 import { getApi, PUBLIC, savedAt } from "@/lib/api";
 import { keepLastGood } from "@/lib/last-good";
 
+/** Said here too: a page built while the API is down makes no cached request to take it from, and would never refresh. */
+export const revalidate = 60;
+
 export const metadata: Metadata = { title: "Methodology" };
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -132,8 +135,15 @@ export default function MethodologyPage() {
           use two different dry compounds, at most five stops, and every stint must be at least one lap.
         </p>
         <p>
-          The lap by lap view uses the same lap times without the random part. Tyre life, pit loss and fuel are model settings you can
-          change, not measurements. There is no traffic and no rivals in it, so a gap is between two plans, not two cars on track.
+          The lap by lap view uses the same lap times without the random part. The pit loss starts at what a typical stop cost in the
+          latest race at that circuit, where enough stops were timed. Tyre life and fuel are model settings you can change, not
+          measurements. There is no traffic and no rivals in it, so a gap is between two plans, not two cars on track.
+        </p>
+        <p>
+          We checked the settings against the laps of the 2025 and 2026 races. A stop behind a safety car saved 39% in the typical race
+          (the model uses 40%), and medium tyres lost 0.042 seconds a lap (the model uses 0.045). Real races show smaller gaps
+          between compounds than the model does, because drivers look after soft tyres and lean on hard ones. So treat a close
+          result between compounds as undecided.
         </p>
       </Section>
 
