@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
-    "e2e:outage": "playwright test --config playwright.outage.config.ts"
+    "e2e:outage": "playwright test --config playwright.outage.config.ts",
+    "bench": "node scripts/benchmark.mjs"
   },
   "dependencies": {
     "@f1/contract": "workspace:*",

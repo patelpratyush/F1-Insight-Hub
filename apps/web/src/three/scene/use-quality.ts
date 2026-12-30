@@ -5,7 +5,7 @@ import { deviceHints, guessTier, nextTierDown, probeWebGL, QUALITY, readChoice, 
 
 let gpu: string | null | undefined;
 /** The probe makes a WebGL context, so it runs once per page load. */
-const gpuName = () => (gpu === undefined ? (gpu = probeWebGL()) : gpu);
+export const gpuName = () => (gpu === undefined ? (gpu = probeWebGL()) : gpu);
 
 export interface QualityState {
   /** null while unknown (server render), false when this browser can't draw WebGL2. */

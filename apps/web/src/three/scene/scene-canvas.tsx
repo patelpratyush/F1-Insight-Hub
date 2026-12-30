@@ -1,11 +1,15 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { NeutralToneMapping, PCFShadowMap, type WebGLRenderer } from "three";
 import { cn } from "@f1/ui";
+import { perfWanted } from "./diagnostics";
+import { FramePace } from "./frame-pace";
 import { FrameWatch } from "./quality";
 import { QualityContext, useQualityState } from "./use-quality";
+
+const never = () => () => {};
 
 class Boundary extends Component<{ onError: (e: Error) => void; children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
@@ -21,10 +25,11 @@ class Boundary extends Component<{ onError: (e: Error) => void; children: ReactN
 }
 
 function Watch({ onSlow }: { onSlow: () => void }) {
-  const watch = useRef<FrameWatch | null>(null);
-  useFrame((_, dt) => {
-    watch.current ??= new FrameWatch();
-    if (watch.current.sample(dt * 1000)) onSlow();
+  const watch = useRef<{ pace: FramePace; frames: FrameWatch } | null>(null);
+  useFrame(() => {
+    const { pace, frames } = (watch.current ??= { pace: new FramePace(), frames: new FrameWatch() });
+    const ms = pace.frame();
+    if (ms !== null && frames.sample(ms)) onSlow();
   });
   return null;
 }
@@ -36,15 +41,19 @@ function Redraw({ on }: { on: unknown }) {
 }
 
 /** Tells the page when real pixels are up: the first frame drawn after every asset has arrived. */
-function Arrived({ onArrive }: { onArrive: () => void }) {
+function Arrived({ since, onArrive }: { since: number; onArrive: () => void }) {
   const done = useRef(false);
   useFrame(() => {
     if (done.current) return;
     done.current = true;
+    performance.measure?.("f1:scene-ready", { start: since });
     onArrive();
   });
   return null;
 }
+
+const Probe = lazy(() => import("./diagnostics-panel").then((m) => ({ default: m.Probe })));
+const PerfPanel = lazy(() => import("./diagnostics-panel").then((m) => ({ default: m.PerfPanel })));
 
 type Problem = "unsupported" | "lost" | "failed";
 const MESSAGE: Record<Problem, string> = {
@@ -79,6 +88,8 @@ export function SceneCanvas({ label, animate, camera, className, fallback, expos
   const [ready, setReady] = useState(false);
   const [onScreen, setOnScreen] = useState(true);
   const [tabVisible, setTabVisible] = useState(true);
+  const [born] = useState(() => (typeof performance === "undefined" ? 0 : performance.now()));
+  const perf = useSyncExternalStore(never, perfWanted, () => false);
   const arrive = useCallback(() => setReady(true), []);
   const failed = useCallback((e: Error) => {
     console.error("3D scene failed", e);
@@ -148,10 +159,11 @@ export function SceneCanvas({ label, animate, camera, className, fallback, expos
                   <Boundary onError={failed}>
                     <Suspense fallback={null}>
                       {children}
-                      <Arrived onArrive={arrive} />
+                      <Arrived since={born} onArrive={arrive} />
                     </Suspense>
                   </Boundary>
-                  {animate ? <Watch onSlow={quality.slowDown} /> : null}
+                  <Watch onSlow={quality.slowDown} />
+                  {perf ? <Suspense fallback={null}><Probe label={label} /></Suspense> : null}
                   <Redraw on={awake} />
                 </QualityContext>
               </Canvas>
@@ -163,6 +175,7 @@ export function SceneCanvas({ label, animate, camera, className, fallback, expos
         </>
       ) : null}
       {shown ? null : overlay}
+      {perf && !shown ? <Suspense fallback={null}><PerfPanel label={label} /></Suspense> : null}
     </div>
   );
 }

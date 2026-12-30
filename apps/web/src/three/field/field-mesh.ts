@@ -100,6 +100,7 @@ export class FieldMesh {
     geometry.setAttribute("aExtra", this.extra);
     this.decal = decalAtlas(cars);
     this.mesh = new InstancedMesh(geometry, fieldMaterial(this.decal.texture, this.decal.rows), cars.length);
+    this.mesh.userData.cars = { count: cars.length, detail: "grid" };
     this.mesh.frustumCulled = false; // the cars move apart; the bounds don't follow
   }
 

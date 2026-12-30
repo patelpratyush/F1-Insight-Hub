@@ -64,6 +64,7 @@ export class CarInstance {
 
   constructor(template: CarTemplate, options: CarOptions) {
     this.root.name = "car";
+    this.root.userData.cars = { count: 1, detail: template.detail };
     this.materials = createCarMaterials(options.livery, options.number, options.code, options.compound);
     const opacity = options.opacity ?? 1;
     const dressed = new Map<string, Material>();

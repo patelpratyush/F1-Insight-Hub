@@ -42,6 +42,7 @@ export function loadCar(detail: ModelDetail): Promise<CarTemplate> {
   const hit = cache.get(detail);
   if (hit) return hit;
   const loading = (async (): Promise<CarTemplate> => {
+    const began = performance.now();
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(CAR_URL[detail]);
     gltf.scene.updateMatrixWorld(true);
     const parts = new Map<string, CarPart>();
@@ -67,6 +68,7 @@ export function loadCar(detail: ModelDetail): Promise<CarTemplate> {
       source.dispose();
     });
     if (parts.size === 0) throw new Error("The car model has no parts");
+    performance.measure?.("f1:car-model", { start: began });
     return { detail, parts: [...parts.values()] };
   })();
   cache.set(detail, loading);

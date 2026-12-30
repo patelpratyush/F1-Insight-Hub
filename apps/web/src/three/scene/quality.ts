@@ -102,7 +102,9 @@ export function probeWebGL(): string | null {
     const gl = document.createElement("canvas").getContext("webgl2");
     if (!gl) return null;
     const info = gl.getExtension("WEBGL_debug_renderer_info");
-    const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    let name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    // Safari calls every Mac's graphics "Apple GPU". Only Apple's own chips can read ASTC textures.
+    if (/^apple gpu$/i.test(name) && !gl.getExtension("WEBGL_compressed_texture_astc")) name = "Apple GPU without ASTC (Intel Mac)";
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     return name;
   } catch {
