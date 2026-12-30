@@ -2,7 +2,7 @@
 
     uv run python -m f1_worker.run_once                         # everything that is due
     uv run python -m f1_worker.run_once --only standings,news   # these, due or not
-    uv run python -m f1_worker.run_once --reprocess elevation --season 2025 --rounds 1-3
+    uv run python -m f1_worker.run_once --reprocess outdated --season 2025 --rounds 1-3
     uv run python -m f1_worker.run_once --dry-run               # say what is due, change nothing
 
 What is due is worked out from the database, never from the clock alone, so a run that comes late,
@@ -68,6 +68,7 @@ Ctx = dict[str, Any]
 LEASE = "scheduled_run"
 ATTEMPTS = 3
 RACE_WEEK = timedelta(days=4)  # after a race the standings can still be corrected
+OPENF1_GAP_S = 8.5  # four requests a session, thirty a minute
 LAPS_WINDOW = timedelta(days=60)
 TRANSIENT = (httpx.TransportError, httpx.HTTPStatusError, TimeoutError, OSError, DBAPIError)
 
@@ -178,10 +179,9 @@ async def laps_due(ctx: Ctx, now: datetime) -> str | None:
     return f"{n} session(s) without tyre stints" if n else None
 
 
-async def run_laps(ctx: Ctx) -> int:
-    now = utcnow()
+async def run_laps(ctx: Ctx, ids: list[uuid.UUID] | None = None) -> int:
     f: Factory = ctx["session_factory"]
-    ids = await sessions_needing_laps(f, now)
+    ids = ids or ctx.get("reprocess") or await sessions_needing_laps(f, utcnow())
     async with f() as s:
         rows = (
             await s.execute(
@@ -197,7 +197,14 @@ async def run_laps(ctx: Ctx) -> int:
                 rs.openf1_session_key, ends_at = match
                 rs.ends_at = ends_at or rs.ends_at
         await s.commit()
-    return sum([await flush_live_session(ctx, sid) for sid in ids])
+    total = 0
+    for n, sid in enumerate(ids):
+        if time.monotonic() > ctx["deadline"] - 60:
+            break
+        if n:
+            await asyncio.sleep(ctx.get("openf1_gap_s", OPENF1_GAP_S))
+        total += await flush_live_session(ctx, sid)
+    return total
 
 
 async def telemetry_due(ctx: Ctx, now: datetime) -> str | None:
@@ -215,6 +222,7 @@ async def run_telemetry(ctx: Ctx) -> int:
         if time.monotonic() > ctx["deadline"] - 300:
             break
         await settings.telemetry_task(ctx, sid)
+        await run_laps(ctx, [sid])  # stops and tyres have the same drivers
         done += 1
     while "reprocess" not in ctx and time.monotonic() < ctx["deadline"] - 300:
         ids = await sessions_needing_telemetry(ctx["session_factory"], limit=1)
@@ -424,24 +432,37 @@ async def run_due(
 async def sessions_to_reprocess(
     f: Factory, what: str, season: int, rounds: list[int]
 ) -> list[uuid.UUID]:
-    """elevation: ready sessions whose files are all from before heights were kept. They stay
-    readable throughout, and a run that stops half way is picked up by asking again.
-    failed: sessions whose processing gave up."""
-    current = TelemetryIndex.object_key.like(f"%.{KEY_SUFFIX}")
-    mine = TelemetryIndex.race_session_id == RaceSession.id
-    wanted = (
-        TelemetryStatus.status == "failed"
-        if what == "failed"
-        else (TelemetryStatus.status == "ready")
-        & exists().where(mine)
-        & ~exists().where(mine, current)
-    )
+    """outdated: ready sessions with files from before heights were kept, or from a past season
+    before laps were credited by its own entry list. They stay readable throughout, and asking
+    again picks up where a run stopped.
+    failed: sessions whose processing gave up.
+    laps: finished sessions without tyre stints, however long ago."""
+
+    def has(suffix: str) -> Any:
+        return exists().where(
+            TelemetryIndex.race_session_id == RaceSession.id,
+            TelemetryIndex.object_key.like(f"%.{suffix}"),
+        )
+
+    status = select(TelemetryStatus.status).where(TelemetryStatus.race_session_id == RaceSession.id)
+    newest = select(func.max(Season.year)).scalar_subquery()
+    if what == "failed":
+        wanted: Any = status.scalar_subquery() == "failed"
+    elif what == "outdated":
+        wanted = (
+            (status.scalar_subquery() == "ready")
+            & ~has(KEY_SUFFIX)
+            & ((Season.year < newest) | ~has("v2.parquet"))
+        )
+    else:
+        wanted = (RaceSession.status == "finished") & ~exists().where(
+            Stint.race_session_id == RaceSession.id
+        )
     async with f() as s:
         rows = await s.execute(
             select(RaceSession.id)
             .join(Race, Race.id == RaceSession.race_id)
             .join(Season, Season.id == Race.season_id)
-            .join(TelemetryStatus, TelemetryStatus.race_session_id == RaceSession.id)
             .where(
                 Season.year == season,
                 Race.round.in_(rounds),
@@ -488,7 +509,7 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     p.add_argument("--only", default="", help="comma-separated: " + ", ".join(j.name for j in JOBS))
     p.add_argument("--max-minutes", type=float, default=25)
-    p.add_argument("--reprocess", choices=("elevation", "failed"))
+    p.add_argument("--reprocess", choices=("outdated", "failed", "laps"))
     p.add_argument("--season", type=int, default=datetime.now(UTC).year)
     p.add_argument("--rounds", default="1-30")
     p.add_argument("--dry-run", action="store_true")
@@ -519,7 +540,7 @@ async def main(argv: list[str] | None = None) -> int:
                 f, args.reprocess, args.season, parse_rounds(args.rounds)
             )
             print(f"{len(ctx['reprocess'])} session(s) to reprocess")
-            args.only = {"telemetry"}
+            args.only = {"laps" if args.reprocess == "laps" else "telemetry"}
         outcomes = await run_due(ctx, args.only, args.dry_run)
         summary = report(outcomes, await freshness(f))
         print(summary)

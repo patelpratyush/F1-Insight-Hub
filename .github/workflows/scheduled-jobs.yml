@@ -15,9 +15,9 @@ on:
         description: "Jobs to run, due or not, e.g. standings,results (empty: whatever is due)"
         default: ""
       reprocess:
-        description: "Telemetry to process again"
+        description: "Sessions to fetch again (telemetry, or only laps, stops and tyres)"
         type: choice
-        options: ["no", "elevation", "failed"]
+        options: ["no", "outdated", "failed", "laps"]
         default: "no"
       season:
         description: "Season to reprocess"

@@ -11,6 +11,7 @@ from f1_db.models import (
     IngestionRun,
     Race,
     RaceSession,
+    Season,
     TelemetryIndex,
     TelemetryStatus,
 )
@@ -172,7 +173,7 @@ async def test_laps_are_fetched_once_openf1_can_match_the_session(
     ctx["openf1"] = OpenF1()
     assert await run_once.laps_due(ctx, utcnow()) == "1 session(s) without tyre stints"
     await run_once.run_laps(ctx)
-    assert OpenF1.asked == ["laps/77", "pit/77", "stints/77"]
+    assert OpenF1.asked == ["drivers/77", "laps/77", "pit/77", "stints/77"]
     async with f() as s:
         assert (await s.get_one(RaceSession, sid)).openf1_session_key == 77
 
@@ -251,7 +252,7 @@ async def test_a_slow_job_is_stopped_and_the_rest_still_run(
     assert "| a | **failed** | x/y | 0 |" in text_ and "| news | never |" in text_
 
 
-async def test_only_sessions_without_heights_are_reprocessed(
+async def test_finds_the_sessions_worth_fetching_again(
     ctx: dict[str, Any], seed_races: Any
 ) -> None:
     f = ctx["session_factory"]
@@ -281,9 +282,14 @@ async def test_only_sessions_without_heights_are_reprocessed(
                     )
                 )
     find = run_once.sessions_to_reprocess
-    assert await find(f, "elevation", 2025, [1, 2]) == [sessions["old"]]
-    assert await find(f, "elevation", 2025, [2]) == []
+    assert await find(f, "outdated", 2025, [1, 2]) == [sessions["old"]]
+    assert await find(f, "outdated", 2025, [2]) == []
     assert await find(f, "failed", 2025, [1, 2]) == [sessions["bad"]]
+    assert set(await find(f, "laps", 2025, [1, 2])) == set(sessions.values())
+    async with f() as s, s.begin():
+        s.add(Season(year=2026))
+    # Once 2025 is a past season its v2 files may name the wrong driver.
+    assert await find(f, "outdated", 2025, [1, 2]) == [sessions["old"], sessions["new"]]
 
     class Broken:
         async def load(self, *_: Any) -> Any:

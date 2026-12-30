@@ -22,18 +22,23 @@ from f1_db.models import (
     TelemetryIndex,
     TelemetryStatus,
 )
-from sqlalchemy import select
+from sqlalchemy import delete, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from f1_worker.jobs.live_flush import driver_ids_for_race
-from f1_worker.sources.openf1_telemetry import FIRST_TELEMETRY_YEAR, SessionData
+from f1_worker.jobs.entrants import drivers_by_number
+from f1_worker.sources.openf1_telemetry import (
+    FIRST_TELEMETRY_YEAR,
+    SessionData,
+    UnsupportedSessionError,
+)
 
 COLUMNS = ("distance_m", "time_s", "speed_kph", "throttle_pct", "brake", "gear", "rpm", "x", "y")
 POINTS = 500
-# Objects are immutable, so a change to their contents needs a new suffix: v2 added `z`. The api
-# reads both, and the index row says which file a lap has.
-KEY_SUFFIX = "v2.parquet"
+# Objects are immutable, so a change to their contents needs a new suffix. v2 added `z`; v3 credits
+# laps by the session's entry list (before, a number that changed hands could name the wrong driver
+# in past seasons). The api reads all of them: the index row says which file a lap has.
+KEY_SUFFIX = "v3.parquet"
 SOURCE = "openf1"
 TELEMETRY_TYPES = ("R", "Q", "SPRINT", "SQ")
 
@@ -96,12 +101,6 @@ async def process_session_telemetry(
             )
         ).one()
         rs, rnd, year = row
-        drivers = await driver_ids_for_race(s, rs.race_id)
-        refs = dict(
-            (await s.execute(select(Driver.id, Driver.ref).where(Driver.id.in_(drivers.values()))))
-            .tuples()
-            .all()
-        )
         # Reprocessing a session people can already read: it stays readable, whatever happens.
         known = await s.get(TelemetryStatus, race_session_id)
         ready = known is not None and known.status == "ready"
@@ -109,6 +108,12 @@ async def process_session_telemetry(
         await _set_status(session_factory, race_session_id, "processing")
     try:
         data = await loader.load(year, rnd, rs.type, rs.starts_at, rs.openf1_session_key)
+        async with session_factory() as s:
+            drivers = await drivers_by_number(s, rs.race_id, data.entries())
+            known_refs = select(Driver.id, Driver.ref).where(Driver.id.in_(drivers.values()))
+            refs = {did: ref for did, ref in (await s.execute(known_refs)).all()}
+        if not drivers:
+            raise UnsupportedSessionError("No entry list, so its laps can't be credited")
         laps: list[LapSummary] = await asyncio.to_thread(data.laps)
         index_rows: list[dict[str, Any]] = []
         lap_rows: list[dict[str, Any]] = []
@@ -148,6 +153,13 @@ async def process_session_telemetry(
                 }
             )
         async with session_factory() as s:
+            for model, rows in ((LapRecord, lap_rows), (TelemetryIndex, index_rows)):
+                # What this session no longer has: laps withdrawn, or once credited wrongly.
+                if kept := {(r["driver_id"], r["lap_number"]) for r in rows}:
+                    gone = tuple_(model.driver_id, model.lap_number).not_in(kept)
+                    await s.execute(
+                        delete(model).where(model.race_session_id == race_session_id, gone)
+                    )
             for r in lap_rows:
                 values = {k: v for k, v in r.items() if k not in ("driver_id", "lap_number")}
                 await s.execute(
