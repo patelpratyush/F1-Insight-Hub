@@ -1,6 +1,7 @@
 import uuid
 from typing import Literal
 
+from f1_core.strategy import Verdict
 from pydantic import BaseModel, Field
 
 from f1_api.schemas.ai import ExplanationSource, StrategyExplanation
@@ -90,15 +91,22 @@ class ComparisonOut(BaseModel):
     p10_s: float
     p90_s: float
     win_prob_vs_best: float = Field(
-        description="Share of simulations where this strategy is fastest of the set"
+        description="Share of simulations where this strategy is fastest; dead heats are shared"
     )
     delta_to_best_s: float
+    equivalent_to_best: bool = Field(
+        description="Too close to the quickest strategy for the model to separate them"
+    )
 
 
 class SimulationOut(BaseModel):
     id: uuid.UUID
     params_hash: str
     cached: bool
+    verdict: Verdict = Field(
+        description="Whether the first comparison really beats the second; insufficient_data when "
+        "there is nothing to compare it with"
+    )
     comparisons: list[ComparisonOut]
     explanation: StrategyExplanation
     explanation_source: ExplanationSource

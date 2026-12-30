@@ -275,7 +275,7 @@ export function StrategyBuilder({ apiBaseUrl, races = [] }: { apiBaseUrl: string
         {status.kind === "ready" && (
           <div className="grid gap-6 lg:grid-cols-2">
             <div className={panel}>
-              <ResultChart comparisons={status.result.comparisons} />
+              <ResultChart comparisons={status.result.comparisons} verdict={status.result.verdict} />
             </div>
             <ExplanationCard explanation={status.result.explanation} source={status.result.explanation_source} />
           </div>

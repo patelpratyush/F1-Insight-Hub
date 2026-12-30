@@ -162,6 +162,35 @@
         "title": "CircuitOut",
         "type": "object"
       },
+      "CircuitSettingOut": {
+        "description": "What kind of place it is, for choosing scenery. The scenery is generic, not a survey.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "permanent",
+              "street",
+              "hybrid"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "surroundings": {
+            "enum": [
+              "parkland",
+              "desert",
+              "urban"
+            ],
+            "title": "Surroundings",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "surroundings"
+        ],
+        "title": "CircuitSettingOut",
+        "type": "object"
+      },
       "CompareOut": {
         "properties": {
           "a": {
@@ -214,6 +243,11 @@
             "title": "Delta To Best S",
             "type": "number"
           },
+          "equivalent_to_best": {
+            "description": "Too close to the quickest strategy for the model to separate them",
+            "title": "Equivalent To Best",
+            "type": "boolean"
+          },
           "index": {
             "description": "Position of the strategy in the request",
             "title": "Index",
@@ -236,7 +270,7 @@
             "type": "number"
           },
           "win_prob_vs_best": {
-            "description": "Share of simulations where this strategy is fastest of the set",
+            "description": "Share of simulations where this strategy is fastest; dead heats are shared",
             "title": "Win Prob Vs Best",
             "type": "number"
           }
@@ -248,7 +282,8 @@
           "p10_s",
           "p90_s",
           "win_prob_vs_best",
-          "delta_to_best_s"
+          "delta_to_best_s",
+          "equivalent_to_best"
         ],
         "title": "ComparisonOut",
         "type": "object"
@@ -337,10 +372,18 @@
           "start_m": {
             "title": "Start M",
             "type": "number"
+          },
+          "turns": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Turns",
+            "type": "array"
           }
         },
         "required": [
           "numbers",
+          "turns",
           "apex_m",
           "start_m",
           "end_m",
@@ -3144,12 +3187,23 @@
           "params_hash": {
             "title": "Params Hash",
             "type": "string"
+          },
+          "verdict": {
+            "description": "Whether the first comparison really beats the second; insufficient_data when there is nothing to compare it with",
+            "enum": [
+              "faster",
+              "equivalent",
+              "insufficient_data"
+            ],
+            "title": "Verdict",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "params_hash",
           "cached",
+          "verdict",
           "comparisons",
           "explanation",
           "explanation_source"
@@ -3795,7 +3849,7 @@
         "type": "object"
       },
       "TrackCornerOut": {
-        "description": "Found from the line's curvature. `number` counts from the start line and is not the circuit's\nofficial turn number.",
+        "description": "Found from the line's curvature. `number` counts from the start line; `turns` holds the\ncircuit's own turn numbers, and is empty when they aren't known or this bend has none.",
         "properties": {
           "apex_m": {
             "title": "Apex M",
@@ -3828,10 +3882,18 @@
           "turn_deg": {
             "title": "Turn Deg",
             "type": "number"
+          },
+          "turns": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Turns",
+            "type": "array"
           }
         },
         "required": [
           "number",
+          "turns",
           "start_m",
           "apex_m",
           "end_m",
@@ -3917,6 +3979,16 @@
             "title": "Sectors M",
             "type": "array"
           },
+          "setting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CircuitSettingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "spread_m": {
             "title": "Spread M",
             "type": "number"
@@ -3924,6 +3996,13 @@
           "step_m": {
             "title": "Step M",
             "type": "number"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnOut"
+            },
+            "title": "Turns",
+            "type": "array"
           },
           "x": {
             "items": {
@@ -3961,6 +4040,8 @@
           "y",
           "z",
           "corners",
+          "turns",
+          "setting",
           "sectors_m",
           "laps_used",
           "spread_m"
@@ -3990,6 +4071,24 @@
           "y"
         ],
         "title": "TrackOut",
+        "type": "object"
+      },
+      "TurnOut": {
+        "properties": {
+          "at_m": {
+            "title": "At M",
+            "type": "number"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "at_m"
+        ],
+        "title": "TurnOut",
         "type": "object"
       },
       "TyreOut": {
@@ -4240,6 +4339,7 @@
     },
     "/readyz": {
       "get": {
+        "description": "ok, down, or off for a part this deployment doesn't use. Only \"down\" makes it unready.",
         "operationId": "readyz_readyz_get",
         "responses": {
           "200": {

@@ -17,6 +17,7 @@ from f1_core.strategy import (
     compare_strategies,
     default_tyre_models,
     validate_strategy,
+    verdict,
 )
 from f1_core.strategy.timeline import scale_wear, strategy_timeline
 from f1_core.tracks import RACE_LAPS, TRACK_PROFILES, track_profile
@@ -41,6 +42,7 @@ from f1_api.schemas.strategy import (
     TyreOut,
 )
 
+RESULT_VERSION = 2  # part of the cache key: 2 shares dead heats and adds the verdict
 MAX_SIMULATIONS = 60_000  # n x strategies per request (CPU bound)
 LOCK_TTL_S = 30  # an identical request in flight is awaited at most this long
 POLL_S = 0.05
@@ -79,10 +81,11 @@ class StrategySimulationService:
         strategies = _strategies(req)
 
         params = req.model_dump(mode="json") | {"seed": req.seed or 0}
-        # Fields added later stay out of the hash at their defaults, so older rows still match.
+        # Fields added later stay out of the hash at their defaults, so existing rows still match.
         for name in ("tyre_wear", "fuel_effect_s"):
             if params[name] == SimulateIn.model_fields[name].default:
                 del params[name]
+        params["result_version"] = RESULT_VERSION
         params_hash = hashlib.sha256(
             json.dumps(params, sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest()
@@ -139,6 +142,7 @@ class StrategySimulationService:
         }
         explanation, source = await self.explainer.explain(comparison, context)
         return {
+            "verdict": verdict(comparison, req.n),
             "comparisons": [
                 ComparisonOut(
                     index=c.index,
@@ -148,6 +152,7 @@ class StrategySimulationService:
                     p90_s=c.p90_s,
                     win_prob_vs_best=c.win_prob_vs_best,
                     delta_to_best_s=c.delta_to_best_s,
+                    equivalent_to_best=c.equivalent_to_best,
                 ).model_dump()
                 for c in comparison
             ],

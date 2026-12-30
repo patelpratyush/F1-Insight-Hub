@@ -28,7 +28,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Readyz */
+        /**
+         * Readyz
+         * @description ok, down, or off for a part this deployment doesn't use. Only "down" makes it unready.
+         */
         get: operations["readyz_readyz_get"];
         put?: never;
         post?: never;
@@ -964,6 +967,22 @@ export interface components {
             /** Ref */
             ref: string;
         };
+        /**
+         * CircuitSettingOut
+         * @description What kind of place it is, for choosing scenery. The scenery is generic, not a survey.
+         */
+        CircuitSettingOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "permanent" | "street" | "hybrid";
+            /**
+             * Surroundings
+             * @enum {string}
+             */
+            surroundings: "parkland" | "desert" | "urban";
+        };
         /** CompareOut */
         CompareOut: {
             a: components["schemas"]["ChannelsOut"];
@@ -985,6 +1004,11 @@ export interface components {
             /** Delta To Best S */
             delta_to_best_s: number;
             /**
+             * Equivalent To Best
+             * @description Too close to the quickest strategy for the model to separate them
+             */
+            equivalent_to_best: boolean;
+            /**
              * Index
              * @description Position of the strategy in the request
              */
@@ -999,7 +1023,7 @@ export interface components {
             p90_s: number;
             /**
              * Win Prob Vs Best
-             * @description Share of simulations where this strategy is fastest of the set
+             * @description Share of simulations where this strategy is fastest; dead heats are shared
              */
             win_prob_vs_best: number;
         };
@@ -1040,6 +1064,8 @@ export interface components {
             reliable: boolean;
             /** Start M */
             start_m: number;
+            /** Turns */
+            turns: number[];
         };
         /** CornerLapOut */
         CornerLapOut: {
@@ -2002,6 +2028,12 @@ export interface components {
             id: string;
             /** Params Hash */
             params_hash: string;
+            /**
+             * Verdict
+             * @description Whether the first comparison really beats the second; insufficient_data when there is nothing to compare it with
+             * @enum {string}
+             */
+            verdict: "faster" | "equivalent" | "insufficient_data";
         };
         /** SkippedFavorite */
         SkippedFavorite: {
@@ -2239,8 +2271,8 @@ export interface components {
         };
         /**
          * TrackCornerOut
-         * @description Found from the line's curvature. `number` counts from the start line and is not the circuit's
-         *     official turn number.
+         * @description Found from the line's curvature. `number` counts from the start line; `turns` holds the
+         *     circuit's own turn numbers, and is empty when they aren't known or this bend has none.
          */
         TrackCornerOut: {
             /** Apex M */
@@ -2260,6 +2292,8 @@ export interface components {
             start_m: number;
             /** Turn Deg */
             turn_deg: number;
+            /** Turns */
+            turns: number[];
         };
         /**
          * TrackDefaultsOut
@@ -2298,10 +2332,13 @@ export interface components {
             length_m: number;
             /** Sectors M */
             sectors_m: number[];
+            setting: components["schemas"]["CircuitSettingOut"] | null;
             /** Spread M */
             spread_m: number;
             /** Step M */
             step_m: number;
+            /** Turns */
+            turns: components["schemas"]["TurnOut"][];
             /** X */
             x: number[];
             /** Y */
@@ -2315,6 +2352,13 @@ export interface components {
             x: number[];
             /** Y */
             y: number[];
+        };
+        /** TurnOut */
+        TurnOut: {
+            /** At M */
+            at_m: number;
+            /** Number */
+            number: number;
         };
         /** TyreOut */
         TyreOut: {

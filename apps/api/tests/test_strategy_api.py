@@ -161,8 +161,8 @@ async def test_new_assumptions_at_their_defaults_keep_the_old_cache_key(
     same = (await client.post(URL, json=body(tyre_wear=1.0, fuel_effect_s=0.03))).json()
     other = (await client.post(URL, json=body(tyre_wear=1.5))).json()
     assert same["id"] == old["id"] and other["id"] != old["id"]
-    # The key an earlier release gave this request.
-    params = {**body(), "season": None, "round": None}
+    # The key of this request before those two fields existed.
+    params = {**body(), "result_version": strategy_service.RESULT_VERSION}
     key = json.dumps(params, sort_keys=True, separators=(",", ":")).encode()
     assert old["params_hash"] == hashlib.sha256(key).hexdigest()
 
@@ -175,3 +175,19 @@ async def test_track_defaults(client: AsyncClient, pg_url: str) -> None:
     assert data["race_name"] and data["known"] is False and data["laps"] is None
     assert data["deg_severity"] == 0.5
     assert (await client.get(f"/v1/strategy/tracks/{YEAR}/39")).status_code == 404
+
+
+async def test_equal_strategies_have_no_winner(client: AsyncClient) -> None:
+    one = st("Plan A", ("MEDIUM", 27), ("HARD", 30))
+    data = (await client.post(URL, json=body(strategies=[one, {**one, "name": "Plan B"}]))).json()
+    assert data["verdict"] == "equivalent"
+    assert [c["win_prob_vs_best"] for c in data["comparisons"]] == [0.5, 0.5]
+    assert all(c["equivalent_to_best"] for c in data["comparisons"])
+    text = json.dumps(data["explanation"])
+    assert "Strategy 1 and Strategy 2 are equally quick" in text and "is fastest" not in text
+
+
+async def test_verdict_names_a_winner_only_when_there_is_one(client: AsyncClient) -> None:
+    assert (await client.post(URL, json=body())).json()["verdict"] == "faster"
+    alone = body(strategies=body()["strategies"][:1])
+    assert (await client.post(URL, json=alone)).json()["verdict"] == "insufficient_data"
