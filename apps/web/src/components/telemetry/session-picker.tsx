@@ -95,7 +95,6 @@ export function SessionPicker({
   );
 }
 
-export const FIRST_TELEMETRY_SEASON = 2023;
 
 /** A calm empty state for "telemetry is switched off" (api 503) or "none for this session". */
 export function TelemetryUnavailable({ title, detail }: { title: string; detail: string }) {

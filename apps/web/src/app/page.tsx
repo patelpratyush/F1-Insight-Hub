@@ -8,7 +8,7 @@ import type { Featured } from "@/components/home/home-sections";
 import { getApi, PUBLIC, savedAt } from "@/lib/api";
 import { seasonStats, towerRows } from "@/lib/home";
 import { keepLastGood } from "@/lib/last-good";
-import { isAhead, pickNextRace } from "@/lib/next-race";
+import { isAhead, notStarted, pickNextRace } from "@/lib/next-race";
 import { teamColors } from "@/lib/team-colors";
 
 /** Said here too: a page built while the API is down makes no cached request to take it from, and would never refresh. */
@@ -44,9 +44,13 @@ export default async function Home() {
   const next = pickNextRace(races, now);
   const complete = races.length > 0 && !races.some((r) => r.sessions.some((s) => s.status === "live" || isAhead(s, now)));
   const [leader, second] = standings;
+  // Until the first race of a new season the table, and the last race to look back at, are the old season's.
+  const waiting = leader !== undefined && races[0] !== undefined && races[0].season > leader.season && notStarted(races, now);
+  const over = complete || waiting;
+  const raced = waiting ? ((await api.GET("/v1/calendar", { params: { query: { season: leader.season } }, ...PUBLIC }).catch(none)).data ?? []) : races;
   const down = !calendar.data && !drivers.data && !teams.data;
   keepLastGood(down || savedAt() !== null);
-  const latest = await latestRace(races, now);
+  const latest = await latestRace(raced, now);
 
   return (
     <div className="flex flex-col gap-8 md:gap-10">
@@ -58,10 +62,10 @@ export default async function Home() {
             leader={leader}
             gap={leader.points - (second?.points ?? leader.points)}
             rival={second ? second.driver.family_name : null}
-            complete={complete}
+            complete={over}
             color={colors[leader.team.ref] ?? "#8B909C"}
           />
-          <TimingTower rows={towerRows(standings, colors, 10)} title={complete ? "Final drivers' standings" : "Drivers' standings"} total={standings.length} />
+          <TimingTower rows={towerRows(standings, colors, 10)} title={over ? "Final drivers' standings" : "Drivers' standings"} total={standings.length} />
         </section>
       ) : (
         <h1 className="display text-6xl md:text-8xl">Insight Hub</h1>

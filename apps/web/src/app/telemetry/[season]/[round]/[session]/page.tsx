@@ -5,7 +5,8 @@ import type { TelemetryLap } from "@f1/contract";
 import { SavedNotice } from "@/components/saved-notice";
 import { isOutage, NOT_SAVED } from "@/lib/saved-data";
 import { CompareCharts, CompareState, ProcessingState } from "@/components/telemetry/compare-state";
-import { FIRST_TELEMETRY_SEASON, SESSION_LABELS, TelemetryUnavailable } from "@/components/telemetry/session-picker";
+import { FIRST_TELEMETRY_SEASON } from "@/lib/lap-sessions";
+import { SESSION_LABELS, TelemetryUnavailable } from "@/components/telemetry/session-picker";
 import { getApi, PUBLIC } from "@/lib/api";
 import { buildCompare, parseCompare, type LapRef } from "@/lib/compare-url";
 
