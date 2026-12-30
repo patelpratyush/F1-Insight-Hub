@@ -147,7 +147,7 @@ async def tick_sessions(ctx: dict[str, Any], now: datetime | None = None) -> int
                 live_keys.append(rs.openf1_session_key)
         await s.commit()
     arq = ctx["redis"]
-    for key in live_keys:  # job id keeps one poller per session
+    for key in live_keys if ctx.get("live_polling", True) else []:  # one poller per session
         await arq.enqueue_job("poll_live_session", key, _job_id=f"live:{key}")
     for sid in finished:
         await arq.enqueue_job(

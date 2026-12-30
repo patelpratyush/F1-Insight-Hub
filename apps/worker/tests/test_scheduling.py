@@ -105,6 +105,26 @@ async def race_id(session_factory: async_sessionmaker[AsyncSession]) -> uuid.UUI
         return race.id
 
 
+async def test_tick_queues_no_live_poll_when_live_polling_is_off(
+    session_factory: async_sessionmaker[AsyncSession], race_id: uuid.UUID
+) -> None:
+    session = {
+        "session_key": 9693,
+        "session_name": "Race",
+        "year": 2025,
+        "date_start": "2025-03-16T04:03:00+00:00",
+        "date_end": "2025-03-16T05:45:00+00:00",
+    }
+    arq = FakeArq()
+    ctx = {"session_factory": session_factory, "redis": arq, "openf1": FakeOpenF1([session]),
+           "live_polling": False}  # fmt: skip
+    await tick_sessions(ctx, now=NOW)
+    async with session_factory() as s:
+        r = (await s.execute(select(RaceSession).where(RaceSession.type == "R"))).scalar_one()
+    assert r.status == "live"  # statuses still advance
+    assert arq.jobs == []
+
+
 async def test_tick_marks_live_resolves_key_and_enqueues_poll(
     session_factory: async_sessionmaker[AsyncSession], race_id: uuid.UUID
 ) -> None:

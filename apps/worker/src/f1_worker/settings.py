@@ -47,6 +47,9 @@ class Config(BaseSettings):
     sentry_dsn: str = ""
     # OpenF1 free tier allows 30 requests/min; one poll hits 7 endpoints.
     openf1_poll_seconds: float = 15.0
+    # Off where the worker only runs in short bursts (run_due on a schedule): a live poll
+    # lasts the whole session. Live timing also needs OpenF1's paid tier.
+    live_polling: bool = True
     # Telemetry object storage (S3-compatible). Empty bucket = telemetry disabled (cost-free).
     s3_endpoint: str = ""
     s3_access_key: str = ""
@@ -225,6 +228,7 @@ async def on_startup(ctx: dict[str, Any]) -> None:
         else None
     )
     ctx["openf1_poll_seconds"] = cfg.openf1_poll_seconds
+    ctx["live_polling"] = cfg.live_polling
 
 
 async def on_shutdown(ctx: dict[str, Any]) -> None:
