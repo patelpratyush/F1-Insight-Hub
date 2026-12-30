@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { FreshnessLabel } from "@/components/freshness-label";
-import { ConstructorBars } from "@/components/home/home-sections";
+import { ConstructorBars, ServiceDown } from "@/components/home/home-sections";
 import { SeasonNote } from "@/components/season-note";
 import { StandingsTable } from "@/components/standings-table";
 import { getApi } from "@/lib/api";
@@ -17,9 +17,9 @@ export default async function StandingsPage({
   const query = requested !== null ? { season: requested } : {};
   const api = getApi(undefined, h);
   const [standings, constructors, fresh] = await Promise.all([
-    api.GET("/v1/standings/drivers", { params: { query } }),
+    api.GET("/v1/standings/drivers", { params: { query } }).catch(() => ({ data: undefined })),
     api.GET("/v1/standings/constructors", { params: { query } }).catch(() => ({ data: undefined })),
-    api.GET("/v1/meta/freshness", {}),
+    api.GET("/v1/meta/freshness", {}).catch(() => ({ data: undefined })),
   ]);
   const rows = standings.data ?? [];
   const teams = constructors.data ?? [];
@@ -37,7 +37,7 @@ export default async function StandingsPage({
       </header>
       <SeasonNote shownSeason={shown} requestedSeason={requested} currentYear={new Date().getUTCFullYear()} />
       <div className="grid items-start gap-6 md:gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <StandingsTable rows={rows} colors={colors} />
+        {standings.data ? <StandingsTable rows={rows} colors={colors} /> : <ServiceDown />}
         {teams.length > 0 ? <ConstructorBars rows={teams} colors={colors} /> : null}
       </div>
     </section>

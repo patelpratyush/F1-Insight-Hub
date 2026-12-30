@@ -11,8 +11,10 @@ const SECTIONS: Item[] = [
   { href: "/calendar", label: "Calendar" },
   { href: "/standings", label: "Standings" },
   { href: "/telemetry", label: "Telemetry" },
+  { href: "/replay", label: "Replay" },
   { href: "/predictions", label: "Predictions" },
   { href: "/strategy", label: "Strategy" },
+  { href: "/garage", label: "Garage" },
   { href: "/fantasy", label: "Fantasy", prefetch: false },
   { href: "/news", label: "News" },
 ];
@@ -39,9 +41,9 @@ export function SiteHeader() {
   const pathname = usePathname();
   return (
     <header className="border-b border-carbon-700 bg-carbon-900">
-      <div className="mx-auto flex min-h-14 max-w-7xl flex-wrap items-center gap-x-8 gap-y-2 px-5 md:min-h-16 md:px-8">
+      <div className="mx-auto flex min-h-14 max-w-7xl items-center gap-x-7 px-5 md:min-h-16 md:flex-wrap md:px-8 md:pt-3 xl:flex-nowrap xl:pt-0">
         <Wordmark />
-        <nav aria-label="Main" className="condensed hidden flex-wrap text-[17px] font-semibold md:flex">
+        <nav aria-label="Main" className="condensed order-last hidden w-full min-w-0 overflow-x-clip whitespace-nowrap text-[17px] font-semibold md:-mx-2.5 md:flex xl:order-none xl:mx-0 xl:w-auto">
           {SECTIONS.map((s) => {
             const current = isCurrent(pathname, s.href);
             return (
@@ -50,14 +52,14 @@ export function SiteHeader() {
                 href={s.href}
                 prefetch={s.prefetch ?? null}
                 aria-current={current ? "page" : undefined}
-                className={`border-b-[3px] px-3.5 pb-[17px] pt-5 hover:bg-carbon-800 ${current ? "border-timing-yellow text-carbon-50" : "border-transparent text-carbon-200"}`}
+                className={`border-b-[3px] px-2.5 pb-2.5 pt-3 xl:pb-[17px] xl:pt-5 hover:bg-carbon-800 ${current ? "border-timing-yellow text-carbon-50" : "border-transparent text-carbon-200"}`}
               >
                 {s.label}
               </Link>
             );
           })}
         </nav>
-        <div className="ml-auto hidden items-center gap-4 text-sm text-carbon-200 md:flex">
+        <div className="ml-auto hidden shrink-0 items-center gap-4 text-sm text-carbon-200 md:flex">
           {ACCOUNT.map((a) => (
             <Link key={a.href} href={a.href} prefetch={a.prefetch ?? null} className="hover:text-carbon-50">
               {a.label}

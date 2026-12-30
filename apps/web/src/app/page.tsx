@@ -1,11 +1,26 @@
 import { Suspense } from "react";
 import { AccountDeletedNotice } from "@/components/account-deleted-notice";
-import { ChampionHero, ConstructorBars, LatestNews, OffSeason, TimingTower } from "@/components/home/home-sections";
+import { ChampionHero, ConstructorBars, Explore, LatestNews, OffSeason, ServiceDown, TimingTower } from "@/components/home/home-sections";
 import { NextRaceCard } from "@/components/next-race-card";
+import type { RaceSummary } from "@f1/contract";
+import type { Featured } from "@/components/home/home-sections";
 import { getApi, PUBLIC } from "@/lib/api";
 import { seasonStats, towerRows } from "@/lib/home";
+import { keepLastGood } from "@/lib/last-good";
 import { isAhead, pickNextRace } from "@/lib/next-race";
 import { teamColors } from "@/lib/team-colors";
+
+/** The most recent race that has been run, preferring one whose laps can be replayed. */
+async function latestRace(races: RaceSummary[], now: Date): Promise<Featured | null> {
+  const run = races.filter((r) => new Date(`${r.race_date}T23:59:59Z`) <= now).sort((a, b) => b.round - a.round);
+  const newest = run[0];
+  if (!newest) return null;
+  const { data } = await getApi().GET("/v1/telemetry/sessions", { params: { query: { season: newest.season } }, ...PUBLIC }).catch(() => ({ data: undefined }));
+  const sessions = (data ?? []).filter((s) => s.telemetry_status === "ready");
+  const race = run.find((r) => sessions.some((s) => s.round === r.round)) ?? newest;
+  const types = sessions.filter((s) => s.round === race.round).map((s) => s.type);
+  return { season: race.season, round: race.round, race: race.name, session: types.includes("Q") ? "Q" : (types[0] ?? null) };
+}
 
 export default async function Home() {
   // Prerendered at build time, when the API may be unreachable: every read falls back to empty.
@@ -25,6 +40,9 @@ export default async function Home() {
   const next = pickNextRace(races, now);
   const complete = races.length > 0 && !races.some((r) => r.sessions.some((s) => s.status === "live" || isAhead(s, now)));
   const [leader, second] = standings;
+  const down = !calendar.data && !drivers.data && !teams.data;
+  keepLastGood(down);
+  const latest = await latestRace(races, now);
 
   return (
     <div className="flex flex-col gap-8 md:gap-10">
@@ -43,7 +61,9 @@ export default async function Home() {
       ) : (
         <h1 className="display text-6xl md:text-8xl">Insight Hub</h1>
       )}
-      <section aria-label="Around the season" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-6 md:gap-8">
+      {down ? <ServiceDown /> : null}
+      <Explore latest={latest} team={constructors[1]?.team.ref ?? leader?.team.ref ?? null} />
+      {down ? null : <section aria-label="Around the season" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-6 md:gap-8">
         {constructors.length ? <ConstructorBars rows={constructors} colors={colors} /> : null}
         {complete && leader ? (
           <OffSeason stats={seasonStats(races, standings, now)} season={leader.season} />
@@ -51,7 +71,7 @@ export default async function Home() {
           <NextRaceCard race={next} now={now} />
         )}
         <LatestNews items={news.data?.items ?? []} now={now} />
-      </section>
+      </section>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ChampionHero, TimingTower } from "./home-sections";
+import { CarStill, ChampionHero, Explore, ServiceDown, TimingTower } from "./home-sections";
 
 const leader = {
   driver: { code: "ANT", family_name: "Antonelli", given_name: "Andrea Kimi", id: "1", number: 12, ref: "antonelli" },
@@ -36,4 +36,28 @@ describe("TimingTower", () => {
     expect(screen.getByRole("link", { name: /Andrea Kimi Antonelli/ })).toHaveAttribute("href", "/drivers/antonelli");
     expect(screen.getByRole("link", { name: "All 22 drivers" })).toHaveAttribute("href", "/standings");
   });
+});
+
+describe("Explore", () => {
+  it("leads to the latest race that can be replayed", () => {
+    render(<Explore team="ferrari" latest={{ season: 2026, round: 23, race: "Abu Dhabi Grand Prix", session: "Q" }} />);
+    expect(screen.getByRole("link", { name: /Replay a lap.*Abu Dhabi/ })).toHaveAttribute("href", "/replay/2026/23?session=Q");
+    expect(screen.getByRole("link", { name: /Prediction against result/ })).toHaveAttribute("href", "/predictions/2026/23");
+    expect(screen.getByRole("link", { name: /Walk round the car/ })).toHaveAttribute("href", "/garage");
+  });
+  it("still leads somewhere before any race has been run", () => {
+    render(<Explore team={null} latest={null} />);
+    expect(screen.getByRole("link", { name: /Replay a lap/ })).toHaveAttribute("href", "/replay");
+    expect(screen.getByRole("link", { name: /Prediction against result/ })).toHaveAttribute("href", "/predictions");
+  });
+});
+
+it("draws a team we have no picture for as the plain car", () => {
+  const { container } = render(<><CarStill team="ferrari" /><CarStill team="brawn" /><CarStill team={null} /></>);
+  expect([...container.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual(["/images/car/ferrari.webp", "/images/car/generic.webp", "/images/car/generic.webp"]);
+});
+
+it("calls an outage an outage", () => {
+  render(<ServiceDown />);
+  expect(screen.getByRole("status")).toHaveTextContent("Race data can't be reached right now");
 });

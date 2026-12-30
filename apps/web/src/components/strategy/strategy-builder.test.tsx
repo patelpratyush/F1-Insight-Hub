@@ -85,4 +85,49 @@ describe("StrategyBuilder", () => {
     fireEvent.click(screen.getByRole("button", { name: "Run simulation" }));
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  describe("choosing a circuit", () => {
+    const races = [{ season: 2026, round: 1, name: "Australian Grand Prix" }, { season: 2026, round: 6, name: "Monaco Grand Prix" }];
+    const track = (laps: number) => ({ laps, deg_severity: 0.5 });
+    const driver = { id: "n", ref: "norris", code: "NOR", given_name: "Lando", family_name: "Norris", number: 4 };
+    const history = { total_laps: 58, drivers: [{ driver, pit_stops: [], stints: [{ n: 1, compound: "SOFT", laps: 20, lap_start: 1, lap_end: 20 }, { n: 2, compound: "HARD", laps: 38, lap_start: 21, lap_end: 58 }] }] };
+    /** Answers wait until they are let go, by path. */
+    const hold = () => {
+      const waiting: Record<string, () => void> = {};
+      vi.stubGlobal("fetch", vi.fn((r: Request) => new Promise<Response>((done) => {
+        const path = new URL(r.url).pathname;
+        const body = path.includes("/tracks/") ? track(path.endsWith("/1") ? 58 : 78) : path.endsWith("/1/strategy") ? history : { total_laps: null, drivers: [] };
+        waiting[path] = () => void json(200, body).then(done);
+      })));
+      return (round: number) => {
+        waiting[`/v1/strategy/tracks/2026/${round}`]!();
+        waiting[`/v1/races/2026/${round}/strategy`]!();
+      };
+    };
+    const pick = (round: number) => fireEvent.change(screen.getByRole("combobox", { name: "Circuit" }), { target: { value: String(round) } });
+    const laps = () => screen.getByRole("spinbutton", { name: "Race laps" });
+
+    it("keeps a strategy added while the circuit was loading, and offers what was really raced", async () => {
+      const answer = hold();
+      render(<StrategyBuilder apiBaseUrl="http://api.test" races={races} />);
+      pick(1);
+      fireEvent.click(screen.getByRole("button", { name: "Add strategy" }));
+      answer(1);
+      await vi.waitFor(() => expect(laps()).toHaveValue(58));
+      expect(screen.getByLabelText("Strategy 2 name")).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: /Norris/ })).toBeInTheDocument();
+    });
+
+    it("ignores a late answer for a circuit that is no longer chosen", async () => {
+      const answer = hold();
+      render(<StrategyBuilder apiBaseUrl="http://api.test" races={races} />);
+      pick(1);
+      pick(6);
+      answer(6);
+      await vi.waitFor(() => expect(laps()).toHaveValue(78));
+      answer(1);
+      await new Promise((r) => setTimeout(r, 30));
+      expect(laps()).toHaveValue(78);
+    });
+  });
 });

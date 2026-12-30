@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { NEUTRAL } from "@/lib/home";
 import { LocalTime } from "@/components/local-time";
 import { GridSourceBadge } from "./grid-source-badge";
+import { PredictionDetail } from "./prediction-detail";
 import { PositionRange } from "./position-range";
 import { ProbabilityBar } from "./probability-bars";
 
@@ -145,7 +146,7 @@ export function PredictionView({ apiBaseUrl, season, round }: { apiBaseUrl: stri
           <Link href="/methodology" className="underline underline-offset-4 hover:text-white">Model v{run.model_version.replace(/^v/, "")}</Link>, ran <LocalTime iso={run.created_at} />
         </span>
       </div>
-      <PredictionTable drivers={run.drivers} colors={colors} />
+      <PredictionDetail key={run.id} apiBaseUrl={apiBaseUrl} run={run} colors={colors} table={<PredictionTable drivers={run.drivers} colors={colors} />} />
       <p className="max-w-3xl text-[15px] leading-relaxed text-carbon-200">
         These are probabilities from thousands of simulated races, not a forecast of one result. The bar under Expected position spans
         the middle 95% of simulated finishes; a wide bar means the model is unsure. Hover a column header for what it measures.

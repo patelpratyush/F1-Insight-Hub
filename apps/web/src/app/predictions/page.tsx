@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ServiceDown } from "@/components/home/home-sections";
 import { getApi, PUBLIC } from "@/lib/api";
 import { raceDay } from "@/lib/format";
+import { keepLastGood } from "@/lib/last-good";
 import { upcomingRace } from "@/lib/next-race";
 
 export const metadata: Metadata = { title: "Predictions" };
@@ -11,6 +13,7 @@ export default async function PredictionsPage() {
   const { data } = await getApi()
     .GET("/v1/calendar", { params: { query: {} }, ...PUBLIC })
     .catch(() => ({ data: undefined }));
+  keepLastGood(!data);
   const races = data ?? [];
   const next = upcomingRace(races, new Date());
   return (
@@ -22,8 +25,10 @@ export default async function PredictionsPage() {
           How the model works
         </Link>
       </header>
-      {races.length === 0 ? (
-        <p className="text-carbon-500">Calendar unavailable. Try again shortly.</p>
+      {!data ? (
+        <ServiceDown />
+      ) : races.length === 0 ? (
+        <p className="text-carbon-500">No races scheduled yet.</p>
       ) : (
         <ol className="overflow-hidden rounded-[14px] bg-carbon-800 py-1">
           {races.map((r) => {

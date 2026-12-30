@@ -5,7 +5,7 @@ import type { TelemetryLap } from "@f1/contract";
 import { CompareCharts, CompareState, ProcessingState } from "@/components/telemetry/compare-state";
 import { FIRST_TELEMETRY_SEASON, SESSION_LABELS, TelemetryUnavailable } from "@/components/telemetry/session-picker";
 import { getApi, PUBLIC } from "@/lib/api";
-import { parseCompare, type LapRef } from "@/lib/compare-url";
+import { buildCompare, parseCompare, type LapRef } from "@/lib/compare-url";
 
 type Params = Promise<{ season: string; round: string; session: string }>;
 type Search = Promise<Record<string, string | string[] | undefined>>;
@@ -107,6 +107,12 @@ export default async function TelemetrySessionPage({ params, searchParams }: { p
         </div>
         {lapA && lapB ? (
           <div className="rounded-[14px] bg-carbon-800 p-5 md:p-6">
+            <Link
+              href={`/replay/${season}/${path.rnd}?session=${session}&${buildCompare(selected.a, selected.b)}`}
+              className="mb-6 inline-flex min-h-11 items-center rounded-lg bg-carbon-50 px-4 font-semibold text-carbon-950 hover:bg-white"
+            >
+              Watch these laps in 3D
+            </Link>
             <Comparison path={path} a={lapA} b={lapB} />
           </div>
         ) : (

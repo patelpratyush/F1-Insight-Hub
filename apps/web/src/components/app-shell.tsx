@@ -19,7 +19,7 @@ export function AppShell({ apiBaseUrl, children }: { apiBaseUrl: string; childre
   return (
     <div>
       <SiteHeader />
-      <main className="mx-auto max-w-7xl px-5 py-6 md:px-8 md:py-10">{children}</main>
+      <main className="mx-auto min-h-[calc(100svh-4rem)] max-w-7xl px-5 py-6 md:px-8 md:py-10">{children}</main>
       <SiteFooter />
       <MobileTabBar />
       <CommandPaletteHost apiBaseUrl={apiBaseUrl} />
