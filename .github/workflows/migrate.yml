@@ -1,0 +1,24 @@
+name: migrate
+# Render's free plan has no pre-deploy step, so schema migrations run here on every merge.
+on:
+  push:
+    branches: [main]
+    paths: [packages/db-py/**]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: migrate
+  cancel-in-progress: false
+jobs:
+  upgrade:
+    if: ${{ vars.WORKER_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with: { enable-cache: true }
+      - run: uv sync --frozen --no-dev --package f1-db
+      - run: uv run --directory packages/db-py alembic upgrade head
