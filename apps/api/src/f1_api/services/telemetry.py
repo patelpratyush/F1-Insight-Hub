@@ -1,12 +1,15 @@
 """Serve processed lap telemetry (Parquet in object storage, indexed in Postgres)."""
 
+import asyncio
 import io
 import re
 import uuid
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import numpy as np
 import pyarrow.parquet as pq
+from f1_core.telemetry.circuit import MAX_LAPS, MIN_LAPS, Circuit, build_circuit, place_lap
+from f1_core.telemetry.corners import CornerLap, compare_corners
 from f1_core.telemetry.delta import align_pair
 from f1_core.telemetry.quality import summarize_quality
 from f1_core.telemetry.resample import ResampledLap
@@ -31,8 +34,14 @@ from f1_api.schemas.standings import DriverRef
 from f1_api.schemas.telemetry import (
     ChannelsOut,
     CompareOut,
+    CornerCompareOut,
+    CornerLapOut,
+    CornersOut,
     LapOut,
+    PathOut,
     TelemetrySessionOut,
+    TrackCornerOut,
+    TrackLineOut,
     TrackOut,
 )
 
@@ -60,11 +69,15 @@ class SessionRef:
 
 class TelemetryService:
     def __init__(
-        self, session: AsyncSession, store: ObjectStore | None, cache: AsyncLRU[ResampledLap]
+        self,
+        session: AsyncSession,
+        store: ObjectStore | None,
+        cache: AsyncLRU[ResampledLap],
+        circuits: AsyncLRU[Circuit],
     ) -> None:
         if store is None:
             raise ProblemError(503, "Telemetry unavailable", "Telemetry is not enabled yet")
-        self.session, self.store, self.cache = session, store, cache
+        self.session, self.store, self.cache, self.circuits = session, store, cache, circuits
 
     async def sessions(self, year: int) -> list[TelemetrySessionOut]:
         rows = await self.session.execute(
@@ -193,7 +206,9 @@ class TelemetryService:
             if rec is not None and (rec.is_pit_out or rec.lap_time_ms is None):
                 raise ProblemError(422, "Invalid lap", f"{ref}:{n} is an in/out or untimed lap")
             raise ProblemError(404, "Not found", f"No telemetry for {ref}:{n}")
-        key, lap_time, quality = idx.object_key, idx.lap_time_ms, idx.quality
+        return await self._read(idx.object_key, idx.lap_time_ms, idx.quality)
+
+    async def _read(self, key: str, lap_time: int | None, quality: str) -> ResampledLap:
         store = self.store
 
         async def load() -> ResampledLap:
@@ -211,6 +226,7 @@ class TelemetryService:
                 y=col["y"],
                 lap_time_ms=lap_time,
                 quality="degraded" if quality == "degraded" else "good",
+                z=col.get("z"),
             )
 
         return await self.cache.get(key, load)
@@ -245,6 +261,136 @@ class TelemetryService:
             delta_s=_r(delta),
             truncated=truncated,
             quality=summarize_quality([lap_a, lap_b]),
+        )
+
+    async def _circuit(self, sid: uuid.UUID) -> Circuit:
+        async def load() -> Circuit:
+            rows = (
+                await self.session.execute(
+                    select(TelemetryIndex)
+                    .where(TelemetryIndex.race_session_id == sid)
+                    .order_by(TelemetryIndex.quality.desc(), TelemetryIndex.lap_time_ms)
+                    .limit(MAX_LAPS)
+                )
+            ).scalars()
+            gate = asyncio.Semaphore(8)
+
+            async def read(idx: TelemetryIndex) -> ResampledLap:
+                async with gate:
+                    return await self._read(idx.object_key, idx.lap_time_ms, idx.quality)
+
+            laps = await asyncio.gather(*(read(idx) for idx in rows))
+            try:
+                return await asyncio.to_thread(build_circuit, laps)
+            except ValueError as exc:
+                raise ProblemError(
+                    404,
+                    "Circuit unavailable",
+                    f"This session needs at least {MIN_LAPS} complete laps with positions",
+                ) from exc
+
+        return await self.circuits.get(str(sid), load)
+
+    async def _sector_ends(self, sid: uuid.UUID, circuit: Circuit) -> list[float]:
+        """Where sector times put the two intermediate lines: the median over the quickest laps."""
+        rows = (
+            await self.session.execute(
+                select(TelemetryIndex, LapRecord.s1_ms, LapRecord.s2_ms)
+                .join(
+                    LapRecord,
+                    (LapRecord.race_session_id == TelemetryIndex.race_session_id)
+                    & (LapRecord.driver_id == TelemetryIndex.driver_id)
+                    & (LapRecord.lap_number == TelemetryIndex.lap_number),
+                )
+                .where(
+                    TelemetryIndex.race_session_id == sid,
+                    TelemetryIndex.quality == "good",
+                    LapRecord.s1_ms.is_not(None),
+                    LapRecord.s2_ms.is_not(None),
+                )
+                .order_by(TelemetryIndex.lap_time_ms)
+                .limit(15)
+            )
+        ).all()
+        found = []
+        for idx, s1, s2 in rows:
+            path = place_lap(
+                circuit, await self._read(idx.object_key, idx.lap_time_ms, idx.quality)
+            )
+            if s1 is not None and s2 is not None and path.complete and path.start_ok:
+                at = np.array([s1, s1 + s2]) / 1000
+                found.append(np.interp(at, path.time_s, path.progress_m))
+        return _r(np.median(found, axis=0)) if found else []
+
+    async def circuit(self, sid: uuid.UUID) -> TrackLineOut:
+        c = await self._circuit(sid)
+        return TrackLineOut(
+            length_m=round(c.length_m, 1),
+            step_m=c.step_m,
+            x=_r(c.x_m),
+            y=_r(c.y_m),
+            z=None if c.z_m is None else _r(c.z_m),
+            corners=[TrackCornerOut(**asdict(k)) for k in c.corners],
+            sectors_m=await self._sector_ends(sid, c),
+            laps_used=c.laps_used,
+            spread_m=round(c.spread_m, 2),
+        )
+
+    async def path(self, sid: uuid.UUID, ref: str, n: int) -> PathOut:
+        lap = await self._lap(sid, ref, n)
+        placed = place_lap(await self._circuit(sid), lap)
+        return PathOut(
+            time_s=_r(placed.time_s),
+            progress_m=_r(placed.progress_m),
+            lateral_m=_r(placed.lateral_m),
+            complete=placed.complete,
+            start_ok=placed.start_ok,
+            start_offset_m=round(placed.start_offset_m, 1),
+        )
+
+    async def corners(self, sid: uuid.UUID, a: tuple[str, int], b: tuple[str, int]) -> CornersOut:
+        lap_a, lap_b = await self._lap(sid, *a), await self._lap(sid, *b)
+        circuit = await self._circuit(sid)
+        codes = dict(
+            (
+                await self.session.execute(
+                    select(Driver.ref, Driver.code).where(Driver.ref.in_({a[0], b[0]}))
+                )
+            )
+            .tuples()
+            .all()
+        )
+
+        def name(lap: tuple[str, int]) -> str:
+            code = codes.get(lap[0]) or lap[0]
+            return code if a[0] != b[0] else f"{code} lap {lap[1]}"
+
+        def out(lap: CornerLap) -> CornerLapOut:
+            return CornerLapOut(**asdict(lap))
+
+        rows = compare_corners(
+            circuit,
+            lap_a,
+            place_lap(circuit, lap_a),
+            lap_b,
+            place_lap(circuit, lap_b),
+            (name(a), name(b)),
+        )
+        return CornersOut(
+            corners=[
+                CornerCompareOut(
+                    numbers=[c.number for c in r.corners],
+                    apex_m=r.corners[0].apex_m,
+                    start_m=r.zone_start_m,
+                    end_m=r.zone_end_m,
+                    a=out(r.a),
+                    b=out(r.b),
+                    delta_s=round(r.delta_s, 3),
+                    reliable=r.reliable,
+                    notes=list(r.notes),
+                )
+                for r in rows
+            ]
         )
 
     async def track(self, sid: uuid.UUID, ref: str, n: int) -> TrackOut:

@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from f1_core.telemetry.circuit import Circuit
 from f1_core.telemetry.resample import ResampledLap
 from f1_db.session import make_engine, make_session_factory
 from f1_db.storage import ObjectStore
@@ -66,6 +67,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             else None
         )
         app.state.lap_cache = AsyncLRU[ResampledLap](256)  # decoded Parquet shared by requests
+        app.state.circuit_cache = AsyncLRU[Circuit](32)  # reference lines, ~0.3 s each to build
+        app.state.simulation_cache = AsyncLRU[bytes](128)  # rendered simulation views (~30 KB)
         app.state.compare_cache = AsyncLRU[bytes](512)  # rendered compare bodies (~50 KB each)
         try:
             yield

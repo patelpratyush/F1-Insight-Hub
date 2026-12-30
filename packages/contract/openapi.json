@@ -296,6 +296,170 @@
         "title": "ConstructorStandingOut",
         "type": "object"
       },
+      "CornerCompareOut": {
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/CornerLapOut"
+          },
+          "apex_m": {
+            "title": "Apex M",
+            "type": "number"
+          },
+          "b": {
+            "$ref": "#/components/schemas/CornerLapOut"
+          },
+          "delta_s": {
+            "title": "Delta S",
+            "type": "number"
+          },
+          "end_m": {
+            "title": "End M",
+            "type": "number"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Numbers",
+            "type": "array"
+          },
+          "reliable": {
+            "title": "Reliable",
+            "type": "boolean"
+          },
+          "start_m": {
+            "title": "Start M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "numbers",
+          "apex_m",
+          "start_m",
+          "end_m",
+          "a",
+          "b",
+          "delta_s",
+          "reliable",
+          "notes"
+        ],
+        "title": "CornerCompareOut",
+        "type": "object"
+      },
+      "CornerLapOut": {
+        "properties": {
+          "brake_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brake S"
+          },
+          "brake_start_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brake Start M"
+          },
+          "entry_kph": {
+            "title": "Entry Kph",
+            "type": "number"
+          },
+          "exit_kph": {
+            "title": "Exit Kph",
+            "type": "number"
+          },
+          "full_throttle_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Throttle M"
+          },
+          "gear_at_min": {
+            "title": "Gear At Min",
+            "type": "integer"
+          },
+          "min_at_m": {
+            "title": "Min At M",
+            "type": "number"
+          },
+          "min_kph": {
+            "title": "Min Kph",
+            "type": "number"
+          },
+          "resolution_m": {
+            "title": "Resolution M",
+            "type": "number"
+          },
+          "throttle_on_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Throttle On M"
+          },
+          "time_s": {
+            "title": "Time S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "entry_kph",
+          "min_kph",
+          "min_at_m",
+          "exit_kph",
+          "gear_at_min",
+          "brake_start_m",
+          "brake_s",
+          "throttle_on_m",
+          "full_throttle_m",
+          "time_s",
+          "resolution_m"
+        ],
+        "title": "CornerLapOut",
+        "type": "object"
+      },
+      "CornersOut": {
+        "properties": {
+          "corners": {
+            "items": {
+              "$ref": "#/components/schemas/CornerCompareOut"
+            },
+            "title": "Corners",
+            "type": "array"
+          }
+        },
+        "required": [
+          "corners"
+        ],
+        "title": "CornersOut",
+        "type": "object"
+      },
       "DeletionOut": {
         "properties": {
           "status": {
@@ -308,6 +472,68 @@
           "status"
         ],
         "title": "DeletionOut",
+        "type": "object"
+      },
+      "DriverExplanationOut": {
+        "properties": {
+          "average_driver": {
+            "$ref": "#/components/schemas/WhatIfOut"
+          },
+          "average_team": {
+            "$ref": "#/components/schemas/WhatIfOut"
+          },
+          "base": {
+            "$ref": "#/components/schemas/WhatIfOut"
+          },
+          "driver": {
+            "title": "Driver",
+            "type": "number"
+          },
+          "driver_ref": {
+            "title": "Driver Ref",
+            "type": "string"
+          },
+          "grid": {
+            "title": "Grid",
+            "type": "number"
+          },
+          "no_grid": {
+            "$ref": "#/components/schemas/WhatIfOut"
+          },
+          "pace": {
+            "description": "team + driver + grid",
+            "title": "Pace",
+            "type": "number"
+          },
+          "races_seen": {
+            "title": "Races Seen",
+            "type": "integer"
+          },
+          "spread": {
+            "description": "Uncertainty of the rating, one standard deviation",
+            "title": "Spread",
+            "type": "number"
+          },
+          "team": {
+            "description": "Car's part of average pace, against the field's average",
+            "title": "Team",
+            "type": "number"
+          }
+        },
+        "required": [
+          "driver_ref",
+          "team",
+          "driver",
+          "grid",
+          "pace",
+          "spread",
+          "base",
+          "average_team",
+          "average_driver",
+          "no_grid",
+          "races_seen"
+        ],
+        "title": "DriverExplanationOut",
         "type": "object"
       },
       "DriverPredictionOut": {
@@ -816,6 +1042,49 @@
           "sectors"
         ],
         "title": "DriverTimingOut",
+        "type": "object"
+      },
+      "ExplanationOut": {
+        "properties": {
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/DriverExplanationOut"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "n": {
+            "description": "Simulated races behind each comparison",
+            "title": "N",
+            "type": "integer"
+          },
+          "overtaking_difficulty": {
+            "title": "Overtaking Difficulty",
+            "type": "number"
+          },
+          "rain_probability": {
+            "title": "Rain Probability",
+            "type": "number"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "model_version",
+          "n",
+          "rain_probability",
+          "overtaking_difficulty",
+          "drivers"
+        ],
+        "title": "ExplanationOut",
         "type": "object"
       },
       "FantasyTeamState": {
@@ -1870,6 +2139,54 @@
         "title": "NotificationPrefsOut",
         "type": "object"
       },
+      "PathOut": {
+        "description": "Where one lap's car was along the circuit at each telemetry sample.",
+        "properties": {
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "lateral_m": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Lateral M",
+            "type": "array"
+          },
+          "progress_m": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Progress M",
+            "type": "array"
+          },
+          "start_offset_m": {
+            "title": "Start Offset M",
+            "type": "number"
+          },
+          "start_ok": {
+            "title": "Start Ok",
+            "type": "boolean"
+          },
+          "time_s": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Time S",
+            "type": "array"
+          }
+        },
+        "required": [
+          "time_s",
+          "progress_m",
+          "lateral_m",
+          "complete",
+          "start_ok",
+          "start_offset_m"
+        ],
+        "title": "PathOut",
+        "type": "object"
+      },
       "PitStopOut": {
         "properties": {
           "duration_ms": {
@@ -1893,6 +2210,39 @@
           "duration_ms"
         ],
         "title": "PitStopOut",
+        "type": "object"
+      },
+      "PredictionCheckpointOut": {
+        "properties": {
+          "finishes": {
+            "description": "Per driver, how many of the first n races they finished in each position",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Finishes",
+            "type": "array"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "retirements": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Retirements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "n",
+          "finishes",
+          "retirements"
+        ],
+        "title": "PredictionCheckpointOut",
         "type": "object"
       },
       "PredictionRunOut": {
@@ -1980,6 +2330,93 @@
           "grid_source"
         ],
         "title": "PredictionRunSummary",
+        "type": "object"
+      },
+      "PredictionSimulationOut": {
+        "description": "How a simulation built up. `published` is the stored run played again from its own seed;\n`scenario` is a new simulation with the reader's assumptions and is not a prediction.",
+        "properties": {
+          "checkpoints": {
+            "items": {
+              "$ref": "#/components/schemas/PredictionCheckpointOut"
+            },
+            "title": "Checkpoints",
+            "type": "array"
+          },
+          "drivers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "published",
+              "scenario"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "rain_probability": {
+            "title": "Rain Probability",
+            "type": "number"
+          },
+          "reproduced": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether playing the run again gave the published numbers; null for scenarios",
+            "title": "Reproduced"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "safety_car_rate": {
+            "title": "Safety Car Rate",
+            "type": "number"
+          },
+          "samples": {
+            "description": "The first simulated races, in full",
+            "items": {
+              "$ref": "#/components/schemas/SampleRaceOut"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "kind",
+          "model_version",
+          "n",
+          "seed",
+          "rain_probability",
+          "safety_car_rate",
+          "reproduced",
+          "drivers",
+          "checkpoints",
+          "samples"
+        ],
+        "title": "PredictionSimulationOut",
         "type": "object"
       },
       "PriceOut": {
@@ -2463,6 +2900,31 @@
         "title": "RulesVersionOut",
         "type": "object"
       },
+      "SampleRaceOut": {
+        "properties": {
+          "order": {
+            "description": "Indices into drivers, winner first, retirements last",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Order",
+            "type": "array"
+          },
+          "retired": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Retired",
+            "type": "array"
+          }
+        },
+        "required": [
+          "order",
+          "retired"
+        ],
+        "title": "SampleRaceOut",
+        "type": "object"
+      },
       "SearchHit": {
         "properties": {
           "hint": {
@@ -2545,6 +3007,14 @@
       },
       "SimulateIn": {
         "properties": {
+          "fuel_effect_s": {
+            "default": 0.03,
+            "description": "Seconds per lap for each lap of fuel on board",
+            "maximum": 0.1,
+            "minimum": 0.0,
+            "title": "Fuel Effect S",
+            "type": "number"
+          },
           "n": {
             "default": 5000,
             "maximum": 20000.0,
@@ -2618,6 +3088,14 @@
             "minimum": 20.0,
             "title": "Total Laps",
             "type": "integer"
+          },
+          "tyre_wear": {
+            "default": 1.0,
+            "description": "Multiplies the track's tyre wear",
+            "maximum": 2.0,
+            "minimum": 0.5,
+            "title": "Tyre Wear",
+            "type": "number"
           },
           "wet": {
             "default": false,
@@ -2769,6 +3247,30 @@
           "laps"
         ],
         "title": "StintOut",
+        "type": "object"
+      },
+      "StopOut": {
+        "properties": {
+          "lap": {
+            "description": "Pits at the end of this lap",
+            "title": "Lap",
+            "type": "integer"
+          },
+          "loss_s": {
+            "title": "Loss S",
+            "type": "number"
+          },
+          "under_safety_car": {
+            "title": "Under Safety Car",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lap",
+          "loss_s",
+          "under_safety_car"
+        ],
+        "title": "StopOut",
         "type": "object"
       },
       "StrategyExplanation": {
@@ -3120,6 +3622,352 @@
         "title": "TelemetrySessionOut",
         "type": "object"
       },
+      "TimelineIn": {
+        "properties": {
+          "fuel_effect_s": {
+            "default": 0.03,
+            "description": "Seconds per lap for each lap of fuel on board",
+            "maximum": 0.1,
+            "minimum": 0.0,
+            "title": "Fuel Effect S",
+            "type": "number"
+          },
+          "pit_loss_s": {
+            "maximum": 40.0,
+            "minimum": 10.0,
+            "title": "Pit Loss S",
+            "type": "number"
+          },
+          "round": {
+            "anyOf": [
+              {
+                "maximum": 40.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round"
+          },
+          "safety_car_lap": {
+            "anyOf": [
+              {
+                "maximum": 80.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Puts a safety car on this lap; null = none",
+            "title": "Safety Car Lap"
+          },
+          "safety_car_probability": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Safety Car Probability",
+            "type": "number"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1950.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "strategies": {
+            "items": {
+              "$ref": "#/components/schemas/StrategyIn"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Strategies",
+            "type": "array"
+          },
+          "total_laps": {
+            "maximum": 80.0,
+            "minimum": 20.0,
+            "title": "Total Laps",
+            "type": "integer"
+          },
+          "tyre_wear": {
+            "default": 1.0,
+            "description": "Multiplies the track's tyre wear",
+            "maximum": 2.0,
+            "minimum": 0.5,
+            "title": "Tyre Wear",
+            "type": "number"
+          },
+          "wet": {
+            "default": false,
+            "title": "Wet",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "total_laps",
+          "pit_loss_s",
+          "safety_car_probability",
+          "strategies"
+        ],
+        "title": "TimelineIn",
+        "type": "object"
+      },
+      "TimelineOut": {
+        "properties": {
+          "cumulative_s": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Cumulative S",
+            "type": "array"
+          },
+          "lap_time_s": {
+            "description": "Expected lap time, without pit loss",
+            "items": {
+              "type": "number"
+            },
+            "title": "Lap Time S",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/StopOut"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "tyre_age": {
+            "description": "Laps on the tyres at the start of each lap",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Tyre Age",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "lap_time_s",
+          "cumulative_s",
+          "tyre_age",
+          "stops"
+        ],
+        "title": "TimelineOut",
+        "type": "object"
+      },
+      "TimelinesOut": {
+        "description": "Expected race, lap by lap: a model estimate from the caller's assumptions.",
+        "properties": {
+          "strategies": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineOut"
+            },
+            "title": "Strategies",
+            "type": "array"
+          },
+          "tyres": {
+            "items": {
+              "$ref": "#/components/schemas/TyreOut"
+            },
+            "title": "Tyres",
+            "type": "array"
+          }
+        },
+        "required": [
+          "strategies",
+          "tyres"
+        ],
+        "title": "TimelinesOut",
+        "type": "object"
+      },
+      "TrackCornerOut": {
+        "description": "Found from the line's curvature. `number` counts from the start line and is not the circuit's\nofficial turn number.",
+        "properties": {
+          "apex_m": {
+            "title": "Apex M",
+            "type": "number"
+          },
+          "direction": {
+            "enum": [
+              "left",
+              "right"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "end_m": {
+            "title": "End M",
+            "type": "number"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "radius_m": {
+            "title": "Radius M",
+            "type": "number"
+          },
+          "start_m": {
+            "title": "Start M",
+            "type": "number"
+          },
+          "turn_deg": {
+            "title": "Turn Deg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "number",
+          "start_m",
+          "apex_m",
+          "end_m",
+          "direction",
+          "turn_deg",
+          "radius_m"
+        ],
+        "title": "TrackCornerOut",
+        "type": "object"
+      },
+      "TrackDefaultsOut": {
+        "description": "Editorial starting values for a race's circuit, not measurements.",
+        "properties": {
+          "circuit_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Circuit Ref"
+          },
+          "deg_severity": {
+            "title": "Deg Severity",
+            "type": "number"
+          },
+          "known": {
+            "description": "False when the circuit has no profile and neutral is used",
+            "title": "Known",
+            "type": "boolean"
+          },
+          "laps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Scheduled race length; null when not known",
+            "title": "Laps"
+          },
+          "race_name": {
+            "title": "Race Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "race_name",
+          "circuit_ref",
+          "laps",
+          "deg_severity",
+          "known"
+        ],
+        "title": "TrackDefaultsOut",
+        "type": "object"
+      },
+      "TrackLineOut": {
+        "description": "The line cars drove, rebuilt from many laps' positions. Metres, evenly spaced, starting at\nthe timing line and closed: the last station is one step before the first. Not a surveyed\ncentre line.",
+        "properties": {
+          "corners": {
+            "items": {
+              "$ref": "#/components/schemas/TrackCornerOut"
+            },
+            "title": "Corners",
+            "type": "array"
+          },
+          "laps_used": {
+            "title": "Laps Used",
+            "type": "integer"
+          },
+          "length_m": {
+            "title": "Length M",
+            "type": "number"
+          },
+          "sectors_m": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Sectors M",
+            "type": "array"
+          },
+          "spread_m": {
+            "title": "Spread M",
+            "type": "number"
+          },
+          "step_m": {
+            "title": "Step M",
+            "type": "number"
+          },
+          "x": {
+            "items": {
+              "type": "number"
+            },
+            "title": "X",
+            "type": "array"
+          },
+          "y": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Y",
+            "type": "array"
+          },
+          "z": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Z"
+          }
+        },
+        "required": [
+          "length_m",
+          "step_m",
+          "x",
+          "y",
+          "z",
+          "corners",
+          "sectors_m",
+          "laps_used",
+          "spread_m"
+        ],
+        "title": "TrackLineOut",
+        "type": "object"
+      },
       "TrackOut": {
         "properties": {
           "x": {
@@ -3142,6 +3990,49 @@
           "y"
         ],
         "title": "TrackOut",
+        "type": "object"
+      },
+      "TyreOut": {
+        "properties": {
+          "base_delta_s": {
+            "title": "Base Delta S",
+            "type": "number"
+          },
+          "cliff_lap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tyre age after which pace falls away",
+            "title": "Cliff Lap"
+          },
+          "compound": {
+            "enum": [
+              "SOFT",
+              "MEDIUM",
+              "HARD",
+              "INTERMEDIATE",
+              "WET"
+            ],
+            "title": "Compound",
+            "type": "string"
+          },
+          "deg_per_lap_s": {
+            "title": "Deg Per Lap S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "compound",
+          "base_delta_s",
+          "deg_per_lap_s",
+          "cliff_lap"
+        ],
+        "title": "TyreOut",
         "type": "object"
       },
       "UnsubscribeResult": {
@@ -3294,6 +4185,24 @@
           "source"
         ],
         "title": "WeatherOut",
+        "type": "object"
+      },
+      "WhatIfOut": {
+        "properties": {
+          "expected_position": {
+            "title": "Expected Position",
+            "type": "number"
+          },
+          "win_prob": {
+            "title": "Win Prob",
+            "type": "number"
+          }
+        },
+        "required": [
+          "win_prob",
+          "expected_position"
+        ],
+        "title": "WhatIfOut",
         "type": "object"
       }
     }
@@ -4652,6 +5561,195 @@
         ]
       }
     },
+    "/v1/predictions/runs/{run_id}/explanation": {
+      "get": {
+        "operationId": "explainPrediction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplanationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explanation",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
+    "/v1/predictions/runs/{run_id}/scenario": {
+      "get": {
+        "operationId": "simulatePredictionScenario",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "n",
+            "required": false,
+            "schema": {
+              "default": 1000,
+              "maximum": 10000,
+              "minimum": 100,
+              "title": "N",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "seed",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "exclusiveMaximum": 2147483648,
+              "minimum": 0,
+              "title": "Seed",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rain"
+            }
+          },
+          {
+            "in": "query",
+            "name": "safety_car",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Safety Car"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionSimulationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Scenario",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
+    "/v1/predictions/runs/{run_id}/simulation": {
+      "get": {
+        "operationId": "getPredictionSimulation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionSimulationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulation",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
     "/v1/predictions/{season}/{round}": {
       "get": {
         "operationId": "getLatestPrediction",
@@ -5116,6 +6214,102 @@
         ]
       }
     },
+    "/v1/strategy/timeline": {
+      "post": {
+        "operationId": "getStrategyTimeline",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimelineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelinesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Timeline",
+        "tags": [
+          "strategy"
+        ]
+      }
+    },
+    "/v1/strategy/tracks/{season}/{round}": {
+      "get": {
+        "operationId": "getStrategyTrackDefaults",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1950,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "round",
+            "required": true,
+            "schema": {
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Round",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackDefaultsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Track",
+        "tags": [
+          "strategy"
+        ]
+      }
+    },
     "/v1/teams/{ref}": {
       "get": {
         "operationId": "getTeam",
@@ -5208,6 +6402,81 @@
           }
         },
         "summary": "Sessions",
+        "tags": [
+          "telemetry"
+        ]
+      }
+    },
+    "/v1/telemetry/{season}/{rnd}/{session}/circuit": {
+      "get": {
+        "operationId": "getTelemetryCircuit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2018,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rnd",
+            "required": true,
+            "schema": {
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Rnd",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session",
+            "required": true,
+            "schema": {
+              "pattern": "^(R|Q|SPRINT|SQ)$",
+              "title": "Session",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackLineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingOut"
+                }
+              }
+            },
+            "description": "Telemetry not processed yet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Circuit",
         "tags": [
           "telemetry"
         ]
@@ -5308,6 +6577,101 @@
         ]
       }
     },
+    "/v1/telemetry/{season}/{rnd}/{session}/corners": {
+      "get": {
+        "operationId": "compareTelemetryCorners",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2018,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rnd",
+            "required": true,
+            "schema": {
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Rnd",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session",
+            "required": true,
+            "schema": {
+              "pattern": "^(R|Q|SPRINT|SQ)$",
+              "title": "Session",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "a",
+            "required": true,
+            "schema": {
+              "maxLength": 50,
+              "title": "A",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "b",
+            "required": true,
+            "schema": {
+              "maxLength": 50,
+              "title": "B",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CornersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingOut"
+                }
+              }
+            },
+            "description": "Telemetry not processed yet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Corners",
+        "tags": [
+          "telemetry"
+        ]
+      }
+    },
     "/v1/telemetry/{season}/{rnd}/{session}/laps": {
       "get": {
         "operationId": "getTelemetryLaps",
@@ -5378,6 +6742,102 @@
           }
         },
         "summary": "Laps",
+        "tags": [
+          "telemetry"
+        ]
+      }
+    },
+    "/v1/telemetry/{season}/{rnd}/{session}/path": {
+      "get": {
+        "operationId": "getTelemetryPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2018,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rnd",
+            "required": true,
+            "schema": {
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Rnd",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session",
+            "required": true,
+            "schema": {
+              "pattern": "^(R|Q|SPRINT|SQ)$",
+              "title": "Session",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "driver",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_]{2,40}$",
+              "title": "Driver",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lap",
+            "required": true,
+            "schema": {
+              "maximum": 999,
+              "minimum": 1,
+              "title": "Lap",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PathOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingOut"
+                }
+              }
+            },
+            "description": "Telemetry not processed yet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Path",
         "tags": [
           "telemetry"
         ]

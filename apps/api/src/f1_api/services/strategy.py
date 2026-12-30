@@ -5,6 +5,7 @@ import hashlib
 import json
 import time
 import uuid
+from dataclasses import asdict
 from typing import Any
 
 from f1_core.ids import uuid7
@@ -17,7 +18,8 @@ from f1_core.strategy import (
     default_tyre_models,
     validate_strategy,
 )
-from f1_core.tracks import track_profile
+from f1_core.strategy.timeline import scale_wear, strategy_timeline
+from f1_core.tracks import RACE_LAPS, TRACK_PROFILES, track_profile
 from f1_db.base import utcnow
 from f1_db.models import Circuit, Race, Season, StrategySimulation
 from redis.asyncio import Redis
@@ -27,7 +29,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from f1_api.ai import Explainer
 from f1_api.errors import ProblemError
-from f1_api.schemas.strategy import ComparisonOut, SimulateIn, SimulationOut
+from f1_api.schemas.strategy import (
+    ComparisonOut,
+    SimulateIn,
+    SimulationOut,
+    StrategyInputs,
+    TimelineIn,
+    TimelineOut,
+    TimelinesOut,
+    TrackDefaultsOut,
+    TyreOut,
+)
 
 MAX_SIMULATIONS = 60_000  # n x strategies per request (CPU bound)
 LOCK_TTL_S = 30  # an identical request in flight is awaited at most this long
@@ -41,6 +53,18 @@ def _invalid(code: str, message: str, strategy: int | None = None) -> ProblemErr
     return ProblemError(422, "Invalid strategy", message, extra=extra)
 
 
+def _strategies(req: StrategyInputs) -> list[Strategy]:
+    strategies = [
+        Strategy([Stint(s.compound, s.laps) for s in item.stints]) for item in req.strategies
+    ]
+    for i, s in enumerate(strategies):
+        try:
+            validate_strategy(s, req.total_laps, req.wet)
+        except StrategyError as e:
+            raise _invalid(e.code, e.message, i) from e
+    return strategies
+
+
 class StrategySimulationService:
     def __init__(self, session: AsyncSession, redis: Redis, explainer: Explainer) -> None:
         self.session, self.redis, self.explainer = session, redis, explainer
@@ -52,16 +76,13 @@ class StrategySimulationService:
                 "TOO_MANY_SIMULATIONS",
                 f"{total} simulations requested; at most {MAX_SIMULATIONS} (n x strategies).",
             )
-        strategies = [
-            Strategy([Stint(s.compound, s.laps) for s in item.stints]) for item in req.strategies
-        ]
-        for i, s in enumerate(strategies):
-            try:
-                validate_strategy(s, req.total_laps, req.wet)
-            except StrategyError as e:
-                raise _invalid(e.code, e.message, i) from e
+        strategies = _strategies(req)
 
         params = req.model_dump(mode="json") | {"seed": req.seed or 0}
+        # Fields added later stay out of the hash at their defaults, so older rows still match.
+        for name in ("tyre_wear", "fuel_effect_s"):
+            if params[name] == SimulateIn.model_fields[name].default:
+                del params[name]
         params_hash = hashlib.sha256(
             json.dumps(params, sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest()
@@ -103,13 +124,7 @@ class StrategySimulationService:
     async def _compute(
         self, req: SimulateIn, strategies: list[Strategy], seed: int
     ) -> dict[str, Any]:
-        params = StrategyParams(
-            total_laps=req.total_laps,
-            pit_loss_s=req.pit_loss_s,
-            safety_car_probability=req.safety_car_probability,
-            wet=req.wet,
-            tyres=default_tyre_models(track_profile(await self._circuit_ref(req))),
-        )
+        params = await self._params(req)
         # CPU bound (numpy): off the event loop.
         comparison = await asyncio.to_thread(compare_strategies, params, strategies, req.n, seed)
         context = {
@@ -140,7 +155,50 @@ class StrategySimulationService:
             "explanation_source": source,
         }
 
-    async def _circuit_ref(self, req: SimulateIn) -> str | None:
+    async def timeline(self, req: TimelineIn) -> TimelinesOut:
+        strategies = _strategies(req)
+        params = await self._params(req)
+        lines = [strategy_timeline(params, s, req.safety_car_lap) for s in strategies]
+        return TimelinesOut(
+            strategies=[
+                TimelineOut(name=item.name, **asdict(line))
+                for item, line in zip(req.strategies, lines, strict=True)
+            ],
+            tyres=[TyreOut(**asdict(t)) for t in params.tyres.values()],
+        )
+
+    async def track(self, season: int, rnd: int) -> TrackDefaultsOut | None:
+        row = (
+            await self.session.execute(
+                select(Race.name, Circuit.ref)
+                .join(Season, Season.id == Race.season_id)
+                .outerjoin(Circuit, Race.circuit_id == Circuit.id)
+                .where(Season.year == season, Race.round == rnd)
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        name, ref = row
+        return TrackDefaultsOut(
+            race_name=name,
+            circuit_ref=ref,
+            laps=RACE_LAPS.get(ref or ""),
+            deg_severity=track_profile(ref).deg_severity,
+            known=ref in TRACK_PROFILES,
+        )
+
+    async def _params(self, req: StrategyInputs) -> StrategyParams:
+        tyres = default_tyre_models(track_profile(await self._circuit_ref(req)))
+        return StrategyParams(
+            total_laps=req.total_laps,
+            pit_loss_s=req.pit_loss_s,
+            safety_car_probability=req.safety_car_probability,
+            wet=req.wet,
+            tyres=tyres if req.tyre_wear == 1 else scale_wear(tyres, req.tyre_wear),
+            fuel_effect_s=req.fuel_effect_s,
+        )
+
+    async def _circuit_ref(self, req: StrategyInputs) -> str | None:
         if req.season is None or req.round is None:
             return None
         return (

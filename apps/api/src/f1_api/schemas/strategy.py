@@ -18,16 +18,69 @@ class StrategyIn(BaseModel):
     stints: list[StintIn] = Field(min_length=1, max_length=10)
 
 
-class SimulateIn(BaseModel):
+class StrategyInputs(BaseModel):
     season: int | None = Field(default=None, ge=1950, le=2100)
     round: int | None = Field(default=None, ge=1, le=40)
     total_laps: int = Field(ge=20, le=80)
     pit_loss_s: float = Field(ge=10, le=40)
     safety_car_probability: float = Field(ge=0, le=1)
     wet: bool = False
+    tyre_wear: float = Field(
+        default=1.0, ge=0.5, le=2, description="Multiplies the track's tyre wear"
+    )
+    fuel_effect_s: float = Field(
+        default=0.03, ge=0, le=0.1, description="Seconds per lap for each lap of fuel on board"
+    )
     strategies: list[StrategyIn] = Field(min_length=1, max_length=6)
+
+
+class SimulateIn(StrategyInputs):
     n: int = Field(default=5000, ge=500, le=20_000)
     seed: int | None = Field(default=None, ge=0, le=2**31 - 1, description="null = 0")
+
+
+class TimelineIn(StrategyInputs):
+    safety_car_lap: int | None = Field(
+        default=None, ge=1, le=80, description="Puts a safety car on this lap; null = none"
+    )
+
+
+class StopOut(BaseModel):
+    lap: int = Field(description="Pits at the end of this lap")
+    loss_s: float
+    under_safety_car: bool
+
+
+class TimelineOut(BaseModel):
+    name: str
+    lap_time_s: list[float] = Field(description="Expected lap time, without pit loss")
+    cumulative_s: list[float]
+    tyre_age: list[int] = Field(description="Laps on the tyres at the start of each lap")
+    stops: list[StopOut]
+
+
+class TyreOut(BaseModel):
+    compound: Compound
+    base_delta_s: float
+    deg_per_lap_s: float
+    cliff_lap: int | None = Field(description="Tyre age after which pace falls away")
+
+
+class TimelinesOut(BaseModel):
+    """Expected race, lap by lap: a model estimate from the caller's assumptions."""
+
+    strategies: list[TimelineOut]
+    tyres: list[TyreOut]
+
+
+class TrackDefaultsOut(BaseModel):
+    """Editorial starting values for a race's circuit, not measurements."""
+
+    race_name: str
+    circuit_ref: str | None
+    laps: int | None = Field(description="Scheduled race length; null when not known")
+    deg_severity: float
+    known: bool = Field(description="False when the circuit has no profile and neutral is used")
 
 
 class ComparisonOut(BaseModel):

@@ -1,18 +1,38 @@
 """Read-only access to immutable prediction runs (created by the worker)."""
 
+import asyncio
 import uuid
+from collections.abc import Callable
+from dataclasses import asdict
+from typing import Any, Literal
 
+from f1_core.race_sim import SimulationResult
+from f1_core.race_sim.inspect import (
+    EXPLAIN_SIMS,
+    ModelVersionError,
+    explain_run,
+    matches,
+    scenario_run,
+    view_run,
+    view_simulation,
+)
 from f1_core.ratings import REGULATION_RESETS
 from f1_db.models import BacktestResult, Driver, PredictionRun, Race, Season
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from f1_api.errors import ProblemError
 from f1_api.schemas.predictions import (
     BacktestSeasonOut,
     BacktestsOut,
+    DriverExplanationOut,
     DriverPredictionOut,
+    ExplanationOut,
+    PredictionCheckpointOut,
     PredictionRunOut,
     PredictionRunSummary,
+    PredictionSimulationOut,
+    SampleRaceOut,
 )
 from f1_api.schemas.standings import DriverRef
 
@@ -89,6 +109,63 @@ class PredictionsService:
             ],
         )
 
+    async def _run(self, run_id: uuid.UUID) -> PredictionRun:
+        run = await self.session.get(PredictionRun, run_id)
+        if run is None:
+            raise ProblemError(404, "Not found", f"No prediction run {run_id}")
+        return run
+
+    async def simulation(self, run_id: uuid.UUID) -> PredictionSimulationOut:
+        """The published run's own races, simulated again from its stored seed and inputs."""
+        run = await self._run(run_id)
+        inputs = run.inputs_json
+        result = await _compute(view_run, inputs)
+        return _view(
+            run,
+            result,
+            kind="published",
+            seed=inputs["seed"],
+            rain=inputs["rain_probability"],
+            safety_car=inputs["safety_car_rate"],
+            reproduced=matches(result, run.output_json["drivers"]),
+        )
+
+    async def scenario(
+        self, run_id: uuid.UUID, *, n: int, seed: int, rain: float | None, safety_car: float | None
+    ) -> PredictionSimulationOut:
+        run = await self._run(run_id)
+        inputs = run.inputs_json
+        rain = inputs["rain_probability"] if rain is None else rain
+        safety_car = inputs["safety_car_rate"] if safety_car is None else safety_car
+        result = await _compute(
+            lambda i: scenario_run(
+                i, n=n, seed=seed, rain_probability=rain, safety_car_rate=safety_car
+            ),
+            inputs,
+        )
+        return _view(
+            run,
+            result,
+            kind="scenario",
+            seed=seed,
+            rain=rain,
+            safety_car=safety_car,
+            reproduced=None,
+        )
+
+    async def explanation(self, run_id: uuid.UUID) -> ExplanationOut:
+        run = await self._run(run_id)
+        inputs = run.inputs_json
+        rows = await _compute(explain_run, inputs)
+        return ExplanationOut(
+            run_id=run.id,
+            model_version=run.model_version,
+            n=min(EXPLAIN_SIMS, inputs["n"]),
+            rain_probability=inputs["rain_probability"],
+            overtaking_difficulty=inputs["track"]["overtaking_difficulty"],
+            drivers=[DriverExplanationOut.model_validate(asdict(r)) for r in rows],
+        )
+
     async def _out(self, run: PredictionRun) -> PredictionRunOut:
         year, rnd = (
             await self.session.execute(
@@ -129,3 +206,41 @@ class PredictionsService:
                 for r in rows
             ],
         )
+
+
+async def _compute[T](work: Callable[[dict[str, Any]], T], inputs: dict[str, Any]) -> T:
+    """Off the event loop, and refusing runs whose model is no longer in the code."""
+    try:
+        return await asyncio.to_thread(work, inputs)
+    except ModelVersionError as exc:
+        raise ProblemError(
+            409,
+            "Made by an older model",
+            f"This prediction was made by model {exc}, which can no longer be played back",
+        ) from exc
+
+
+def _view(
+    run: PredictionRun,
+    result: SimulationResult,
+    *,
+    kind: Literal["published", "scenario"],
+    seed: int,
+    rain: float,
+    safety_car: float,
+    reproduced: bool | None,
+) -> PredictionSimulationOut:
+    view = view_simulation(result)
+    return PredictionSimulationOut(
+        run_id=run.id,
+        kind=kind,
+        model_version=run.model_version,
+        n=view.n,
+        seed=seed,
+        rain_probability=rain,
+        safety_car_rate=safety_car,
+        reproduced=reproduced,
+        drivers=view.drivers,
+        checkpoints=[PredictionCheckpointOut.model_validate(asdict(c)) for c in view.checkpoints],
+        samples=[SampleRaceOut.model_validate(asdict(r)) for r in view.samples],
+    )
