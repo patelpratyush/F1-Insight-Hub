@@ -1,6 +1,7 @@
 "use client";
 
-import { createApiClient } from "@f1/contract";
+import { browserApi } from "@/lib/browser-api";
+import { isOutage } from "@/lib/saved-data";
 import { cn } from "@f1/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { teamStyle } from "@/components/team-theme";
@@ -213,6 +214,8 @@ function Table({ caption, head, rows }: { caption: string; head: string[]; rows:
   );
 }
 
+const NEEDS_SERVICE = "New simulations run on the live service, which can't be reached right now. The published one above still works.";
+
 function WhatIf({ apiBaseUrl, published, onResult }: { apiBaseUrl: string; published: Simulation; onResult: (s: Simulation) => void }) {
   const [n, setN] = useState<number>(1_000);
   const [rain, setRain] = useState(Math.round(published.rain_probability * 100));
@@ -222,14 +225,14 @@ function WhatIf({ apiBaseUrl, published, onResult }: { apiBaseUrl: string; publi
   const run = async () => {
     setState("busy");
     try {
-      const { data, response } = await createApiClient(apiBaseUrl).GET("/v1/predictions/runs/{run_id}/scenario", {
+      const { data, response } = await browserApi(apiBaseUrl).GET("/v1/predictions/runs/{run_id}/scenario", {
         params: { path: { run_id: published.run_id }, query: { n, seed, rain: rain / 100, safety_car: safety / 100 } },
       });
-      if (!data) return setState({ error: response.status === 429 ? "That's a lot of simulations in one minute. Wait a moment and try again." : `The simulation failed (HTTP ${response.status}).` });
+      if (!data) return setState({ error: response.status === 429 ? "That's a lot of simulations in one minute. Wait a moment and try again." : isOutage(response) ? NEEDS_SERVICE : "The simulation failed. Try other values." });
       setState("idle");
       onResult(data);
     } catch {
-      setState({ error: "Couldn't reach the simulation service. Try again in a moment." });
+      setState({ error: NEEDS_SERVICE });
     }
   };
   return (

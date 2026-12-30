@@ -1,14 +1,15 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { createApiClient, type SearchHit } from "@f1/contract";
+import { browserApi } from "@/lib/browser-api";
+import { type SearchHit } from "@f1/contract";
 import { CommandPalette } from "@f1/ui";
 
 /** Cmd/Ctrl+K palette fed by `/v1/search`, debounced 150 ms. The browser calls the API
  *  directly (CORS and CSP connect-src already allow API_BASE_URL) so rate limits apply per viewer. */
 export function CommandPaletteHost({ apiBaseUrl }: { apiBaseUrl: string }) {
   const router = useRouter();
-  const api = useMemo(() => createApiClient(apiBaseUrl), [apiBaseUrl]);
+  const api = useMemo(() => browserApi(apiBaseUrl), [apiBaseUrl]);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
 

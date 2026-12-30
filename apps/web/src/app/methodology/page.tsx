@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { DataTable } from "@f1/ui";
-import { getApi, PUBLIC } from "@/lib/api";
+import { getApi, PUBLIC, savedAt } from "@/lib/api";
 import { keepLastGood } from "@/lib/last-good";
 
 export const metadata: Metadata = { title: "Methodology" };
@@ -20,7 +20,7 @@ async function Backtests() {
   const { data, response } = await getApi()
     .GET("/v1/predictions/backtests", PUBLIC)
     .catch(() => ({ data: undefined, response: undefined }));
-  keepLastGood(!response || response.status >= 500);
+  keepLastGood(!response || response.status >= 500 || savedAt() !== null);
   if (!data) {
     return <p className="text-carbon-500">{response?.status === 404 ? "Backtest not published yet." : "Backtest metrics are unavailable right now."}</p>;
   }

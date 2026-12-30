@@ -4,5 +4,5 @@
     "jsx": "preserve", "noEmit": true, "plugins": [{ "name": "next" }],
     "paths": { "@/*": ["./src/*"] }, "types": ["vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": ["next-env.d.ts", "src", "e2e", ".next/types/**/*.ts"]
+  "include": ["next-env.d.ts", "src", "e2e", "e2e-outage", ".next/types/**/*.ts"]
 }

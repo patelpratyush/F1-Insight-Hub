@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { SavedNotice } from "@/components/saved-notice";
 import { FreshnessLabel } from "@/components/freshness-label";
 import { ConstructorBars, ServiceDown } from "@/components/home/home-sections";
 import { SeasonNote } from "@/components/season-note";
@@ -28,6 +29,7 @@ export default async function StandingsPage({
   const shown = rows[0]?.season ?? null;
   return (
     <section className="flex flex-col gap-6 md:gap-8">
+      <SavedNotice />
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
           {shown !== null ? <p className="text-lg text-carbon-200">{shown} championship</p> : null}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { SavedNotice } from "@/components/saved-notice";
 import { DriverHeader } from "@/components/driver-header";
 import { FavoriteToggle } from "@/components/favorite-toggle";
 import { h2, panel } from "@/components/home/home-sections";
@@ -34,6 +35,7 @@ export default async function DriverPage({ params }: { params: Params }) {
   return (
     <TeamTheme color={color}>
       <section className="flex flex-col gap-6 md:gap-8">
+        <SavedNotice />
         <DriverHeader driver={driver} team={team} />
         <FavoriteToggle kind="driver" itemRef={driver.ref} label={`${driver.given_name} ${driver.family_name}`} />
         <div className="grid items-start gap-6 md:gap-8 lg:grid-cols-2">

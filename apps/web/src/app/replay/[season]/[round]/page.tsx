@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SavedNotice } from "@/components/saved-notice";
 import { ReplayView } from "@/components/telemetry/replay-player";
 import { SESSION_LABELS } from "@/components/telemetry/session-picker";
 import { getApi, PUBLIC } from "@/lib/api";
@@ -34,6 +35,7 @@ export default async function ReplayPage({ params, searchParams }: { params: Pro
   const api = (process.env.API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
   return (
     <section className="space-y-5">
+      <SavedNotice />
       <header className="space-y-1">
         <Link href={`/replay?season=${season}`} className="inline-flex min-h-11 items-center text-[15px] text-carbon-200 underline underline-offset-4 hover:text-carbon-50">
           All {season} sessions

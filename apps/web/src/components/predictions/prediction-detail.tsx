@@ -1,6 +1,7 @@
 "use client";
 
-import { createApiClient, type components } from "@f1/contract";
+import { browserApi } from "@/lib/browser-api";
+import { type components } from "@f1/contract";
 import { cn } from "@f1/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { gridDriver } from "@/lib/grid";
@@ -21,7 +22,7 @@ export function PredictionDetail({ apiBaseUrl, run, colors, table }: { apiBaseUr
   const [results, setResults] = useState<Result[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   useEffect(() => {
-    const api = createApiClient(apiBaseUrl);
+    const api = browserApi(apiBaseUrl);
     let live = true;
     const params = { path: { run_id: run.id } };
     void api.GET("/v1/predictions/runs/{run_id}/simulation", { params }).then(({ data, response }) => {

@@ -153,7 +153,7 @@ describe("useReplayData", () => {
   const answer = (routes: Record<string, [number, unknown]>) =>
     vi.stubGlobal("fetch", vi.fn(async (r: Request) => {
       const [status, body] = routes[new URL(r.url).pathname.split("/").at(-1)!] ?? [404, { title: "Not Found" }];
-      return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify(body), { status, headers: { "Content-Type": status >= 400 ? "application/problem+json" : "application/json" } });
     }));
   const pair = [{ driver: "norris", lap: 5 }, { driver: "verstappen", lap: 7 }] as const;
 

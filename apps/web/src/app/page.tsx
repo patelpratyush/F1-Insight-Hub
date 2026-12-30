@@ -1,10 +1,11 @@
 import { Suspense } from "react";
+import { SavedNotice } from "@/components/saved-notice";
 import { AccountDeletedNotice } from "@/components/account-deleted-notice";
 import { ChampionHero, ConstructorBars, Explore, LatestNews, OffSeason, ServiceDown, TimingTower } from "@/components/home/home-sections";
 import { NextRaceCard } from "@/components/next-race-card";
 import type { RaceSummary } from "@f1/contract";
 import type { Featured } from "@/components/home/home-sections";
-import { getApi, PUBLIC } from "@/lib/api";
+import { getApi, PUBLIC, savedAt } from "@/lib/api";
 import { seasonStats, towerRows } from "@/lib/home";
 import { keepLastGood } from "@/lib/last-good";
 import { isAhead, pickNextRace } from "@/lib/next-race";
@@ -41,12 +42,13 @@ export default async function Home() {
   const complete = races.length > 0 && !races.some((r) => r.sessions.some((s) => s.status === "live" || isAhead(s, now)));
   const [leader, second] = standings;
   const down = !calendar.data && !drivers.data && !teams.data;
-  keepLastGood(down);
+  keepLastGood(down || savedAt() !== null);
   const latest = await latestRace(races, now);
 
   return (
     <div className="flex flex-col gap-8 md:gap-10">
       <Suspense><AccountDeletedNotice /></Suspense>
+        <SavedNotice />
       {leader ? (
         <section className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,480px),1fr))] gap-6 md:gap-8">
           <ChampionHero

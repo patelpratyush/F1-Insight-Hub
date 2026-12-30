@@ -1,0 +1,81 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const notice = (page: Page) => page.getByText(/Showing saved data from \d+ \w+ \d{4}/).filter({ visible: true });
+
+/** What each page must still show with no API and no database behind the site. */
+const PAGES: [path: string, heading: string | RegExp, shows: string | RegExp][] = [
+  ["/calendar?season=2026", "2026 calendar", "Abu Dhabi Grand Prix"],
+  ["/standings", "Driver standings", "Norris"],
+  ["/races/2026/23", "Abu Dhabi Grand Prix", "Yas Marina"],
+  ["/drivers/leclerc", /Leclerc/, "Ferrari"],
+  ["/teams/ferrari", "Ferrari", "Leclerc"],
+  ["/telemetry?season=2026", "Telemetry", "Abu Dhabi Grand Prix"],
+  ["/telemetry/2026/23/Q", "Qualifying", "Select two comparable laps"],
+  ["/replay?season=2026", "Lap replay", "Abu Dhabi Grand Prix"],
+  ["/pit-stops/2026/23", "Pit stops and tyre strategy", "Tyre stints"],
+  ["/predictions/2026/23", "Race prediction", "Expected position"],
+];
+
+for (const [path, heading, shows] of PAGES) {
+  test(`${path} shows saved data and says so`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await expect(page.locator("main").getByText(shows).first()).toBeVisible();
+    await expect(notice(page)).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const path of ["/", "/predictions", "/methodology", "/garage", "/strategy"]) {
+  test(`${path} opens`, async ({ page }) => {
+    const response = await page.goto(path);
+    expect(response!.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("This page didn't load")).toHaveCount(0);
+  });
+}
+
+test("the home page still has the season on it", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("main")).toContainText("standings");
+  await expect(page.getByText("Race data can't be reached")).toHaveCount(0);
+});
+
+test("a ghost comparison replays from saved laps", async ({ page }) => {
+  await page.goto("/replay/2026/23?session=Q");
+  await expect(page.getByRole("slider", { name: "Replay position" })).toBeVisible({ timeout: 20_000 });
+  await expect(notice(page)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Turn 1", exact: false }).first()).toBeVisible({ timeout: 20_000 });
+});
+
+test("laps that aren't saved say so instead of 'not found'", async ({ page }) => {
+  await page.goto("/replay/2026/23?session=Q&a=norris:1&b=leclerc:1");
+  await expect(page.getByText("there is no saved copy of this")).toBeVisible({ timeout: 20_000 });
+});
+
+test("strategies are still simulated, in the browser, and said to be", async ({ page }) => {
+  await page.goto("/strategy");
+  await page.getByRole("combobox", { name: "Circuit" }).selectOption({ label: "2026 Abu Dhabi Grand Prix" });
+  await expect(page.getByText(/what a typical stop cost in the 20\d\d race here/)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Add strategy" }).click();
+  await page.getByRole("button", { name: "Run simulation" }).click();
+  await expect(page.getByText(/your browser ran the 5,000 races itself/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The race lap by lap" })).toBeVisible();
+});
+
+test("what can't be saved says why", async ({ page }) => {
+  await page.goto("/news");
+  await expect(page.getByText("News can't be reached right now")).toBeVisible();
+  await page.goto("/races/1999/1");
+  await expect(page.getByText("This page didn't load")).toBeVisible();
+});
+
+test("the notice is accessible", async ({ page }) => {
+  await page.goto("/standings");
+  await expect(notice(page)).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+});

@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:outage": "playwright test --config playwright.outage.config.ts"
   },
   "dependencies": {
     "@f1/contract": "workspace:*",

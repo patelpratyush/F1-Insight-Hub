@@ -1,9 +1,12 @@
 "use client";
 
-import { createApiClient, type components } from "@f1/contract";
+import type { components } from "@f1/contract";
 import { cn, compoundClass } from "@f1/ui";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState, type PointerEvent } from "react";
+import { browserApi } from "@/lib/browser-api";
+import { isOutage } from "@/lib/saved-data";
+import { loadStrategyModel, localTimeline } from "@/lib/strategy-model";
 import { validateStrategyForm, type Compound, type StintValue } from "@/lib/strategy-form";
 import { compoundAt, gapTo, nextStop, SERIES } from "@/lib/strategy-timeline";
 import { liveryFor } from "@/three/car/livery";
@@ -25,7 +28,7 @@ const panel = "rounded-[14px] bg-carbon-800 p-5 md:p-6";
 const button = "min-h-11 rounded-lg bg-carbon-700 px-4 text-[15px] font-semibold hover:bg-carbon-500/40 disabled:opacity-50";
 
 /** The expected race lap by lap, kept in step with the form. */
-export function RaceTimeline({ apiBaseUrl, inputs }: { apiBaseUrl: string; inputs: Omit<TimelineIn, "safety_car_lap"> }) {
+export function RaceTimeline({ apiBaseUrl, inputs, circuitRef = null }: { apiBaseUrl: string; inputs: Omit<TimelineIn, "safety_car_lap">; circuitRef?: string | null }) {
   const [safety, setSafety] = useState<number | null>(null);
   const body = JSON.stringify({ ...inputs, safety_car_lap: safety });
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -35,22 +38,24 @@ export function RaceTimeline({ apiBaseUrl, inputs }: { apiBaseUrl: string; input
     const errors = validateStrategyForm({ strategies: request.strategies, n: 1 }, request.total_laps, request.wet);
     if (errors.form || Object.keys(errors.strategies).length > 0) return; // keep the last good picture while it's being edited
     let live = true;
-    const wait = setTimeout(() => {
-      createApiClient(apiBaseUrl).POST("/v1/strategy/timeline", { body: request }).then(
-        ({ data }) => {
-          if (!live) return;
-          const ok = Array.isArray(data?.strategies);
-          setFailed(!ok);
-          if (ok) setLoaded({ inputs: request, data: data! });
-        },
-        () => live && setFailed(true),
-      );
-    }, 250);
+    const load = async () => {
+      const answer = await browserApi(apiBaseUrl).POST("/v1/strategy/timeline", { body: request }).catch(() => null);
+      let data = answer?.data;
+      if (!data && (!answer || isOutage(answer.response))) {
+        const model = await loadStrategyModel(); // the same sums, done here
+        if (model) data = localTimeline(model, circuitRef, request);
+      }
+      if (!live) return;
+      const ok = Array.isArray(data?.strategies);
+      setFailed(!ok);
+      if (ok) setLoaded({ inputs: request, data: data! });
+    };
+    const wait = setTimeout(() => void load(), 250);
     return () => {
       live = false;
       clearTimeout(wait);
     };
-  }, [apiBaseUrl, body]);
+  }, [apiBaseUrl, body, circuitRef]);
 
   if (!loaded) return failed ? <p className={cn(panel, "text-carbon-200")}>The lap-by-lap view isn&apos;t available right now. The simulation above doesn&apos;t need it.</p> : null;
   return <Picture {...loaded} safety={safety} onSafety={setSafety} />;

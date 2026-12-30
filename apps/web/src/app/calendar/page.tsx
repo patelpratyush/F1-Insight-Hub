@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SavedNotice } from "@/components/saved-notice";
 import { CalendarGrid } from "@/components/calendar-grid";
 import { ServiceDown } from "@/components/home/home-sections";
 import { getApi, PUBLIC } from "@/lib/api";
@@ -12,6 +13,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const races = data ?? [];
   return (
     <section className="flex flex-col gap-6">
+      <SavedNotice />
       <header>
         <h1 className="display text-5xl md:text-7xl">{races[0] ? `${races[0].season} calendar` : "Calendar"}</h1>
         <p className="mt-2 text-lg text-carbon-200">

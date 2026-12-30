@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NeedsLiveService } from "@/components/live-only";
 import { NewsCard } from "@/components/news-card";
 import { getApi, PUBLIC } from "@/lib/api";
 import { tagLabel } from "@/lib/format";
@@ -14,7 +15,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Search 
   const { data } = await getApi().GET("/v1/news", {
     params: { query: { ...filter, ...(before ? { before } : {}), limit: 20 } },
     ...PUBLIC,
-  });
+  }).catch(() => ({ data: undefined }));
   const items = data?.items ?? [];
   const older = data?.next_cursor ? `/news?${new URLSearchParams({ ...filter, before: data.next_cursor })}` : null;
   const active = driver ?? team;
@@ -39,8 +40,10 @@ export default async function NewsPage({ searchParams }: { searchParams: Search 
             </div>
           ) : null}
         </>
+      ) : !data ? (
+        <NeedsLiveService what="News" why="Headlines come from the publishers' feeds as they appear, and we don't keep copies." />
       ) : (
-        <p className="rounded-[14px] bg-carbon-800 p-6 text-carbon-200">No news yet{active ? " for this filter" : ""}. New stories are checked every 10 minutes.</p>
+        <p className="rounded-[14px] bg-carbon-800 p-6 text-carbon-200">No news yet{active ? " for this filter" : ""}. New stories are collected through the day.</p>
       )}
       {older ? (
         <Link href={older} className="inline-flex min-h-11 items-center rounded-lg bg-carbon-800 px-5 font-semibold text-carbon-50 hover:bg-carbon-700">

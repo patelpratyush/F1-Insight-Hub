@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { TelemetryLap } from "@f1/contract";
+import { SavedNotice } from "@/components/saved-notice";
+import { isOutage, NOT_SAVED } from "@/lib/saved-data";
 import { CompareCharts, CompareState, ProcessingState } from "@/components/telemetry/compare-state";
 import { FIRST_TELEMETRY_SEASON, SESSION_LABELS, TelemetryUnavailable } from "@/components/telemetry/session-picker";
 import { getApi, PUBLIC } from "@/lib/api";
@@ -35,20 +37,21 @@ async function teamColors(path: Path, a: TelemetryLap, b: TelemetryLap): Promise
 }
 
 async function Comparison({ path, a, b }: { path: Path; a: TelemetryLap; b: TelemetryLap }) {
+  const unreachable = () => ({ data: undefined, error: undefined, response: new Response(null, { status: 502 }) });
   const [res, colors, tr] = await Promise.all([
     getApi().GET("/v1/telemetry/{season}/{rnd}/{session}/compare", {
       params: { path, query: { a: `${a.driver.ref}:${a.lap_number}`, b: `${b.driver.ref}:${b.lap_number}` } },
       cache: "no-store",
-    }),
+    }).catch(unreachable),
     teamColors(path, a, b),
     getApi().GET("/v1/telemetry/{season}/{rnd}/{session}/track", {
       params: { path, query: { driver: a.driver.ref, lap: a.lap_number } },
       cache: "no-store",
-    }),
+    }).catch(unreachable),
   ]);
   const track = tr.data && "x" in tr.data ? tr.data : null; // no map rather than no comparison
   if (!res.data || !("distance_m" in res.data)) {
-    return <TelemetryUnavailable title="Comparison unavailable" detail={problemDetail(res.error) ?? `HTTP ${res.response.status}`} />;
+    return <TelemetryUnavailable title="Comparison unavailable" detail={isOutage(res.response) ? `${NOT_SAVED} The session's quickest laps are saved: try two of those.` : (problemDetail(res.error) ?? "These laps can't be compared.")} />;
   }
   return <CompareCharts data={res.data} a={a} b={b} colors={colors} track={track} />;
 }
@@ -86,9 +89,11 @@ export default async function TelemetrySessionPage({ params, searchParams }: { p
   // No Next data cache: a 202 must not be cached, and the api caches finished sessions itself.
   const { data, error, response } = await getApi().GET("/v1/telemetry/{season}/{rnd}/{session}/laps", {
     params: { path }, cache: "no-store",
-  });
+  }).catch(() => ({ data: undefined, error: undefined, response: null }));
   let body;
-  if (response.status === 503) {
+  if (response === null || (response.status >= 500 && response.status !== 503)) {
+    body = <TelemetryUnavailable title="Telemetry can't be reached right now" detail={NOT_SAVED} />;
+  } else if (response.status === 503) {
     body = <TelemetryUnavailable title="Telemetry isn't enabled yet" detail="Lap telemetry will appear here once processing is switched on." />;
   } else if (response.status === 202) {
     body = <ProcessingState />;
@@ -124,6 +129,7 @@ export default async function TelemetrySessionPage({ params, searchParams }: { p
   return (
     <section className="space-y-8">
       {header}
+      <SavedNotice />
       {body}
     </section>
   );

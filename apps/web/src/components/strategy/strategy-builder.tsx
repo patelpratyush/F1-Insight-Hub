@@ -1,10 +1,13 @@
 "use client";
 
-import { createApiClient, type components } from "@f1/contract";
+import type { components } from "@f1/contract";
 import { Button, cn, compoundClass } from "@f1/ui";
 import { type KeyboardEvent, type PointerEvent, useMemo, useRef, useState } from "react";
+import { browserApi } from "@/lib/browser-api";
+import { loadStrategyModel, localSimulation, type LocalSimulation } from "@/lib/strategy-model";
 import { realStrategies } from "@/lib/strategy-timeline";
 import { MAX_STOPS, MAX_STRATEGIES, moveBoundary, validateStrategyForm, type FieldError, type StintValue, type StrategyValue } from "@/lib/strategy-form";
+import { isOutage } from "@/lib/saved-data";
 import { CompoundPicker } from "./compound-picker";
 import { ExplanationCard } from "./explanation-card";
 import { RaceTimeline } from "./race-timeline";
@@ -15,7 +18,8 @@ type Track = components["schemas"]["TrackDefaultsOut"];
 type Status =
   | { kind: "idle" }
   | { kind: "loading" }
-  | { kind: "ready"; result: Simulation }
+  /** `local`: worked out here, because the service couldn't be reached. */
+  | { kind: "ready"; result: Simulation | LocalSimulation; local: boolean }
   | { kind: "error"; message: string; strategy?: number };
 
 const N = 5000;
@@ -46,7 +50,7 @@ export interface RaceChoice {
 
 /** Builds up to six strategies, validates them instantly, and runs the api's Monte Carlo comparison. */
 export function StrategyBuilder({ apiBaseUrl, races = [] }: { apiBaseUrl: string; races?: RaceChoice[] }) {
-  const api = useMemo(() => createApiClient(apiBaseUrl), [apiBaseUrl]);
+  const api = useMemo(() => browserApi(apiBaseUrl), [apiBaseUrl]);
   const [totalLaps, setTotalLaps] = useState(57);
   const [pitLoss, setPitLoss] = useState(22);
   const [safetyCar, setSafetyCar] = useState(0.3);
@@ -91,6 +95,7 @@ export function StrategyBuilder({ apiBaseUrl, races = [] }: { apiBaseUrl: string
     if (ask !== asked.current) return; // another circuit was picked while this one loaded
     setTrack(defaults?.data ?? null);
     if (defaults?.data?.laps) changeTotal(defaults.data.laps);
+    if (defaults?.data?.pit_loss) setPitLoss(Math.round(defaults.data.pit_loss.median_s * 2) / 2); // the slider's steps
     setReal(history?.data ? realStrategies(history.data) : []);
   };
 
@@ -102,11 +107,16 @@ export function StrategyBuilder({ apiBaseUrl, races = [] }: { apiBaseUrl: string
   const run = async () => {
     if (invalid) return; // field errors are already on screen; the api would reject the same input
     setStatus({ kind: "loading" });
+    const body = { ...assumptions, n: N, seed: null };
+    const here = async () => {
+      const model = await loadStrategyModel();
+      if (model) setStatus({ kind: "ready", result: localSimulation(model, track?.circuit_ref ?? null, body), local: true });
+      return model !== null;
+    };
     try {
-      const { data, error, response } = await api.POST("/v1/strategy/simulate", {
-        body: { ...assumptions, n: N, seed: null },
-      });
-      if (data) return setStatus({ kind: "ready", result: data });
+      const { data, error, response } = await api.POST("/v1/strategy/simulate", { body });
+      if (data) return setStatus({ kind: "ready", result: data, local: false });
+      if (isOutage(response) && (await here())) return;
       if (response.status === 429) return setStatus({ kind: "error", message: "Too many simulations from you in the last minute. Wait a moment and try again." });
       const p = error as { code?: string; message?: string; detail?: unknown; strategy?: number } | undefined;
       if (p?.code && p.message) {
@@ -114,6 +124,7 @@ export function StrategyBuilder({ apiBaseUrl, races = [] }: { apiBaseUrl: string
       }
       setStatus({ kind: "error", message: typeof p?.detail === "string" ? p.detail : `The simulation failed (HTTP ${response.status}). Check the inputs and try again.` });
     } catch {
+      if (await here()) return;
       setStatus({ kind: "error", message: "Couldn't reach the strategy service. Try again in a moment." });
     }
   };
@@ -173,7 +184,10 @@ export function StrategyBuilder({ apiBaseUrl, races = [] }: { apiBaseUrl: string
             {track.known
               ? `${track.race_name}: ${track.laps ? `${track.laps} laps, and ` : ""}tyre wear rated ${Math.round(track.deg_severity * 100)} out of 100. That rating is our own estimate, not a measurement.`
               : `${track.race_name}: we have no wear rating for this circuit, so average wear is used${track.laps ? "" : ". Set the race length yourself"}.`}{" "}
-            Pit loss, safety car chance, wear and fuel are yours to set.
+            {track.pit_loss
+              ? `Pit loss starts at what a typical stop cost in the ${track.pit_loss.season} race here, measured from ${track.pit_loss.stops} stops: half of them cost between ${track.pit_loss.low_s.toFixed(1)} and ${track.pit_loss.high_s.toFixed(1)} s. `
+              : "We couldn't measure pit loss here, so it stays where you set it. "}
+            All of these are yours to change.
           </p>
         ) : null}
         {real.length > 0 ? (
@@ -277,12 +291,18 @@ export function StrategyBuilder({ apiBaseUrl, races = [] }: { apiBaseUrl: string
             <div className={panel}>
               <ResultChart comparisons={status.result.comparisons} verdict={status.result.verdict} />
             </div>
-            <ExplanationCard explanation={status.result.explanation} source={status.result.explanation_source} />
+            {"explanation" in status.result ? (
+              <ExplanationCard explanation={status.result.explanation} source={status.result.explanation_source} />
+            ) : (
+              <p className={cn(panel, "self-start text-carbon-200")}>
+                The strategy service can&apos;t be reached, so your browser ran the {N.toLocaleString("en")} races itself with the same model. The written explanation needs the service.
+              </p>
+            )}
           </div>
         )}
       </div>
 
-      <RaceTimeline apiBaseUrl={apiBaseUrl} inputs={assumptions} />
+      <RaceTimeline apiBaseUrl={apiBaseUrl} inputs={assumptions} circuitRef={track?.circuit_ref ?? null} />
     </div>
   );
 }

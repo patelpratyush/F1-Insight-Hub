@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SavedNotice } from "@/components/saved-notice";
 import { FIRST_TELEMETRY_SEASON, SessionPicker, TelemetryUnavailable } from "@/components/telemetry/session-picker";
 import { getApi, PUBLIC } from "@/lib/api";
 
@@ -12,6 +13,7 @@ export default async function TelemetryPage({ searchParams }: { searchParams: Pr
   const { data, response } = await getApi().GET("/v1/telemetry/sessions", { params: { query: { season } }, ...PUBLIC }).catch(() => ({ data: undefined, response: null }));
   return (
     <section className="space-y-8">
+      <SavedNotice />
       <header className="space-y-3">
         <h1 className="display text-5xl md:text-7xl">Telemetry</h1>
         <p className="max-w-2xl text-lg text-carbon-200">Compare any two laps: speed, throttle, brake and gear by distance.</p>

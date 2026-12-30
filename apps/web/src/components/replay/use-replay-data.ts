@@ -1,9 +1,12 @@
 "use client";
 
-import { createApiClient, type TelemetryCircuit, type TelemetryCompare, type TelemetryCorner, type TelemetryLap, type TelemetryPath, type TelemetryTrack } from "@f1/contract";
+import { browserApi } from "@/lib/browser-api";
+import { isOutage, NOT_SAVED } from "@/lib/saved-data";
+import { type TelemetryCircuit, type TelemetryCompare, type TelemetryCorner, type TelemetryLap, type TelemetryPath, type TelemetryTrack } from "@f1/contract";
 import { useCallback, useEffect, useState } from "react";
 import type { LapRef } from "@/lib/compare-url";
 
+const LAPS_NOT_SAVED = `${NOT_SAVED} The quickest laps of some sessions are saved: open the replay without choosing laps.`;
 const RETRY_MS = 15_000;
 
 /** Everything the 3D view and the corner analysis need beyond the comparison itself. */
@@ -61,7 +64,7 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
   const [aKey, bKey] = [a && `${a.driver}:${a.lap}`, b && `${b.driver}:${b.lap}`];
 
   useEffect(() => {
-    const api = createApiClient(apiBaseUrl);
+    const api = browserApi(apiBaseUrl);
     const path = { season, rnd: round, session };
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -91,7 +94,7 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
           if (!r) throw new Error("unreachable");
           if (r.response.status === 202) return again();
           if (r.response.status === 503) return show({ kind: "disabled" });
-          if (!r.data || !("laps" in r.data)) return show({ kind: "error", message: problem(r.error) ?? "Couldn't load this session's laps." });
+          if (!r.data || !("laps" in r.data)) return show({ kind: "error", message: isOutage(r.response) ? NOT_SAVED : (problem(r.error) ?? "Couldn't load this session's laps.") });
           if (!cancelled) setLaps(r.data.laps);
           const best = quickestPair(r.data.laps);
           if (!best) return show({ kind: "none" });
@@ -106,7 +109,7 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
         if (c.response.status === 202 || tr.response.status === 202) return again();
         if (c.response.status === 503 || tr.response.status === 503) return show({ kind: "disabled" });
         if (!(c.data && tr.data && "distance_m" in c.data && "x" in tr.data)) {
-          return show({ kind: "error", message: problem(c.error ?? tr.error) ?? "Couldn't load these laps." });
+          return show({ kind: "error", message: isOutage(c.response) || isOutage(tr.response) ? LAPS_NOT_SAVED : (problem(c.error ?? tr.error) ?? "Couldn't load these laps.") });
         }
         const ready = { kind: "ready" as const, a: first, b: second, compare: c.data, track: tr.data };
         show({ ...ready, place: null });
@@ -137,7 +140,7 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
           show({ ...ready, place: "The circuit data couldn't be reached." });
         }
       } catch {
-        show({ kind: "error", message: "Couldn't reach the telemetry service. Try again in a moment." });
+        show({ kind: "error", message: aKey ? LAPS_NOT_SAVED : NOT_SAVED });
       }
     };
     void run();

@@ -1,5 +1,7 @@
 "use client";
-import { createApiClient, type components } from "@f1/contract";
+import { browserApi } from "@/lib/browser-api";
+import { isOutage, NOT_SAVED } from "@/lib/saved-data";
+import { type components } from "@f1/contract";
 import Link from "next/link";
 import { teamStyle } from "@/components/team-theme";
 import { useEffect, useMemo, useState } from "react";
@@ -91,7 +93,7 @@ export function PredictionView({ apiBaseUrl, season, round }: { apiBaseUrl: stri
   const [colors, setColors] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    const api = createApiClient(apiBaseUrl);
+    const api = browserApi(apiBaseUrl);
     const path = { season, round };
     let cancelled = false;
     (async () => {
@@ -104,7 +106,7 @@ export function PredictionView({ apiBaseUrl, season, round }: { apiBaseUrl: stri
         if (res.response.status === 404) return setLoad({ kind: "none" });
         if (!res.data) {
           const detail: unknown = res.error?.detail; // a string for problems, a list for 422 validation errors
-          return setLoad({ kind: "error", message: typeof detail === "string" ? detail : `HTTP ${res.response.status}` });
+          return setLoad({ kind: "error", message: isOutage(res.response) ? NOT_SAVED : typeof detail === "string" ? detail : "The service gave no reason." });
         }
         setLoad({ kind: "ready", run: res.data });
         setHistory(hist?.data ?? []);
@@ -114,7 +116,7 @@ export function PredictionView({ apiBaseUrl, season, round }: { apiBaseUrl: stri
         if (cancelled) return;
         setColors(Object.fromEntries(teams.flatMap((t, i) => (t.status === "fulfilled" && t.value.data ? [[refs[i]!, t.value.data.color]] : []))));
       } catch {
-        if (!cancelled) setLoad({ kind: "error", message: "Couldn't reach the predictions service. Try again in a moment." });
+        if (!cancelled) setLoad({ kind: "error", message: NOT_SAVED });
       }
     })();
     return () => {

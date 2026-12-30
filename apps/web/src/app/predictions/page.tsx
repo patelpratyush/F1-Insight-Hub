@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SavedNotice } from "@/components/saved-notice";
 import { ServiceDown } from "@/components/home/home-sections";
-import { getApi, PUBLIC } from "@/lib/api";
+import { getApi, PUBLIC, savedAt } from "@/lib/api";
 import { raceDay } from "@/lib/format";
 import { keepLastGood } from "@/lib/last-good";
 import { upcomingRace } from "@/lib/next-race";
@@ -13,11 +14,12 @@ export default async function PredictionsPage() {
   const { data } = await getApi()
     .GET("/v1/calendar", { params: { query: {} }, ...PUBLIC })
     .catch(() => ({ data: undefined }));
-  keepLastGood(!data);
+  keepLastGood(!data || savedAt() !== null);
   const races = data ?? [];
   const next = upcomingRace(races, new Date());
   return (
     <section className="flex flex-col gap-6">
+      <SavedNotice />
       <header className="flex flex-col gap-2">
         <h1 className="display text-5xl md:text-7xl">Predictions</h1>
         <p className="text-lg text-carbon-200">Win, podium and points chances for every driver, with the uncertainty shown.</p>
