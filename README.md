@@ -18,6 +18,10 @@ Local S3-compatible storage is SeaweedFS (`s3` service, port 9000). Production u
 
 Hosting: api, worker, Postgres and Redis on Railway (ADR 0004); web on Vercel.
 
+The 3D garage, lap replay, prediction grid and strategy views are described in `docs/3d-experience/`:
+`ARCHITECTURE.md` (how it works), `DATA_SOURCES.md` (what is real and what is drawn) and
+`IMPLEMENTATION_PLAN.md` (status, test results, limits). Model credits: `apps/web/public/models/CREDITS.md`.
+
 See `docs/superpowers/specs` and `docs/superpowers/plans` for design and roadmap.
 
 ## Launch and operations

@@ -12,6 +12,7 @@ const PUBLIC_PAGES = [
   "/teams/mclaren",
   "/live/990001",
   "/telemetry",
+  "/replay",
   "/news",
   "/predictions",
   "/strategy",
