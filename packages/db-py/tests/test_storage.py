@@ -41,3 +41,13 @@ def test_put_file_get_file_and_delete(store: ObjectStore, tmp_path: Path) -> Non
     assert out.read_bytes() == b"dump-bytes"
     store.delete("backups/2026/12/13/f1.dump")
     assert store.list_prefix("backups/") == []
+
+
+def test_provider_urls_are_converted_for_asyncpg() -> None:
+    from f1_db.session import asyncpg_url
+
+    neon = "postgresql://u:p@ep-x.neon.tech/f1?sslmode=require&channel_binding=require"
+    assert asyncpg_url(neon) == "postgresql+asyncpg://u:p@ep-x.neon.tech/f1?ssl=require"
+    assert asyncpg_url("postgres://u:p@h:5432/db") == "postgresql+asyncpg://u:p@h:5432/db"
+    local = "postgresql+asyncpg://f1:f1@localhost:5432/f1"
+    assert asyncpg_url(local) == local
