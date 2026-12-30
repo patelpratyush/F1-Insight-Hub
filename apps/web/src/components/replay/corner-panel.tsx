@@ -13,6 +13,8 @@ const kmh = (v: number) => v.toFixed(0);
 
 export interface CornerPanelProps {
   corners: TelemetryCorner[];
+  /** The circuit's own turn numbers are known. */
+  official: boolean;
   names: [Entry, Entry];
   laps: [ReplayLap, ReplayLap];
   selected: number | null;
@@ -22,7 +24,7 @@ export interface CornerPanelProps {
   canWatch: boolean;
 }
 
-export function CornerPanel({ corners, names, laps, selected, onSelect, onWatch, canWatch }: CornerPanelProps) {
+export function CornerPanel({ corners, official, names, laps, selected, onSelect, onWatch, canWatch }: CornerPanelProps) {
   const biggest = Math.max(0.05, ...corners.map((c) => Math.abs(c.delta_s)));
   const corner = selected === null ? null : corners[selected];
   return (
@@ -30,8 +32,9 @@ export function CornerPanel({ corners, names, laps, selected, onSelect, onWatch,
       <header className="space-y-1">
         <h2 id="corners-title" className="condensed text-[26px] font-bold">Corner by corner</h2>
         <p className="max-w-3xl text-[15px] text-carbon-200">
-          Where each car gains, from the straight before a corner to the straight after it. Corners are found from the shape of the lap and
-          counted from the start line, so their numbers can differ from the circuit&apos;s own.
+          Where each car gains, from the straight before a corner to the straight after it. {official
+            ? "Corners are found from the shape of the lap and carry the circuit's official turn numbers."
+            : "Corners are found from the shape of the lap and counted from the start line. The numbers are estimates and can differ from the circuit's own."}
         </p>
       </header>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -43,7 +46,7 @@ export function CornerPanel({ corners, names, laps, selected, onSelect, onWatch,
                 type="button" aria-pressed={selected === i} onClick={() => onSelect(selected === i ? null : i)}
                 className={cn("min-h-16 w-full rounded-lg px-3 py-2 text-left", selected === i ? "bg-carbon-50 text-carbon-950" : "bg-carbon-700 hover:bg-carbon-500/40")}
               >
-                <span className="block text-[15px] font-semibold">{cornerName(c.numbers)}</span>
+                <span className="block text-[15px] font-semibold">{cornerName(c, official)}</span>
                 <span className={cn("tabular-nums block text-sm", selected === i ? "text-carbon-700" : "text-carbon-200")}>
                   {c.reliable ? (Math.abs(c.delta_s) < 0.0005 ? "Level" : `${ahead.label} gains ${Math.abs(c.delta_s).toFixed(3)} s`) : "Position data missing"}
                 </span>
@@ -55,12 +58,12 @@ export function CornerPanel({ corners, names, laps, selected, onSelect, onWatch,
           );
         })}
       </ul>
-      {corner ? <CornerDetail corner={corner} names={names} laps={laps} {...(canWatch ? { onWatch: () => onWatch(selected!) } : {})} /> : null}
+      {corner ? <CornerDetail corner={corner} official={official} names={names} laps={laps} {...(canWatch ? { onWatch: () => onWatch(selected!) } : {})} /> : null}
     </section>
   );
 }
 
-function CornerDetail({ corner, names, laps, onWatch }: { corner: TelemetryCorner; names: [Entry, Entry]; laps: [ReplayLap, ReplayLap]; onWatch?: () => void }) {
+function CornerDetail({ corner, official, names, laps, onWatch }: { corner: TelemetryCorner; official: boolean; names: [Entry, Entry]; laps: [ReplayLap, ReplayLap]; onWatch?: () => void }) {
   const before = (m: number | null) => (m === null ? "None" : m <= corner.apex_m ? `${Math.round(corner.apex_m - m)} m before the apex` : `${Math.round(m - corner.apex_m)} m after the apex`);
   const rows: [string, (s: Side) => string][] = [
     ["Fastest on the way in", (s) => speed(s.entry_kph)],
@@ -84,7 +87,7 @@ function CornerDetail({ corner, names, laps, onWatch }: { corner: TelemetryCorne
   return (
     <div className="space-y-5 border-t border-carbon-700 pt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="condensed text-[22px] font-bold">{cornerName(corner.numbers)}</h3>
+        <h3 className="condensed text-[22px] font-bold">{cornerName(corner, official)}</h3>
         {onWatch ? (
           <button type="button" onClick={onWatch} className="min-h-11 rounded-lg bg-carbon-50 px-4 text-[15px] font-semibold text-carbon-950">Watch it at quarter speed</button>
         ) : null}

@@ -1,4 +1,5 @@
-import { CanvasTexture, Color, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
+import { CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
+import type { TelemetryCircuit } from "@f1/contract";
 import { HALF_ROAD_M } from "./circuit-geometry";
 
 function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): CanvasTexture {
@@ -53,6 +54,16 @@ function painted(options: { roughness: number; doubleSide?: boolean; attributes?
   return m;
 }
 
+type Setting = NonNullable<TelemetryCircuit["setting"]>;
+/** Dark and light shades of the open ground, linear. */
+const GROUND: Record<Setting["surroundings"], [dark: string, light: string]> = {
+  parkland: ["0.082, 0.112, 0.045", "0.122, 0.142, 0.062"],
+  desert: ["0.300, 0.222, 0.138", "0.395, 0.305, 0.200"],
+  urban: ["0.120, 0.120, 0.122", "0.178, 0.176, 0.170"],
+};
+/** Where hard run-off beside the road gives way to open ground, metres from its edge. */
+const PAVED_M: Record<Setting["kind"], number> = { permanent: 2.3, hybrid: 5, street: 40 };
+
 export interface CircuitMaterials {
   road: MeshStandardMaterial;
   verge: MeshStandardMaterial;
@@ -60,10 +71,15 @@ export interface CircuitMaterials {
   kerb: MeshStandardMaterial;
   barrier: MeshStandardMaterial;
   concrete: MeshStandardMaterial;
+  fence: MeshBasicMaterial;
+  building: MeshStandardMaterial;
   dispose: () => void;
 }
 
-export function createCircuitMaterials(length: number, sectors: readonly number[]): CircuitMaterials {
+export function createCircuitMaterials(length: number, sectors: readonly number[], setting: Setting | null): CircuitMaterials {
+  const [dark, light] = GROUND[setting?.surroundings ?? "parkland"];
+  const paved = PAVED_M[setting?.kind ?? "permanent"];
+  const wall = setting?.kind === "street";
   const uniforms = { uLength: { value: length }, uSectors: { value: [sectors[0] ?? -100, sectors[1] ?? -100] } };
   const road = painted({
     roughness: 0.93,
@@ -98,9 +114,9 @@ export function createCircuitMaterials(length: number, sectors: readonly number[
       float out_ = abs(vRoad.x) - ${HALF_ROAD_M.toFixed(1)};
       float n = mix(noise(vRoad * 7.0), 0.5, far);
       float wide = noise(vRoad * 0.12);
-      vec3 grass = mix(vec3(0.082, 0.112, 0.045), vec3(0.122, 0.142, 0.062), wide) * (0.62 + 0.76 * n);
+      vec3 grass = mix(vec3(${dark}), vec3(${light}), wide) * (0.62 + 0.76 * n);
       vec3 hard = vec3(0.17, 0.168, 0.16) * (0.8 + 0.35 * n);
-      diffuseColor.rgb = mix(hard, grass, smoothstep(2.1, 2.5, out_ + 0.25 * n));`,
+      diffuseColor.rgb = mix(hard, grass, smoothstep(${(paved - 0.2).toFixed(1)}, ${(paved + 0.2).toFixed(1)}, out_ + 0.25 * n));`,
   });
   const ground = painted({
     roughness: 1,
@@ -108,7 +124,7 @@ export function createCircuitMaterials(length: number, sectors: readonly number[
     colour: /* glsl */ `
       float n = mix(noise(vRoad * 1.7), 0.5, far);
       float wide = noise(vRoad * 0.011) * 0.6 + noise(vRoad * 0.05) * 0.4;
-      diffuseColor.rgb = mix(vec3(0.075, 0.102, 0.042), vec3(0.128, 0.140, 0.066), wide) * (0.75 + 0.5 * n);`,
+      diffuseColor.rgb = mix(vec3(${dark}) * 0.92, vec3(${light}), wide) * (0.75 + 0.5 * n);`,
   });
   const barrier = painted({
     roughness: 0.55,
@@ -116,16 +132,32 @@ export function createCircuitMaterials(length: number, sectors: readonly number[
     uniforms,
     colour: /* glsl */ `
       float post = 1.0 - smoothstep(0.06, 0.06 + px.y, abs(mod(vRoad.y, 4.0) - 2.0));
-      vec3 c = vec3(0.36, 0.37, 0.385) * (0.9 + 0.2 * noise(vec2(vRoad.y * 0.4, 3.0)));
+      vec3 c = vec3(${wall ? "0.50, 0.50, 0.49" : "0.36, 0.37, 0.385"}) * (0.9 + 0.2 * noise(vec2(vRoad.y * 0.4, 3.0)));
       diffuseColor.rgb = mix(c, vec3(0.12), post * (1.0 - far));`,
   });
   const stripes: Texture = kerbTexture();
   stripes.repeat.set(1, 1 / 3);
   const kerb = new MeshStandardMaterial({ map: stripes, roughness: 0.75 });
   const concrete = new MeshStandardMaterial({ color: new Color("#6d6f73"), roughness: 0.9, side: DoubleSide });
-  const all = [road, verge, ground, kerb, barrier, concrete];
+  // Too fine a mesh to draw: seen from a car it is a grey veil.
+  const fence = new MeshBasicMaterial({ color: "#5b636c", transparent: true, opacity: 0.2, side: DoubleSide, depthWrite: false });
+  const building = new MeshStandardMaterial({ roughness: 0.85 });
+  building.onBeforeCompile = (shader) => {
+    shader.vertexShader = `varying vec3 vWall;\n${shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vWall = vec3(position.x * length(instanceMatrix[0].xyz), (position.y + 0.5) * length(instanceMatrix[1].xyz), position.z * length(instanceMatrix[2].xyz));
+        if (abs(normal.x) > 0.5) vWall.x = 0.0; else if (abs(normal.z) > 0.5) vWall.z = 0.0; else vWall.y = -1.0;
+      #endif`)}`;
+    shader.fragmentShader = `varying vec3 vWall;\n${shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+      vec2 cell = vec2(vWall.x + vWall.z, vWall.y) / vec2(3.1, 3.4);
+      float soft = clamp(max(fwidth(cell.x), fwidth(cell.y)) * 1.6, 0.0, 1.0);
+      vec2 f = abs(fract(cell) - 0.5);
+      float window = vWall.y < 0.0 ? 0.0 : mix(step(f.x, 0.27) * step(f.y, 0.24), 0.26, soft);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.07, 0.09), window * 0.85);`)}`;
+  };
+  const all = [road, verge, ground, kerb, barrier, concrete, fence, building];
   return {
-    road, verge, ground, kerb, barrier, concrete,
+    road, verge, ground, kerb, barrier, concrete, fence, building,
     dispose: () => {
       stripes.dispose();
       for (const m of all) m.dispose();

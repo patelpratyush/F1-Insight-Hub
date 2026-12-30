@@ -1,4 +1,4 @@
-import type { TelemetryLap } from "@f1/contract";
+import type { TelemetryCircuit, TelemetryLap } from "@f1/contract";
 import type { LapRef } from "@/lib/compare-url";
 import type { GridDriver } from "@/lib/grid";
 import { formatLapTime } from "@/lib/format";
@@ -61,5 +61,14 @@ export function gapText(gapAt: GapAt, ms: number, a: string, b: string): string 
 
 export const clockText = (ms: number) => formatLapTime(Math.round(ms));
 
-export const cornerName = (numbers: readonly number[]) =>
-  numbers.length > 1 ? `Corners ${numbers[0]}–${numbers.at(-1)}` : `Corner ${numbers[0]}`;
+const named = (one: string, n: readonly number[]) => (n.length > 1 ? `${one}s ${n[0]}–${n.at(-1)}` : `${one} ${n[0]}`);
+
+/** "Turn 5" is the circuit's own number. "Corner 5" is our count from the start line, used when the circuit's numbers aren't known. */
+export const cornerName = (c: { numbers: readonly number[]; turns: readonly number[] }, official: boolean) =>
+  c.turns.length > 0 ? named("Turn", c.turns) : official ? "Unnumbered bend" : named("Corner", c.numbers);
+
+const PLACE = { permanent: "a permanent circuit", street: "a street circuit", hybrid: "a circuit that mixes roads and purpose-built track" };
+
+/** The kind of place the generic scenery is drawn for. */
+export const circuitKind = (setting: TelemetryCircuit["setting"]) =>
+  setting ? `${PLACE[setting.kind]}${setting.surroundings === "desert" ? " in a desert" : ""}` : "a typical circuit";

@@ -27,6 +27,7 @@ CURVATURE_SMOOTH_M = 9.0
 CORNER_RADIUS_M = 300.0
 CORNER_MIN_TURN_DEG = 17.0
 CORNER_MERGE_GAP_M = 16.0
+DOUBLE_APEX_DIP = 0.55  # how far the bend has to open, against its slacker half, to be two corners
 # The position feed runs a few hundredths of a second off the timing loop: a few metres at speed.
 LINE_TOLERANCE_M = 25.0
 SEARCH_FRACTION = 0.03  # how far along the lap to look for the nearest point; keeps bridges apart
@@ -217,6 +218,29 @@ def _curvature(x: F, y: F, step: float) -> F:
     return _smooth(turn / (2 * step), sigma)
 
 
+def _split_double_apexes(runs: list[list[int]], k: F, step: float) -> list[list[int]]:
+    """Two corners the same way with no straight between them: the line opens out and tightens
+    again. Both halves have to turn the car enough to be a corner, or it stays one."""
+    out: list[list[int]] = []
+    todo = list(reversed(runs))
+    while todo:
+        start, end, sign = todo.pop()
+        inside = k[start : end + 1]
+        # The tightest bend before each sample, the tightest after it, and the slacker of the two.
+        before = np.maximum.accumulate(inside)
+        after = np.maximum.accumulate(inside[::-1])[::-1]
+        opened = inside / np.minimum(before, after)
+        cut = int(np.argmin(opened)) if len(inside) > 2 else 0
+        halves = float(np.sum(inside[:cut])), float(np.sum(inside[cut:]))
+        turns = np.degrees(min(halves) * step) >= CORNER_MIN_TURN_DEG
+        lasts = float(np.sum(opened < DOUBLE_APEX_DIP)) * step > CORNER_MERGE_GAP_M
+        if cut and turns and lasts:
+            todo += [[start + cut, end, sign], [start, start + cut - 1, sign]]
+        else:
+            out.append([start, end, sign])
+    return out
+
+
 def find_corners(curvature: F, step: float) -> tuple[Corner, ...]:
     """Runs tighter than CORNER_RADIUS_M that turn the car by at least CORNER_MIN_TURN_DEG."""
     n = len(curvature)
@@ -239,7 +263,7 @@ def find_corners(curvature: F, step: float) -> tuple[Corner, ...]:
         else:
             runs.append([i, i, sign])
     found: list[tuple[float, float, float, int, float, float]] = []
-    for start, end, sign in runs:
+    for start, end, sign in _split_double_apexes(runs, np.abs(curvature[order]), step):
         where = order[start : end + 1]
         k = curvature[where]
         turned = float(np.degrees(np.sum(k) * step))

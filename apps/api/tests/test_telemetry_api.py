@@ -398,7 +398,10 @@ async def test_circuit_is_rebuilt_from_the_sessions_laps(
     assert [c["direction"] for c in body["corners"]] == ["left", "left"]
     assert body["sectors_m"] == pytest.approx([1250, 2500], abs=20)
     assert body["laps_used"] == 4
-    assert r.headers["cache-control"].endswith("immutable")
+    # Nobody has numbered this made-up circuit, so its corners are only counted.
+    assert body["turns"] == [] and all(c["turns"] == [] for c in body["corners"])
+    assert "immutable" not in r.headers["cache-control"]  # code that makes it can change
+    assert "Origin" in r.headers["vary"]
 
 
 async def test_path_places_a_lap_on_the_circuit(client: AsyncClient, circuit_laps: None) -> None:

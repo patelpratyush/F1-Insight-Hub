@@ -1,11 +1,11 @@
 "use client";
 
 import { useThree } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
-import { BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, SRGBColorSpace } from "three";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, type InstancedMesh, type Material, Object3D, SRGBColorSpace } from "three";
 import { skyEnvironment } from "../scene/environment";
 import { useQuality } from "../scene/use-quality";
-import { barrierMesh, deckMesh, groundMesh, HALF_ROAD_M, kerbMesh, layOut, roadMesh, vergeMesh, type MeshData } from "./circuit-geometry";
+import { barrierMesh, cityBlocks, deckMesh, fenceMesh, groundMesh, HALF_ROAD_M, kerbMesh, layOut, roadMesh, vergeMesh, type Block, type MeshData } from "./circuit-geometry";
 import type { CircuitLine } from "./circuit-line";
 import { createCircuitMaterials } from "./circuit-materials";
 
@@ -34,16 +34,18 @@ export function CircuitScene({ line, paint, boards = true }: { line: CircuitLine
       verges: ([1, -1] as const).map((side) => geometry(vergeMesh(layout, side))),
       kerbs: ([1, -1] as const).map((side) => geometry(kerbMesh(layout, side))),
       barriers: ([1, -1] as const).map((side) => geometry(barrierMesh(layout, side))),
+      fences: layout.kind === "permanent" ? [] : ([1, -1] as const).map((side) => geometry(fenceMesh(layout, side))),
+      blocks: line.source.setting?.surroundings === "urban" && layout.kind !== "permanent" ? cityBlocks(layout) : [],
       deck: geometry(deckMesh(layout)),
       ground: geometry(ground.mesh),
       centre: ground.centre,
       radius: ground.radius,
     };
   }, [line, circuitStep_m]);
-  const materials = useMemo(() => createCircuitMaterials(line.length, line.source.sectors_m), [line]);
+  const materials = useMemo(() => createCircuitMaterials(line.length, line.source.sectors_m, line.source.setting), [line]);
 
   useEffect(() => () => {
-    for (const g of [parts.road, parts.deck, parts.ground, ...parts.verges, ...parts.kerbs, ...parts.barriers]) g.dispose();
+    for (const g of [parts.road, parts.deck, parts.ground, ...parts.verges, ...parts.kerbs, ...parts.barriers, ...parts.fences]) g.dispose();
   }, [parts]);
   useEffect(() => () => materials.dispose(), [materials]);
 
@@ -63,6 +65,8 @@ export function CircuitScene({ line, paint, boards = true }: { line: CircuitLine
       {parts.verges.map((g, i) => <mesh key={i} geometry={g} material={materials.verge} receiveShadow />)}
       {parts.kerbs.map((g, i) => <mesh key={i} geometry={g} material={materials.kerb} receiveShadow />)}
       {parts.barriers.map((g, i) => <mesh key={i} geometry={g} material={materials.barrier} />)}
+      {parts.fences.map((g, i) => <mesh key={i} geometry={g} material={materials.fence} />)}
+      {parts.blocks.length > 0 ? <Blocks key={parts.blocks.length} blocks={parts.blocks} material={materials.building} /> : null}
       <mesh geometry={parts.deck} material={materials.concrete} />
       <mesh geometry={parts.ground} material={materials.ground} />
       <mesh position={[parts.centre.x, parts.centre.y - 14, parts.centre.z]} rotation-x={-Math.PI / 2} material={materials.ground}>
@@ -72,6 +76,34 @@ export function CircuitScene({ line, paint, boards = true }: { line: CircuitLine
       {boards ? <Boards line={line} /> : null}
       <Sky />
     </>
+  );
+}
+
+const SHADES = ["#8d8f90", "#a39c91", "#777d84", "#b0aca3"].map((c) => new Color(c));
+
+function Blocks({ blocks, material }: { blocks: Block[]; material: Material }) {
+  const mesh = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const m = mesh.current;
+    if (!m) return;
+    const o = new Object3D();
+    blocks.forEach((b, i) => {
+      o.position.set(b.x, b.y + b.height / 2, b.z);
+      o.rotation.y = b.heading;
+      o.scale.set(b.width, b.height, b.depth);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+      m.setColorAt(i, SHADES[i % SHADES.length]!);
+    });
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.computeBoundingSphere();
+    return () => void m.dispose();
+  }, [blocks]);
+  return (
+    <instancedMesh ref={mesh} args={[undefined, material, blocks.length]}>
+      <boxGeometry />
+    </instancedMesh>
   );
 }
 
@@ -125,7 +157,7 @@ function plate(text: string, aspect: number, back = "#101215", ink = "#f5f5f7"):
   return t;
 }
 
-/** Signs beside the road: each detected corner's number, and the distance every 500 m. */
+/** Signs beside the road: turn numbers (the circuit's own when they are known, otherwise our count of the corners) and the distance every 500 m. */
 function Boards({ line }: { line: CircuitLine }) {
   const signs = useMemo(() => {
     const at = (s: number, side: 1 | -1) => {
@@ -133,9 +165,11 @@ function Boards({ line }: { line: CircuitLine }) {
       const p = line.poseAt(s, side * (HALF_ROAD_M + 1.9));
       return { position: [p.x, p.y - 0.1, p.z] as const, heading: road.heading };
     };
-    const corners = line.source.corners.map((c) => ({
-      ...at(c.start_m, c.direction === "left" ? -1 : 1), key: `c${c.number}`, text: String(c.number), width: 0.8, back: "#f2f2ef", ink: "#101215",
-    }));
+    const { corners: found, turns } = line.source;
+    const places = turns.length > 0
+      ? turns.map((t) => ({ text: t.number, s: t.at_m - 30, left: line.curvatureAt(t.at_m) > 0 })).filter((t, i, all) => t.text !== all[i - 1]?.text)
+      : found.map((c) => ({ text: c.number, s: c.start_m, left: c.direction === "left" }));
+    const corners = places.map((c) => ({ ...at(c.s, c.left ? -1 : 1), key: `c${c.text}`, text: String(c.text), width: 0.8, back: "#f2f2ef", ink: "#101215" }));
     const distances = Array.from({ length: Math.floor((line.length - 200) / 500) }, (_, i) => ({
       ...at((i + 1) * 500, 1), key: `d${i}`, text: `${((i + 1) / 2).toFixed(1)} km`, width: 1.7, back: "#101215", ink: "#f5f5f7",
     }));

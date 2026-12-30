@@ -1,19 +1,23 @@
 """Serve processed lap telemetry (Parquet in object storage, indexed in Postgres)."""
 
 import asyncio
-import io
 import re
 import uuid
 from dataclasses import asdict, dataclass
 
 import numpy as np
-import pyarrow.parquet as pq
+from f1_core.circuits import circuit_setting
 from f1_core.telemetry.circuit import MAX_LAPS, MIN_LAPS, Circuit, build_circuit, place_lap
 from f1_core.telemetry.corners import CornerLap, compare_corners
 from f1_core.telemetry.delta import align_pair
+from f1_core.telemetry.parquet import read_columns
 from f1_core.telemetry.quality import summarize_quality
 from f1_core.telemetry.resample import ResampledLap
 from f1_core.telemetry.sectors import LapSummary, color_sectors
+from f1_core.telemetry.turns import number_corners, official_turns
+from f1_db.models import (
+    Circuit as CircuitRow,
+)
 from f1_db.models import (
     Driver,
     LapRecord,
@@ -33,6 +37,7 @@ from f1_api.errors import ProblemError
 from f1_api.schemas.standings import DriverRef
 from f1_api.schemas.telemetry import (
     ChannelsOut,
+    CircuitSettingOut,
     CompareOut,
     CornerCompareOut,
     CornerLapOut,
@@ -43,6 +48,7 @@ from f1_api.schemas.telemetry import (
     TrackCornerOut,
     TrackLineOut,
     TrackOut,
+    TurnOut,
 )
 
 LAP_REF = re.compile(r"^([a-z0-9_]{2,40}):([1-9][0-9]{0,2})$")
@@ -212,8 +218,7 @@ class TelemetryService:
         store = self.store
 
         async def load() -> ResampledLap:
-            t = pq.read_table(io.BytesIO(await store.aget_bytes(key)))
-            col = {name: t.column(name).to_numpy() for name in t.column_names}
+            col = read_columns(await store.aget_bytes(key))
             return ResampledLap(
                 distance_m=col["distance_m"],
                 time_s=col["time_s"],
@@ -291,6 +296,16 @@ class TelemetryService:
 
         return await self.circuits.get(str(sid), load)
 
+    async def _circuit_ref(self, sid: uuid.UUID) -> str | None:
+        return (
+            await self.session.execute(
+                select(CircuitRow.ref)
+                .join(Race, Race.circuit_id == CircuitRow.id)
+                .join(RaceSession, RaceSession.race_id == Race.id)
+                .where(RaceSession.id == sid)
+            )
+        ).scalar_one_or_none()
+
     async def _sector_ends(self, sid: uuid.UUID, circuit: Circuit) -> list[float]:
         """Where sector times put the two intermediate lines: the median over the quickest laps."""
         rows = (
@@ -324,13 +339,22 @@ class TelemetryService:
 
     async def circuit(self, sid: uuid.UUID) -> TrackLineOut:
         c = await self._circuit(sid)
+        ref = await self._circuit_ref(sid)
+        turns = official_turns(ref, c.length_m)
+        setting = circuit_setting(ref)
+        numbered = number_corners(c.corners, turns, c.length_m)
         return TrackLineOut(
             length_m=round(c.length_m, 1),
             step_m=c.step_m,
             x=_r(c.x_m),
             y=_r(c.y_m),
             z=None if c.z_m is None else _r(c.z_m),
-            corners=[TrackCornerOut(**asdict(k)) for k in c.corners],
+            corners=[
+                TrackCornerOut(**asdict(k), turns=t)
+                for k, t in zip(c.corners, numbered, strict=True)
+            ],
+            turns=[TurnOut(number=t.number, at_m=round(t.at_m, 1)) for t in turns],
+            setting=None if setting is None else CircuitSettingOut(**asdict(setting)),
             sectors_m=await self._sector_ends(sid, c),
             laps_used=c.laps_used,
             spread_m=round(c.spread_m, 2),
@@ -368,6 +392,14 @@ class TelemetryService:
         def out(lap: CornerLap) -> CornerLapOut:
             return CornerLapOut(**asdict(lap))
 
+        turns = official_turns(await self._circuit_ref(sid), circuit.length_m)
+        numbered = dict(
+            zip(
+                (c.number for c in circuit.corners),
+                number_corners(circuit.corners, turns, circuit.length_m),
+                strict=True,
+            )
+        )
         rows = compare_corners(
             circuit,
             lap_a,
@@ -380,6 +412,7 @@ class TelemetryService:
             corners=[
                 CornerCompareOut(
                     numbers=[c.number for c in r.corners],
+                    turns=sorted({t for c in r.corners for t in numbered[c.number]}),
                     apex_m=r.corners[0].apex_m,
                     start_m=r.zone_start_m,
                     end_m=r.zone_end_m,

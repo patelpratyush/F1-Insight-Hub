@@ -23,7 +23,7 @@ import { useQualityState } from "@/three/scene/use-quality";
 import { parseCompound } from "@/three/types";
 import { CornerPanel } from "./corner-panel";
 import { Hud, HUD_PARTS, HUD_PRESETS, type HudPart } from "./hud";
-import { cornerName, type Entry } from "./model";
+import { circuitKind, cornerName, type Entry } from "./model";
 import { Choice, Transport, type Segment } from "./transport";
 import type { ReplayLoad } from "./use-replay-data";
 
@@ -81,15 +81,16 @@ export function ReplayStudio({ data, names }: { data: Extract<ReplayLoad, { kind
     const list: Segment[] = [{ id: "lap", label: "Whole lap", start: 0, end: durationMs }];
     if (!model) return list;
     const at = (s: number) => model.laps[0].timeAtProgress(s) * 1000;
-    const { sectors_m, corners: found } = model.line.source;
+    const { sectors_m, corners: found, turns } = model.line.source;
+    const official = turns.length > 0;
     const lapEnd = model.laps[0].seconds * 1000;
     if (sectors_m.length === 2) {
       const cuts = [0, at(sectors_m[0]!), at(sectors_m[1]!), lapEnd];
       for (let i = 0; i < 3; i++) list.push({ id: `sector${i + 1}`, label: `Sector ${i + 1}`, start: cuts[i]!, end: cuts[i + 1]! });
     }
     const zones = corners.length > 0
-      ? corners.map((c) => ({ label: cornerName(c.numbers), from: c.start_m, to: c.end_m }))
-      : found.map((c) => ({ label: cornerName([c.number]), from: Math.max(0, c.start_m - 80), to: Math.min(model.line.length, c.end_m + 60) }));
+      ? corners.map((c) => ({ label: cornerName(c, official), from: c.start_m, to: c.end_m }))
+      : found.map((c) => ({ label: cornerName({ numbers: [c.number], turns: c.turns }, official), from: Math.max(0, c.start_m - 80), to: Math.min(model.line.length, c.end_m + 60) }));
     zones.forEach((z, i) => {
       const [start, end] = [at(z.from), at(z.to)];
       if (end > start) list.push({ id: `corner${i}`, label: z.label, start, end });
@@ -244,14 +245,14 @@ export function ReplayStudio({ data, names }: { data: Extract<ReplayLoad, { kind
               ))}
             </div>
           </details>
-          <Explain sync={sync} spacing={spacing} paint={paintMode} compared={second !== null} names={names} flat={model ? !model.line.hasElevation : false} />
+          <Explain sync={sync} spacing={spacing} paint={paintMode} compared={second !== null} names={names} flat={model ? !model.line.hasElevation : false} place={circuitKind(model?.line.source.setting ?? null)} />
         </SceneOptions>
       ) : null}
 
       {second && view === "charts" ? <Comparison data={data} names={[first, second]} clock={clock} laps={model?.laps ?? null} /> : null}
       {second && model?.laps[1] && corners.length > 0 ? (
         <CornerPanel
-          corners={corners} names={[first, second]} laps={model.laps as [ReplayLap, ReplayLap]} selected={corner} onSelect={setCorner}
+          corners={corners} official={model.line.source.turns.length > 0} names={[first, second]} laps={model.laps as [ReplayLap, ReplayLap]} selected={corner} onSelect={setCorner}
           onWatch={watchCorner} canWatch={no3d === null}
         />
       ) : null}
@@ -276,7 +277,7 @@ function Tick({ label, on, set }: { label: string; on: boolean; set: (on: boolea
 }
 
 /** What is measured, what is worked out and what is only drawn. */
-function Explain({ sync, spacing, paint, compared, names, flat }: { sync: SyncMode; spacing: Spacing; paint: PaintMode; compared: boolean; names: [Entry, Entry | null]; flat: boolean }) {
+function Explain({ sync, spacing, paint, compared, names, flat, place }: { sync: SyncMode; spacing: Spacing; paint: PaintMode; compared: boolean; names: [Entry, Entry | null]; flat: boolean; place: string }) {
   return (
     <div className="w-full space-y-2 text-[15px] text-carbon-200">
       {compared ? (
@@ -295,7 +296,7 @@ function Explain({ sync, spacing, paint, compared, names, flat }: { sync: SyncMo
           <li><strong>Measured:</strong> speed, throttle, brake on or off, gear, engine speed and position, sampled about four times a second and joined smoothly.</li>
           <li><strong>Worked out:</strong> the circuit&apos;s shape{flat ? "" : ", its height"} and its corners, from where this session&apos;s cars drove. It is a driven line, not a survey{flat ? ". This session has no height data, so the road is flat" : ""}.</li>
           <li><strong>Estimated:</strong> how far the front wheels turn and how the car leans, from the bend of the road and the change in speed.</li>
-          <li><strong>Only drawn:</strong> road width, kerbs, barriers, grass and signs, which are the same for every circuit. The car is a 2022-style model used for every team, and the point where the shift lights come on is ours.</li>
+          <li><strong>Only drawn:</strong> road width, kerbs, barriers, signs, ground and any buildings. They suit {place} and copy nothing real. The car is a 2022-style model used for every team, and the point where the shift lights come on is ours.</li>
         </ul>
       </details>
     </div>

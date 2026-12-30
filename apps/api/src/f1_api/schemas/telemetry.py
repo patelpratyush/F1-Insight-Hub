@@ -61,16 +61,29 @@ class TrackOut(BaseModel):
 
 
 class TrackCornerOut(BaseModel):
-    """Found from the line's curvature. `number` counts from the start line and is not the circuit's
-    official turn number."""
+    """Found from the line's curvature. `number` counts from the start line; `turns` holds the
+    circuit's own turn numbers, and is empty when they aren't known or this bend has none."""
 
     number: int
+    turns: list[int]
     start_m: float
     apex_m: float
     end_m: float
     direction: Literal["left", "right"]
     turn_deg: float
     radius_m: float
+
+
+class TurnOut(BaseModel):
+    number: int
+    at_m: float
+
+
+class CircuitSettingOut(BaseModel):
+    """What kind of place it is, for choosing scenery. The scenery is generic, not a survey."""
+
+    kind: Literal["permanent", "street", "hybrid"]
+    surroundings: Literal["parkland", "desert", "urban"]
 
 
 class TrackLineOut(BaseModel):
@@ -84,6 +97,8 @@ class TrackLineOut(BaseModel):
     y: list[float]
     z: list[float] | None  # metres above the lowest point; null when the source had no elevation
     corners: list[TrackCornerOut]
+    turns: list[TurnOut]  # the circuit's own numbered turns; empty when they aren't known
+    setting: CircuitSettingOut | None
     sectors_m: list[float]  # where sectors 1 and 2 end; empty when sector times are missing
     laps_used: int
     spread_m: float  # typical sideways scatter of the laps about the line
@@ -115,7 +130,8 @@ class CornerLapOut(BaseModel):
 
 
 class CornerCompareOut(BaseModel):
-    numbers: list[int]  # more than one for a chicane
+    numbers: list[int]  # our count from the start line; more than one for a chicane
+    turns: list[int]  # the circuit's own turn numbers, empty when not known
     apex_m: float
     start_m: float  # the zone from the top speed before the corner to the top speed after it
     end_m: float

@@ -43,7 +43,11 @@ describe("who is who", () => {
     expect(gapText(() => -0.25, 0, "NOR", "VER")).toBe("VER ahead by 0.250 s");
     expect(gapText(() => 0.0001, 0, "NOR", "VER")).toBe("Level");
   });
-  it("names a chicane by its first and last corner", () => expect([cornerName([4]), cornerName([5, 6, 7])]).toEqual(["Corner 4", "Corners 5–7"]));
+  it("names a chicane by its first and last corner", () => expect([cornerName({ numbers: [4], turns: [] }, false), cornerName({ numbers: [5, 6, 7], turns: [] }, false)]).toEqual(["Corner 4", "Corners 5–7"]));
+  it("says Turn only for the circuit's own numbers", () => {
+    expect(cornerName({ numbers: [3], turns: [4, 5] }, true)).toBe("Turns 4–5");
+    expect(cornerName({ numbers: [3], turns: [] }, true)).toBe("Unnumbered bend");
+  });
 });
 
 describe("quickestPair", () => {
@@ -128,10 +132,10 @@ describe("Transport", () => {
 
 describe("CornerPanel", () => {
   const side = { entry_kph: 300, min_kph: 120, min_at_m: 557, exit_kph: 280, gear_at_min: 3, brake_start_m: 450, brake_s: 1.2, throttle_on_m: 600, full_throttle_m: null, time_s: 9, resolution_m: 12 };
-  const corner = (delta_s: number, reliable = true): TelemetryCorner => ({ numbers: [1], apex_m: 557, start_m: 300, end_m: 800, a: side, b: { ...side, time_s: 9 + delta_s }, delta_s, reliable, notes: [] });
+  const corner = (delta_s: number, reliable = true): TelemetryCorner => ({ numbers: [1], turns: [], apex_m: 557, start_m: 300, end_m: 800, a: side, b: { ...side, time_s: 9 + delta_s }, delta_s, reliable, notes: [] });
   it("credits the right driver, and nobody when the position data is missing", () => {
     const onWatch = vi.fn();
-    render(<CornerPanel corners={[corner(0.12), corner(-0.08), corner(0.5, false)]} names={[norris, verstappen]} laps={[lapA, lapB]} selected={0} onSelect={vi.fn()} onWatch={onWatch} canWatch />);
+    render(<CornerPanel official={false} corners={[corner(0.12), corner(-0.08), corner(0.5, false)]} names={[norris, verstappen]} laps={[lapA, lapB]} selected={0} onSelect={vi.fn()} onWatch={onWatch} canWatch />);
     expect(screen.getByText("NOR gains 0.120 s")).toBeInTheDocument();
     expect(screen.getByText("VER gains 0.080 s")).toBeInTheDocument();
     expect(screen.getByText("Position data missing")).toBeInTheDocument();

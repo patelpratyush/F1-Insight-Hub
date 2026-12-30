@@ -14,10 +14,10 @@ export function ovalAt(s: number): [number, number] {
 export function oval(z: ((s: number) => number) | null = null): TelemetryCircuit {
   const n = Math.round(OVAL_M / 4);
   const at = Array.from({ length: n }, (_, i) => (i * OVAL_M) / n);
-  const corner = (number: number, start_m: number) => ({ number, start_m, apex_m: start_m + 157, end_m: start_m + 314, direction: "left" as const, turn_deg: 180, radius_m: 100 });
+  const corner = (number: number, start_m: number) => ({ number, turns: [], start_m, apex_m: start_m + 157, end_m: start_m + 314, direction: "left" as const, turn_deg: 180, radius_m: 100 });
   return {
     length_m: OVAL_M, step_m: OVAL_M / n, x: at.map((s) => ovalAt(s)[0]), y: at.map((s) => ovalAt(s)[1]), z: z && at.map(z),
-    corners: [corner(1, 400), corner(2, 800 + Math.PI * 100)], sectors_m: [450, 950], laps_used: 10, spread_m: 0.5,
+    corners: [corner(1, 400), corner(2, 800 + Math.PI * 100)], turns: [], setting: null, sectors_m: [450, 950], laps_used: 10, spread_m: 0.5,
   };
 }
 

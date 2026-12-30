@@ -205,3 +205,14 @@ def test_nearby_bends_the_same_way_merge_and_slight_kinks_are_ignored() -> None:
     k[150:153] = -1 / 80  # about 9 degrees: not a corner
     corners = find_corners(k, 4.0)
     assert [(c.number, c.direction) for c in corners] == [(1, "left")]
+
+
+def test_a_double_apex_is_two_corners_and_a_long_steady_bend_is_one() -> None:
+    k = np.zeros(400)
+    k[50:70] = 1 / 60
+    k[70:80] = 1 / 250  # opens out without ever going straight
+    k[80:100] = 1 / 60
+    k[200:240] = 1 / 90
+    corners = find_corners(k, 4.0)
+    assert [c.number for c in corners] == [1, 2, 3]
+    assert corners[0].end_m < corners[1].start_m

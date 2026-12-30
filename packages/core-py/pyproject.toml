@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 dependencies = [
     "bleach>=6.4.0",
     "numpy>=2.5.5",
+    "backports.zstd>=1.0; python_version < '3.14'"
 ]
 
 [build-system]

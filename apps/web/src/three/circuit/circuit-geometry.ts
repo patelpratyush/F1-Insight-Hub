@@ -1,3 +1,4 @@
+import type { TelemetryCircuit } from "@f1/contract";
 import type { CircuitLine, Pose } from "./circuit-line";
 
 /**
@@ -6,7 +7,14 @@ import type { CircuitLine, Pose } from "./circuit-line";
  */
 export const HALF_ROAD_M = 6;
 const VERGE_M = 22;
-const BARRIER_M = 14;
+
+export type Kind = NonNullable<TelemetryCircuit["setting"]>["kind"];
+/** How far the barrier stands from the middle of the road, and how high its fence goes. Typical of each kind of circuit, not measured. */
+export const SURROUND: Record<Kind, { barrier_m: number; fence_m: number }> = {
+  permanent: { barrier_m: 14, fence_m: 0 },
+  hybrid: { barrier_m: 9.5, fence_m: 3.4 },
+  street: { barrier_m: 7.6, fence_m: 3.8 },
+};
 /** Two roads this far apart in height cross as a bridge rather than meeting. */
 const BRIDGE_M = 3;
 
@@ -29,6 +37,7 @@ export interface Layout {
   line: CircuitLine;
   sections: Section[];
   step: number;
+  kind: Kind;
 }
 
 const apart = (a: number, b: number, length: number) => {
@@ -98,7 +107,7 @@ export function layOut(line: CircuitLine, step_m: number): Layout {
   };
   const left = smooth(poses.map((_, i) => limit(i, 1)));
   const right = smooth(poses.map((_, i) => limit(i, -1)));
-  return { line, step, sections: poses.map((pose, i) => ({ s: i * step, pose, room: [left[i]!, right[i]!], bridge: bridge[i]! })) };
+  return { line, step, kind: line.source.setting?.kind ?? "permanent", sections: poses.map((pose, i) => ({ s: i * step, pose, room: [left[i]!, right[i]!], bridge: bridge[i]! })) };
 }
 
 /** Metres to the left of the line and metres up, for each vertex across a section. */
@@ -165,10 +174,48 @@ export function barrierMesh(layout: Layout, side: 1 | -1): MeshData {
   return sweep(layout, 4, ({ room, bridge }) => {
     const free = side === 1 ? room[0] : room[1];
     if (!bridge && free < HALF_ROAD_M + 1) return null; // no space between two roads
-    const d = Math.min(BARRIER_M, free - 0.35);
+    const d = Math.min(SURROUND[layout.kind].barrier_m, free - 0.35);
     const y = fall(HALF_ROAD_M, d) - 0.1;
     return ([[d, y], [d, y + 1.05], [d + 0.3, y + 1.05], [d + 0.3, y - 0.6]] as const).map(([o, up]) => [o * side, up] as const);
   });
+}
+
+/** The catch fence on top of the barrier. Permanent circuits only have one by the stands, so they get none here. */
+export function fenceMesh(layout: Layout, side: 1 | -1): MeshData {
+  const { barrier_m, fence_m } = SURROUND[layout.kind];
+  return sweep(layout, 2, ({ room, bridge }) => {
+    const free = side === 1 ? room[0] : room[1];
+    if (fence_m === 0 || bridge || free < HALF_ROAD_M + 1) return null;
+    const d = Math.min(barrier_m, free - 0.35) + 0.15;
+    const y = fall(HALF_ROAD_M, d) + 0.95;
+    return [[d * side, y], [d * side, y + fence_m - 1]];
+  });
+}
+
+export interface Block { x: number; y: number; z: number; heading: number; width: number; height: number; depth: number }
+
+/** Plain blocks behind the fences of a city circuit. They stand for "there are buildings here" and copy no real one. */
+export function cityBlocks(layout: Layout): Block[] {
+  const { line, sections } = layout;
+  const roads = sections.filter((_, i) => i % Math.max(1, Math.round(10 / layout.step)) === 0);
+  const random = (n: number) => {
+    const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const out: Block[] = [];
+  const count = Math.floor(line.length / 34);
+  for (let i = 0; i < count; i++) for (const side of [1, -1] as const) {
+    const seed = i * 2 + (side + 1) / 2;
+    if (random(seed + 900) < 0.22) continue;
+    const width = 16 + random(seed) * 16;
+    const depth = 12 + random(seed + 50) * 14;
+    const p = line.poseAt(i * 34, side * (24 + depth / 2 + random(seed + 100) * 22));
+    const reach = Math.hypot(width, depth) / 2;
+    if (roads.some((r) => Math.hypot(r.pose.x - p.x, r.pose.z - p.z) < reach + 13)) continue;
+    if (out.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < reach + Math.hypot(b.width, b.depth) / 2 - 4)) continue;
+    out.push({ x: p.x, y: p.y - 6, z: p.z, heading: p.heading, width, depth, height: 6 + 9 + random(seed + 200) ** 2 * 34 });
+  }
+  return out;
 }
 
 /** Kerbs inside each detected corner and on its way out. */

@@ -13,7 +13,7 @@ const ROUTES: Record<string, unknown> = {
   compare: { distance_m: along, a: A.channels, b: B.channels, delta_s: A.channels.time_s.map((t) => t * (82 / 80) - t), truncated: false, quality: "good" },
   track: { x: along.map((s) => ovalAt(s)[0]), y: along.map((s) => ovalAt(s)[1]) },
   circuit: oval(),
-  corners: { corners: [{ numbers: [1], apex_m: 557, start_m: 300, end_m: 850, a: side, b: { ...side, time_s: 20.5 }, delta_s: 0.5, reliable: true, notes: [] }] },
+  corners: { corners: [{ numbers: [1], turns: [], apex_m: 557, start_m: 300, end_m: 850, a: side, b: { ...side, time_s: 20.5 }, delta_s: 0.5, reliable: true, notes: [] }] },
 };
 const REPLAY = "/replay/2024/5?session=Q&a=max_verstappen:12&b=leclerc:12";
 
