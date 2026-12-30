@@ -1,5 +1,7 @@
 # Runbook: production cutover
 
+> Written for Railway. For the free set-up see [production-deployment.md](../deployment/production-deployment.md). This still applies to an always-on host.
+
 The owner runs these steps by hand; nothing here is automated. Tick the matching lines in
 `docs/launch-checklist.md` as you go.
 

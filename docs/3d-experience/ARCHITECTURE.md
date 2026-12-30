@@ -50,9 +50,10 @@ stopped car stays stopped and no car goes backwards. Pedals, brake and gear are 
 ## Rebuilding a circuit
 
 `f1_core.telemetry.circuit` averages up to 40 laps (at least 3) into a closed line with a point every 4 m, then smooths it.
-Scale is checked against speed integrated over time. Corners are runs of tight curvature turning at least 17 degrees, counted
-from the start line, so numbers can differ from the official ones. The line is where cars drove, not a survey.
-Height needs files written by this version (`v2`); older files give a flat road, and the page says so.
+Scale is checked against speed integrated over time. Corners are runs of tight curvature turning at least 17 degrees.
+They carry the official turn numbers where `telemetry/turns.py` has the circuit; elsewhere they are counted from the start line and
+called estimates. The line is where cars drove, not a survey. Height needs files from `v2` on (now `v3`); older ones give a flat
+road, and the page says so.
 
 Corner analysis joins linked corners, measures both cars from the top speed before to the top speed after, and marks a corner
 unreliable when the position feed froze.
@@ -75,6 +76,8 @@ A run from an older model version gets a 409: the code that made it is gone, and
 
 `strategy.timeline` gives lap times without the random part: the same lap-time function the simulation uses. Additions are a
 tyre wear factor, fuel effect and a safety car lap. At their defaults, old cache keys and results stay the same.
+The pit loss starts from real stops at that circuit where enough were made. Two plans that are the same are a tie. What the
+model assumes, checked against two seasons: [STRATEGY_MODEL.md](STRATEGY_MODEL.md).
 
 The model has no traffic, no rivals and no position on track. Gaps are between plans, not cars in a race. In the pit stop,
 the standing time and the total loss are shown apart; the standing part and the movements are illustrative.
@@ -89,4 +92,15 @@ the standing time and the total loss are shown apart; the standing part and the 
 | Slow device | Lower resolution, then a lower tier. Never raised again by itself |
 | Hidden tab or off screen | Rendering stops |
 | Reduced motion | Nothing plays by itself; cameras cut instead of gliding |
-| Data service down | Prerendered pages keep their last good copy (`lib/last-good.ts`); others say it is an outage |
+| Data service down or slow | Saved answers with their date (`lib/saved-data.ts`); the strategy model runs in the browser. What isn't saved says it is an outage |
+
+## Working without the API
+
+`lib/saved-data.ts` wraps `fetch` on the server and in the browser. It asks the API first. After a timeout or a connection or server error it
+looks for a saved answer to exactly that request, and leaves the API alone for 30 seconds. Private requests are never answered from saved
+data. Hosting: [free-architecture.md](../deployment/free-architecture.md).
+
+## Measuring
+
+`three/scene/diagnostics.ts` collects frame, script and GPU times when a page is opened with `?perf=1`, and does nothing otherwise.
+Results and how to run it: [performance-benchmark.md](performance-benchmark.md).

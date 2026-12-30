@@ -1,5 +1,7 @@
 # Launch checklist
 
+> Going live on the free set-up: follow [production-deployment.md](deployment/production-deployment.md). The Railway lines below then don't apply.
+
 Every gate must be ticked before the production cutover. The owner executes and ticks each
 line; write the date and evidence (link, command output) next to it.
 

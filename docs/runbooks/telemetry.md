@@ -2,15 +2,19 @@
 
 ## How it runs
 
+> With the free set-up there is no worker or queue: GitHub Actions runs `f1_worker.run_once`, which processes the three newest missing
+> sessions each time. Use `--reprocess` instead of `backfill_telemetry.py` ([scheduled-jobs.md](../deployment/scheduled-jobs.md#by-hand)), and give the API a
+> read-only R2 token.
+
 - Source: OpenF1's free historical API, 2023 onwards (`apps/worker/src/f1_worker/sources/openf1_telemetry.py`).
   One session costs about 4 + 2 × drivers requests, paced 2.1 s apart for the free tier's
   30 requests/min: roughly 2.5 minutes per session.
 - `telemetry_task` (worker) resamples every valid lap to 500 points and writes
-  `telemetry/{year}/{round}/{type}/{driver_ref}/{lap}.v2.parquet` (zstd, ~30 KB per lap: a race of
+  `telemetry/{year}/{round}/{type}/{driver_ref}/{lap}.v3.parquet` (zstd, ~30 KB per lap: a race of
   ~1,000 valid laps is ~30 MB, qualifying ~8 MB, a season ~1 GB) to object storage, then the `telemetry_index` rows, then marks
   `telemetry_status` `ready`. Index rows are committed only after every file is written.
-- `v2` files add elevation (`z`). Laps processed earlier keep working without it: the 3D circuit is
-  then drawn flat and says so. Reprocess a round (below) to give it elevation.
+- `v2` files add elevation (`z`); without it the 3D circuit is drawn flat and says so. `v3` files credit each lap to the driver who had
+  that car number in that session. Older 2025 files can name the wrong driver: reprocess them once.
 - The scheduler enqueues it 45 minutes after a session finishes. A nightly cron (04:30 UTC)
   enqueues the 3 most recent finished 2023+ sessions that were never processed. Failed sessions
   are not retried automatically (a permanent failure would hold a slot forever).
@@ -41,8 +45,8 @@ reads are well inside its free 10 million per month because the api caches decod
     DATABASE_URL=... REDIS_URL=... uv run python apps/worker/scripts/backfill_telemetry.py --season 2025 --rounds 1-24
 
 - Enqueues every finished R/Q/SPRINT/SQ session in those rounds, 3 minutes apart (jobs run in
-  parallel otherwise and would trip OpenF1's rate limit). A full season is ~90 sessions,
-  about 4.5 hours.
+  parallel otherwise and would trip OpenF1's rate limit). A full season is about 60 sessions,
+  about 3 hours.
 - Safe to re-run: `ready` and `processing` sessions are skipped, and job ids
   (`telemetry:<session id>`) dedupe anything still queued.
 - Point `DATABASE_URL`/`REDIS_URL` at production (e.g. `railway run --service Worker ...`).
@@ -53,7 +57,7 @@ reads are well inside its free 10 million per month because the api caches decod
 
 `--force` deletes that round's index and status rows. Stored objects are immutable: a file that
 already exists under the current name is reused, not rewritten. A fix that changes what the files
-hold therefore needs a new `KEY_SUFFIX` in `jobs/telemetry.py` (as elevation did with `v2`); the api
+hold therefore needs a new `KEY_SUFFIX` in `jobs/telemetry.py` (as the right drivers did with `v3`); the api
 reads old and new files alike. Use `--force` after such a change, or to retry a `failed` session. The api caches
 rendered compare bodies per process: redeploy (or restart) the API afterwards so no stale
 compare is served.
