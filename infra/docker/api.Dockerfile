@@ -6,7 +6,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY packages ./packages
 COPY apps/api ./apps/api
-RUN uv sync --frozen --no-dev --package f1-api
+RUN uv sync --frozen --no-dev --package f1-api --extra server
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 8000
 # Client IP for rate limiting comes from TRUSTED_PROXY_HOPS, not uvicorn proxy headers

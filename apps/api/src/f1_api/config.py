@@ -9,6 +9,9 @@ class Settings(BaseSettings):
 
     environment: str = "development"
     database_url: str = "postgresql+asyncpg://f1:f1@localhost:5432/f1"
+    # Connections kept open per process. Serverless runs many small processes: use 1 or 2 there.
+    db_pool_size: int = 10
+    # Empty = no Redis: caches, locks and rate limits live in this process and live timing is off.
     redis_url: str = "redis://localhost:6379/0"
     auth_issuer: str = "http://localhost:3000"
     auth_jwks_url: str = "http://localhost:3000/api/auth/jwks"

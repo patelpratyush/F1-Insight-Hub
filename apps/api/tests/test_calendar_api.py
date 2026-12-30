@@ -1,4 +1,5 @@
 import pytest
+from f1_api.http_cache import CACHE
 from httpx import AsyncClient
 from seed import YEAR, SeedIds, seed_season
 
@@ -32,7 +33,7 @@ async def test_session_times_are_utc(client: AsyncClient, seeded: SeedIds) -> No
 
 async def test_etag_returns_304_on_match(client: AsyncClient, seeded: SeedIds) -> None:
     first = await client.get("/v1/calendar", params={"season": YEAR})
-    assert first.headers["cache-control"] == "public, max-age=60, stale-while-revalidate=300"
+    assert first.headers["cache-control"] == CACHE
     assert first.headers["etag"].startswith('W/"')
     second = await client.get(
         "/v1/calendar", params={"season": YEAR}, headers={"If-None-Match": first.headers["etag"]}

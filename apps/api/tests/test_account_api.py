@@ -292,3 +292,13 @@ async def test_purged_history_never_shows_the_placeholder_id(
     assert {"user_id": None, "team_name": "Former player", "is_owner": False} in [
         {k: m[k] for k in ("user_id", "team_name", "is_owner")} for m in members
     ]
+
+
+async def test_delete_without_a_queue_leaves_the_purge_to_the_daily_sweep(
+    client: AsyncClient, world: Factory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = client._transport.app  # type: ignore[attr-defined]
+    off = app.state.settings.model_copy(update={"redis_url": ""})
+    monkeypatch.setattr(app.state, "settings", off)
+    r = await client.delete("/v1/account", headers=fresh(ME))
+    assert r.status_code == 202, r.text

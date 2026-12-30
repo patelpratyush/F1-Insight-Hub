@@ -6,7 +6,7 @@ dependencies = [
   "f1-core",
   "f1-db",
   "fastapi>=0.115",
-  "uvicorn[standard]>=0.32",
+  "uvicorn>=0.32",
   "pydantic>=2.9",
   "pydantic-settings>=2.6",
   "redis>=5.2",
@@ -15,14 +15,17 @@ dependencies = [
   "structlog>=24.4",
   "sentry-sdk[fastapi]>=2.19",
   "opentelemetry-sdk>=1.28",
-  "opentelemetry-exporter-otlp>=1.28",
+  "opentelemetry-exporter-otlp-proto-http>=1.28",
   "opentelemetry-instrumentation-fastapi>=0.49b0",
   "opentelemetry-instrumentation-sqlalchemy>=0.49b0",
   "sse-starlette>=2.1",
-  "pyarrow>=18",
   "anthropic>=2.19.0",
   "arq>=0.26",
 ]
+
+[project.optional-dependencies]
+# A faster event loop for running our own server; Vercel brings its own and its bundle is limited.
+server = ["uvicorn[standard]>=0.32"]
 
 [build-system]
 requires = ["hatchling"]

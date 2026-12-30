@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from f1_api.deps import DbSession, SeasonQuery, StoreDep, check_season, current_year
-from f1_api.http_cache import immutable_json, render, shared_json
+from f1_api.http_cache import DERIVED, immutable_json, render, shared_json
 from f1_api.middleware.rate_limit import rate_limit
 from f1_api.schemas.telemetry import (
     CompareOut,
@@ -157,7 +157,7 @@ async def _rendered(
             return render(await load(ref.id))
 
         body = await cache.get(key, build)
-    return immutable_json(request, body)
+    return immutable_json(request, body, DERIVED)
 
 
 @router.get(

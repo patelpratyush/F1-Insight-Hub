@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Request, Response
 from sqlalchemy import text
 
 from f1_api.deps import DbSession, RedisDep
@@ -12,8 +12,13 @@ async def healthz() -> dict[str, str]:
 
 
 @router.get("/readyz")
-async def readyz(db: DbSession, redis: RedisDep, response: Response) -> dict[str, str]:
-    result = {"postgres": "ok", "redis": "ok"}
+async def readyz(
+    request: Request, db: DbSession, redis: RedisDep, response: Response
+) -> dict[str, str]:
+    """ok, down, or off for a part this deployment doesn't use. Only "down" makes it unready."""
+    settings = request.app.state.settings
+    result = {"postgres": "ok", "redis": "ok" if settings.redis_url else "off"}
+    result["telemetry_files"] = "ok" if settings.s3_bucket else "off"  # configured, not probed
     try:
         await db.execute(text("select 1"))
     except Exception:

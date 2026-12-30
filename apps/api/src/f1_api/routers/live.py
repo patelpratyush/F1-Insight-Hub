@@ -15,7 +15,19 @@ from f1_api.middleware.rate_limit import client_ip, rate_limit
 from f1_api.schemas.live import LiveStateOut
 from f1_api.services.live import LiveService
 
-router = APIRouter(prefix="/v1/live", tags=["live"])
+
+def require_live(request: Request) -> None:
+    """Live timing passes through Redis between the worker and the api: without it there is none."""
+    if not request.app.state.settings.redis_url:
+        raise ProblemError(
+            503,
+            "Live timing is off",
+            "This deployment has no live service",
+            extra={"code": "LIVE_OFF"},
+        )
+
+
+router = APIRouter(prefix="/v1/live", tags=["live"], dependencies=[Depends(require_live)])
 
 HEARTBEAT_SECONDS = 15.0
 MAX_PER_IP = 3  # across api instances (Redis)

@@ -1,7 +1,5 @@
 from typing import Any
 
-from arq import create_pool
-from arq.connections import RedisSettings
 from f1_db.models import AdminAudit, Race, ScoringRule
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -53,6 +51,10 @@ class FantasyAdminService:
         return RulesVersionOut(version=version, active=True)
 
     async def rescore(self, body: RescoreIn, redis_url: str) -> None:
+        if not redis_url:
+            raise ProblemError(
+                503, "No job queue", "Run the scheduled-jobs workflow with the rescore job instead"
+            )
         if await self.session.get(Race, body.race_id) is None:
             raise ProblemError(404, "Not found", "No such race")
         known = (
@@ -64,6 +66,9 @@ class FantasyAdminService:
             raise ProblemError(404, "Not found", f"No rules version {body.rules_version}")
         self._audit("fantasy.rescore", body.model_dump(mode="json"))
         await self.session.commit()
+        from arq import create_pool
+        from arq.connections import RedisSettings
+
         # Scoring runs in the worker (rescore_task): new rows for this version, old rows kept.
         pool = await create_pool(RedisSettings.from_dsn(redis_url))
         try:
