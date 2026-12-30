@@ -189,7 +189,7 @@ async def on_startup(ctx: dict[str, Any]) -> None:
             traces_sample_rate=0.1,
             send_default_pii=False,
         )
-    ctx["engine"] = make_engine(cfg.database_url)
+    ctx["engine"] = make_engine(cfg.database_url, pool_size=5, max_overflow=5)
     ctx["session_factory"] = make_session_factory(ctx["engine"])
     ctx["jolpica"] = JolpicaClient()
     ctx["openf1"] = OpenF1Client()
@@ -272,6 +272,6 @@ class WorkerSettings:
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown
-    redis_settings = RedisSettings.from_dsn(Config().redis_url)
+    redis_settings = RedisSettings.from_dsn(Config().redis_url or "redis://localhost:6379/0")
     max_tries = 3
     job_timeout = 120

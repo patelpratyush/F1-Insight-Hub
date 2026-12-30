@@ -102,7 +102,11 @@ async def process_session_telemetry(
             .tuples()
             .all()
         )
-    await _set_status(session_factory, race_session_id, "processing")
+        # Reprocessing a session people can already read: it stays readable, whatever happens.
+        known = await s.get(TelemetryStatus, race_session_id)
+        ready = known is not None and known.status == "ready"
+    if not ready:
+        await _set_status(session_factory, race_session_id, "processing")
     try:
         data = await loader.load(year, rnd, rs.type, rs.starts_at, rs.openf1_session_key)
         laps: list[LapSummary] = await asyncio.to_thread(data.laps)
@@ -173,7 +177,8 @@ async def process_session_telemetry(
             await s.commit()
     except Exception as exc:
         log.error("telemetry_failed", race_session_id=str(race_session_id), error=str(exc))
-        await _set_status(session_factory, race_session_id, "failed", str(exc)[:500])
+        if not ready:
+            await _set_status(session_factory, race_session_id, "failed", str(exc)[:500])
         raise
     await _set_status(session_factory, race_session_id, "ready")
     return len(index_rows)
@@ -185,7 +190,7 @@ async def sessions_needing_telemetry(
     """Most recent finished sessions (R, Q, SPRINT, SQ, 2023+) never processed.
 
     Failed sessions are skipped: a permanent failure would otherwise hold a nightly slot forever.
-    Retry them with apps/worker/scripts/backfill_telemetry.py --force.
+    Retry them with `python -m f1_worker.run_once --reprocess failed`.
     """
     async with session_factory() as s:
         ids = (
