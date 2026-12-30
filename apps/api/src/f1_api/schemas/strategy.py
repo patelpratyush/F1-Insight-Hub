@@ -74,14 +74,26 @@ class TimelinesOut(BaseModel):
     tyres: list[TyreOut]
 
 
+class PitLossOut(BaseModel):
+    """Measured from lap times: the two laps around a stop minus two normal ones."""
+
+    median_s: float
+    low_s: float = Field(description="A quarter of the stops cost less than this")
+    high_s: float = Field(description="A quarter of the stops cost more than this")
+    stops: int
+    season: int = Field(description="The race here it was measured at")
+
+
 class TrackDefaultsOut(BaseModel):
-    """Editorial starting values for a race's circuit, not measurements."""
+    """Starting values for a race's circuit. Wear and distance are editorial; pit loss is measured
+    where we hold the lap times."""
 
     race_name: str
     circuit_ref: str | None
     laps: int | None = Field(description="Scheduled race length; null when not known")
     deg_severity: float
     known: bool = Field(description="False when the circuit has no profile and neutral is used")
+    pit_loss: PitLossOut | None = Field(description="null when no race here could be measured")
 
 
 class ComparisonOut(BaseModel):

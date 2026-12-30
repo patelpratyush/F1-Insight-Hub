@@ -19,12 +19,21 @@ from f1_core.strategy import (
     validate_strategy,
     verdict,
 )
+from f1_core.strategy.pit_loss import RaceLap, measure_pit_loss
 from f1_core.strategy.timeline import scale_wear, strategy_timeline
 from f1_core.tracks import RACE_LAPS, TRACK_PROFILES, track_profile
 from f1_db.base import utcnow
-from f1_db.models import Circuit, Race, Season, StrategySimulation
+from f1_db.models import (
+    Circuit,
+    LapRecord,
+    PitStop,
+    Race,
+    RaceSession,
+    Season,
+    StrategySimulation,
+)
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,6 +41,7 @@ from f1_api.ai import Explainer
 from f1_api.errors import ProblemError
 from f1_api.schemas.strategy import (
     ComparisonOut,
+    PitLossOut,
     SimulateIn,
     SimulationOut,
     StrategyInputs,
@@ -175,7 +185,7 @@ class StrategySimulationService:
     async def track(self, season: int, rnd: int) -> TrackDefaultsOut | None:
         row = (
             await self.session.execute(
-                select(Race.name, Circuit.ref)
+                select(Race.id, Race.name, Circuit.ref)
                 .join(Season, Season.id == Race.season_id)
                 .outerjoin(Circuit, Race.circuit_id == Circuit.id)
                 .where(Season.year == season, Race.round == rnd)
@@ -183,14 +193,49 @@ class StrategySimulationService:
         ).one_or_none()
         if row is None:
             return None
-        name, ref = row
+        race_id, name, ref = row
         return TrackDefaultsOut(
             race_name=name,
             circuit_ref=ref,
             laps=RACE_LAPS.get(ref or ""),
             deg_severity=track_profile(ref).deg_severity,
             known=ref in TRACK_PROFILES,
+            pit_loss=await self._pit_loss(ref, race_id) if ref else None,
         )
+
+    async def _pit_loss(self, circuit_ref: str, race_id: uuid.UUID) -> PitLossOut | None:
+        """From this race if it can be measured, else from the latest one here that can."""
+        races = await self.session.execute(
+            select(RaceSession.id, Season.year)
+            .join(Race, Race.id == RaceSession.race_id)
+            .join(Season, Season.id == Race.season_id)
+            .join(Circuit, Circuit.id == Race.circuit_id)
+            .where(
+                Circuit.ref == circuit_ref,
+                RaceSession.type == "R",
+                exists().where(PitStop.race_session_id == RaceSession.id),
+            )
+            .order_by((Race.id == race_id).desc(), Race.race_date.desc())
+            .limit(3)
+        )
+        for session_id, year in races.all():
+            laps = await self.session.execute(
+                select(LapRecord.driver_id, LapRecord.lap_number, LapRecord.lap_time_ms).where(
+                    LapRecord.race_session_id == session_id
+                )
+            )
+            stops = await self.session.execute(
+                select(PitStop.driver_id, PitStop.lap_number).where(
+                    PitStop.race_session_id == session_id
+                )
+            )
+            found = measure_pit_loss(
+                [RaceLap(str(d), n, None if ms is None else ms / 1000) for d, n, ms in laps],
+                [(str(d), n) for d, n in stops],
+            )
+            if found:
+                return PitLossOut(**asdict(found), season=year)
+        return None
 
     async def _params(self, req: StrategyInputs) -> StrategyParams:
         tyres = default_tyre_models(track_profile(await self._circuit_ref(req)))

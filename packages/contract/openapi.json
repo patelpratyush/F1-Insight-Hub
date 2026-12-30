@@ -2230,6 +2230,43 @@
         "title": "PathOut",
         "type": "object"
       },
+      "PitLossOut": {
+        "description": "Measured from lap times: the two laps around a stop minus two normal ones.",
+        "properties": {
+          "high_s": {
+            "description": "A quarter of the stops cost more than this",
+            "title": "High S",
+            "type": "number"
+          },
+          "low_s": {
+            "description": "A quarter of the stops cost less than this",
+            "title": "Low S",
+            "type": "number"
+          },
+          "median_s": {
+            "title": "Median S",
+            "type": "number"
+          },
+          "season": {
+            "description": "The race here it was measured at",
+            "title": "Season",
+            "type": "integer"
+          },
+          "stops": {
+            "title": "Stops",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "median_s",
+          "low_s",
+          "high_s",
+          "stops",
+          "season"
+        ],
+        "title": "PitLossOut",
+        "type": "object"
+      },
       "PitStopOut": {
         "properties": {
           "duration_ms": {
@@ -3905,7 +3942,7 @@
         "type": "object"
       },
       "TrackDefaultsOut": {
-        "description": "Editorial starting values for a race's circuit, not measurements.",
+        "description": "Starting values for a race's circuit. Wear and distance are editorial; pit loss is measured\nwhere we hold the lap times.",
         "properties": {
           "circuit_ref": {
             "anyOf": [
@@ -3939,6 +3976,17 @@
             "description": "Scheduled race length; null when not known",
             "title": "Laps"
           },
+          "pit_loss": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PitLossOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when no race here could be measured"
+          },
           "race_name": {
             "title": "Race Name",
             "type": "string"
@@ -3949,7 +3997,8 @@
           "circuit_ref",
           "laps",
           "deg_severity",
-          "known"
+          "known",
+          "pit_loss"
         ],
         "title": "TrackDefaultsOut",
         "type": "object"

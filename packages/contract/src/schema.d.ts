@@ -1664,6 +1664,31 @@ export interface components {
             /** Time S */
             time_s: number[];
         };
+        /**
+         * PitLossOut
+         * @description Measured from lap times: the two laps around a stop minus two normal ones.
+         */
+        PitLossOut: {
+            /**
+             * High S
+             * @description A quarter of the stops cost more than this
+             */
+            high_s: number;
+            /**
+             * Low S
+             * @description A quarter of the stops cost less than this
+             */
+            low_s: number;
+            /** Median S */
+            median_s: number;
+            /**
+             * Season
+             * @description The race here it was measured at
+             */
+            season: number;
+            /** Stops */
+            stops: number;
+        };
         /** PitStopOut */
         PitStopOut: {
             /** Duration Ms */
@@ -2297,7 +2322,8 @@ export interface components {
         };
         /**
          * TrackDefaultsOut
-         * @description Editorial starting values for a race's circuit, not measurements.
+         * @description Starting values for a race's circuit. Wear and distance are editorial; pit loss is measured
+         *     where we hold the lap times.
          */
         TrackDefaultsOut: {
             /** Circuit Ref */
@@ -2314,6 +2340,8 @@ export interface components {
              * @description Scheduled race length; null when not known
              */
             laps: number | null;
+            /** @description null when no race here could be measured */
+            pit_loss: components["schemas"]["PitLossOut"] | null;
             /** Race Name */
             race_name: string;
         };
