@@ -51,8 +51,26 @@ def _level(
     )
 
 
+def _alone(only: StrategyComparison, context: dict[str, Any]) -> StrategyExplanation:
+    """One plan can't be the fastest of anything."""
+    stops = len(strategy_stints(context, only)) - 1
+    minutes, seconds = divmod(only.mean_time_s, 60)
+    plan = f" with {stops} stop{'' if stops == 1 else 's'}" if stops >= 0 else ""
+    return StrategyExplanation(
+        headline=f"{label(only)}{plan}, nothing to compare it with yet",
+        reasons=[
+            f"It takes {int(minutes)} min {seconds:.1f} s on average.",
+            "With one strategy there is nothing for it to be quicker or slower than.",
+        ],
+        risks=risks_of(only, context),
+        recommendation="Add a second strategy to see which is quicker.",
+    )
+
+
 def explain(comparison: list[StrategyComparison], context: dict[str, Any]) -> StrategyExplanation:
     best = comparison[0]
+    if len(comparison) == 1:
+        return _alone(best, context)
     stints = strategy_stints(context, best)
     shape = " - ".join(f"{s['compound'].title()} {int(s['laps'])}" for s in stints)
     stops = len(stints) - 1
@@ -63,11 +81,8 @@ def explain(comparison: list[StrategyComparison], context: dict[str, Any]) -> St
     level = [c for c in comparison if c.equivalent_to_best]
     if len(level) > 1:
         return _level(level, comparison, risks_of(best, context))
-    if len(comparison) > 1:
-        runner_up = comparison[1]
-        reasons.append(
-            f"{label(runner_up)} is {runner_up.delta_to_best_s:.1f} s slower on average."
-        )
+    runner_up = comparison[1]
+    reasons.append(f"{label(runner_up)} is {runner_up.delta_to_best_s:.1f} s slower on average.")
     headline = f"{label(best)} is fastest"
     if stints:
         headline += f" with {stops} stop{'' if stops == 1 else 's'}"

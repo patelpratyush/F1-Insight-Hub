@@ -113,10 +113,13 @@ export function TrackMap({
       ) : null}
       {cars.map((car, i) => {
         const p = pointAt(points, car.index);
+        const first = i > 0 ? pointAt(points, cars[0]!.index) : null;
+        // Two names on one spot can't be read, so the second goes under its car while they are close.
+        const under = p && first && Math.abs(p[0] - first[0]) < 26 && Math.abs(p[1] - first[1]) < 13;
         return p ? (
           <g key={i} data-testid="track-car">
             <circle cx={p[0]} cy={p[1]} r={6} fill={car.color} stroke="#0b0b0d" strokeWidth={2} />
-            <text x={p[0] + 9} y={p[1] - 9} fontSize={11} fontWeight={700} fill="#f5f5f7">
+            <text x={p[0] + 9} y={under ? p[1] + 17 : p[1] - 9} fontSize={11} fontWeight={700} fill="#f5f5f7">
               {car.label}
             </text>
           </g>

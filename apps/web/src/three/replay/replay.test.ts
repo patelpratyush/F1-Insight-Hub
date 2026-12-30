@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TYRE_RADIUS_M, WHEELBASE_M } from "../car/dimensions";
 import { CAMERA_MODES } from "../cameras/modes";
 import { CameraRig, tracksidePosts } from "../cameras/rig";
-import { barrierMesh, groundMesh, HALF_ROAD_M, kerbMesh, layOut, roadMesh, vergeMesh } from "../circuit/circuit-geometry";
+import { barrierMesh, cityBlocks, groundMesh, HALF_ROAD_M, kerbMesh, layOut, roadMesh, vergeMesh } from "../circuit/circuit-geometry";
 import { CircuitLine } from "../circuit/circuit-line";
 import { restingState } from "../types";
 import { ReplayEngine } from "./engine";
@@ -91,6 +91,28 @@ describe("circuit meshes", () => {
     const { position } = roadMesh(layout);
     expect(Array.from(position.slice(-3))).toEqual(Array.from(position.slice(12, 15)).map((v) => expect.closeTo(v, 3)));
     expect(barrierMesh(layout, 1).index.length).toBeGreaterThan(0);
+  });
+  it("leaves no bank hanging above the ground where one road runs high over another", () => {
+    // Two straights 100 m apart, one 45 m above the other, as on the hill at Monaco.
+    const o = oval();
+    const half = (list: number[]) => list.map((v) => v / 2);
+    const hill = layOut(new CircuitLine({ ...o, length_m: OVAL_M / 2, step_m: o.step_m / 2, x: half(o.x), y: half(o.y), z: o.y.map((v) => (v * 45) / 200), corners: [] }), 5);
+    const { position } = groundMesh(hill).mesh;
+    const cell = position[3]! - position[0]!;
+    const across = Array.from(position).findIndex((v, i) => i > 0 && i % 3 === 0 && v === position[0]) / 3;
+    const lowest = (x: number, z: number) => {
+      const [i, j] = [Math.floor((x - position[0]!) / cell), Math.floor((z - position[2]!) / cell)];
+      return Math.min(...[[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => position[((j + b!) * across + i + a!) * 3 + 1]!));
+    };
+    expect(hill.sections.some((s) => s.drop > 20)).toBe(true);
+    const blocks = cityBlocks(hill);
+    expect(blocks.length).toBeGreaterThan(5);
+    for (const b of blocks) expect(b.y).toBeLessThan(lowest(b.x, b.z));
+    for (const side of [1, -1] as const) {
+      const verge = vergeMesh(hill, side).position;
+      const foot = side === 1 ? 0 : 4; // the outer end of each cross-section
+      for (let v = foot * 3; v < verge.length; v += 15) expect(verge[v + 1]).toBeLessThan(lowest(verge[v]!, verge[v + 2]!));
+    }
   });
   it("builds a bridge where the line crosses itself at another height", () => {
     const n = 400;

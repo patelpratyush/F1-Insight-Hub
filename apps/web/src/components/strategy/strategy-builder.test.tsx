@@ -52,6 +52,15 @@ describe("StrategyBuilder", () => {
     expect(screen.getByRole("listitem", { name: /Two-stop \(Strategy 2\)/ })).toBeInTheDocument();
   });
 
+  it("calls nothing the best when there is only one strategy", async () => {
+    const only = { ...RESULT.comparisons[0], win_prob_vs_best: 1, equivalent_to_best: true };
+    stubFetch(() => json(200, { ...RESULT, verdict: "insufficient_data", comparisons: [only] }));
+    render(<StrategyBuilder apiBaseUrl="http://api.test" />);
+    fireEvent.click(screen.getByRole("button", { name: "Run simulation" }));
+    expect(await screen.findByText("Nothing to compare yet")).toBeInTheDocument();
+    expect(screen.queryByText(/Fastest in|, best/)).not.toBeInTheDocument();
+  });
+
   it("labels a deterministic explanation as an auto-generated summary", async () => {
     stubFetch(() => json(200, { ...RESULT, explanation_source: "fallback" }));
     render(<StrategyBuilder apiBaseUrl="http://api.test" />);

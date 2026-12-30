@@ -35,6 +35,7 @@ export function formatRaceTime(s: number): string {
 export function ResultChart({ comparisons, verdict }: { comparisons: Comparison[]; verdict: Verdict }) {
   const answer = verdictText(verdict, comparisons);
   const tied = comparisons.filter((c) => c.equivalent_to_best).length > 1;
+  const alone = comparisons.length < 2;
   const lo = Math.min(...comparisons.map((c) => c.p10_s));
   const hi = Math.max(...comparisons.map((c) => c.p90_s));
   const pad = Math.max((hi - lo) * 0.15, 1);
@@ -58,7 +59,7 @@ export function ResultChart({ comparisons, verdict }: { comparisons: Comparison[
                   <span className="font-bold">{c.name}</span> <span className="text-carbon-500">Strategy {c.index + 1}</span>
                 </span>
                 <span className="condensed text-lg text-carbon-200">
-                  {formatRaceTime(c.mean_time_s)}, {best ? (tied ? "level" : "best") : `+${c.delta_to_best_s.toFixed(1)} s`}
+                  {formatRaceTime(c.mean_time_s)}{alone ? "" : `, ${best ? (tied ? "level" : "best") : `+${c.delta_to_best_s.toFixed(1)} s`}`}
                 </span>
               </div>
               <div className="relative h-4 rounded bg-carbon-950" aria-hidden>
@@ -68,7 +69,7 @@ export function ResultChart({ comparisons, verdict }: { comparisons: Comparison[
                 <div className="absolute inset-y-0.5 w-0.5 bg-white" style={{ left: pct(c.p90_s) }} />
               </div>
               <p className="text-sm text-carbon-500">
-                <span>{`Fastest in ${Math.round(c.win_prob_vs_best * 100)}% of simulations`}</span>. p10 {formatRaceTime(c.p10_s)} to p90 {formatRaceTime(c.p90_s)}
+                {alone ? null : <><span>{`Fastest in ${Math.round(c.win_prob_vs_best * 100)}% of simulations`}</span>. </>}p10 {formatRaceTime(c.p10_s)} to p90 {formatRaceTime(c.p90_s)}
               </p>
             </li>
           );

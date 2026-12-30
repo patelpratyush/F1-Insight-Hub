@@ -17,6 +17,8 @@ export const SURROUND: Record<Kind, { barrier_m: number; fence_m: number }> = {
 };
 /** Two roads this far apart in height cross as a bridge rather than meeting. */
 const BRIDGE_M = 3;
+/** A road this close can pull the ground beside another one down to its own height: the ground's reach plus its largest cells. */
+const DROP_REACH_M = 110;
 
 export interface MeshData {
   position: Float32Array;
@@ -31,6 +33,8 @@ interface Section {
   /** Clear ground to the left and right of the line before another road or the inside of the bend. */
   room: [number, number];
   bridge: boolean;
+  /** How far below this road the lowest one nearby runs. The ground follows that one, so the bank has to reach it. */
+  drop: number;
 }
 
 export interface Layout {
@@ -105,9 +109,11 @@ export function layOut(line: CircuitLine, step_m: number): Layout {
       return sum / (2 * reach + 1);
     });
   };
+  const others = poses.filter((_, i) => i % Math.max(1, Math.round(15 / step)) === 0);
+  const drop = poses.map((p) => others.reduce((most, o) => (Math.hypot(o.x - p.x, o.z - p.z) < DROP_REACH_M ? Math.max(most, p.y - o.y) : most), 0));
   const left = smooth(poses.map((_, i) => limit(i, 1)));
   const right = smooth(poses.map((_, i) => limit(i, -1)));
-  return { line, step, kind: line.source.setting?.kind ?? "permanent", sections: poses.map((pose, i) => ({ s: i * step, pose, room: [left[i]!, right[i]!], bridge: bridge[i]! })) };
+  return { line, step, kind: line.source.setting?.kind ?? "permanent", sections: poses.map((pose, i) => ({ s: i * step, pose, room: [left[i]!, right[i]!], bridge: bridge[i]!, drop: drop[i]! })) };
 }
 
 /** Metres to the left of the line and metres up, for each vertex across a section. */
@@ -153,10 +159,10 @@ export function roadMesh(layout: Layout): MeshData {
 const fall = (from: number, to: number) => -0.02 - (to - from) * 0.055;
 
 export function vergeMesh(layout: Layout, side: 1 | -1): MeshData {
-  return sweep(layout, 5, ({ room, bridge }) => {
+  return sweep(layout, 5, ({ room, bridge, drop }) => {
     const edge = HALF_ROAD_M - 0.05;
     const out = side === 1 ? room[0] : room[1];
-    const skirt = bridge ? -1.1 : -9;
+    const skirt = bridge ? -1.1 : -9 - drop;
     // Next to another road the bank drops almost straight, so it can't cover a road running below.
     const spread = bridge ? 0.1 : out > VERGE_M - 2 ? 5 : 0.7;
     const inner = Math.min(out, edge + 2.4);
@@ -213,7 +219,8 @@ export function cityBlocks(layout: Layout): Block[] {
     const reach = Math.hypot(width, depth) / 2;
     if (roads.some((r) => Math.hypot(r.pose.x - p.x, r.pose.z - p.z) < reach + 13)) continue;
     if (out.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < reach + Math.hypot(b.width, b.depth) / 2 - 4)) continue;
-    out.push({ x: p.x, y: p.y - 6, z: p.z, heading: p.heading, width, depth, height: 6 + 9 + random(seed + 200) ** 2 * 34 });
+    const under = 6 + sections[Math.round((i * 34) / layout.step) % sections.length]!.drop; // down to the ground, however far that is
+    out.push({ x: p.x, y: p.y - under, z: p.z, heading: p.heading, width, depth, height: under + 9 + random(seed + 200) ** 2 * 34 });
   }
   return out;
 }

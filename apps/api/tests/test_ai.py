@@ -115,6 +115,14 @@ async def test_fallback_mentions_best_strategy_and_delta() -> None:
     StrategyExplanation.model_validate(expl.model_dump())  # within the schema limits
     single = fallback.explain([COMPARISON[0]], CONTEXT)
     assert len(single.reasons) >= 2 and single.risks
+    assert "fastest" not in single.model_dump_json()  # of one plan there is nothing to win
+    assert single.headline.startswith("Strategy 2 with 1 stop")
+
+
+async def test_one_strategy_never_asks_the_ai(redis: Redis) -> None:
+    fake = FakeMessages()
+    assert (await explainer(redis, fake).explain(COMPARISON[:1], CONTEXT))[1] == "fallback"
+    assert not fake.calls
 
 
 async def test_prompt_contains_no_user_free_text() -> None:

@@ -52,7 +52,7 @@ from f1_api.schemas.strategy import (
     TyreOut,
 )
 
-RESULT_VERSION = 2  # part of the cache key: 2 shares dead heats and adds the verdict
+RESULT_VERSION = 3  # part of the cache key: raise it when the numbers or wording change
 MAX_SIMULATIONS = 60_000  # n x strategies per request (CPU bound)
 LOCK_TTL_S = 30  # an identical request in flight is awaited at most this long
 POLL_S = 0.05

@@ -72,7 +72,7 @@ class Explainer:
     async def explain(
         self, comparison: list[StrategyComparison], context: dict[str, Any]
     ) -> tuple[StrategyExplanation, ExplanationSource]:
-        if self.client is None:
+        if self.client is None or len(comparison) < 2:  # one plan needs no analysis
             return fallback.explain(comparison, context), "fallback"
         prompt = build_prompt(comparison, context)
         key = "ai:expl:" + hashlib.sha256((prompt + self.model).encode()).hexdigest()

@@ -87,7 +87,7 @@ export function PredictionTable({ drivers, colors }: { drivers: Row[]; colors: R
 type Load = { kind: "loading" } | { kind: "none" } | { kind: "error"; message: string } | { kind: "ready"; run: Run };
 
 /** Fetches in the browser, like the replay: the API's caching headers apply directly. */
-export function PredictionView({ apiBaseUrl, season, round }: { apiBaseUrl: string; season: number; round: number }) {
+export function PredictionView({ apiBaseUrl, season, round, raceStart = null }: { apiBaseUrl: string; season: number; round: number; raceStart?: string | null }) {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [history, setHistory] = useState<RunSummary[]>([]);
   const [colors, setColors] = useState<Record<string, string>>({});
@@ -148,6 +148,11 @@ export function PredictionView({ apiBaseUrl, season, round }: { apiBaseUrl: stri
           <Link href="/methodology" className="underline underline-offset-4 hover:text-white">Model v{run.model_version.replace(/^v/, "")}</Link>, ran <LocalTime iso={run.created_at} />
         </span>
       </div>
+      {raceStart && new Date(run.created_at) > new Date(raceStart) ? (
+        <p className="max-w-3xl text-[15px] leading-relaxed text-carbon-200">
+          Worked out after the race. The model was given only the grid and results from earlier races, not how this one ended.
+        </p>
+      ) : null}
       <PredictionDetail key={run.id} apiBaseUrl={apiBaseUrl} run={run} colors={colors} table={<PredictionTable drivers={run.drivers} colors={colors} />} />
       <p className="max-w-3xl text-[15px] leading-relaxed text-carbon-200">
         These are probabilities from thousands of simulated races, not a forecast of one result. The bar under Expected position spans

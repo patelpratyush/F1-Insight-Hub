@@ -54,6 +54,12 @@ function painted(options: { roughness: number; doubleSide?: boolean; attributes?
   return m;
 }
 
+/** Seen from above, a cliff has almost no width to spread a pattern over, so steep ground takes its grain from height instead. */
+const STEEP = {
+  attributes: "varying float vSteep; varying float vHigh;\n",
+  vertex: "vSteep = 1.0 - abs(normal.y); vHigh = position.y;",
+};
+
 type Setting = NonNullable<TelemetryCircuit["setting"]>;
 /** Dark and light shades of the open ground, linear. */
 const GROUND: Record<Setting["surroundings"], [dark: string, light: string]> = {
@@ -110,9 +116,11 @@ export function createCircuitMaterials(length: number, sectors: readonly number[
   const verge = painted({
     roughness: 1,
     uniforms,
+    ...STEEP,
     colour: /* glsl */ `
       float out_ = abs(vRoad.x) - ${HALF_ROAD_M.toFixed(1)};
-      float n = mix(noise(vRoad * 7.0), 0.5, far);
+      float steep = smoothstep(0.3, 0.6, vSteep);
+      float n = mix(mix(noise(vRoad * 7.0), noise(vec2(vRoad.y, vHigh) * 1.7), steep), 0.5, far);
       float wide = noise(vRoad * 0.12);
       vec3 grass = mix(vec3(${dark}), vec3(${light}), wide) * (0.62 + 0.76 * n);
       vec3 hard = vec3(0.17, 0.168, 0.16) * (0.8 + 0.35 * n);
@@ -121,8 +129,10 @@ export function createCircuitMaterials(length: number, sectors: readonly number[
   const ground = painted({
     roughness: 1,
     uniforms,
+    ...STEEP,
     colour: /* glsl */ `
-      float n = mix(noise(vRoad * 1.7), 0.5, far);
+      float steep = smoothstep(0.3, 0.6, vSteep);
+      float n = mix(mix(noise(vRoad * 1.7), noise(vec2(vRoad.x + vRoad.y, vHigh) * 1.7), steep), 0.5, far);
       float wide = noise(vRoad * 0.011) * 0.6 + noise(vRoad * 0.05) * 0.4;
       diffuseColor.rgb = mix(vec3(${dark}) * 0.92, vec3(${light}), wide) * (0.75 + 0.5 * n);`,
   });
