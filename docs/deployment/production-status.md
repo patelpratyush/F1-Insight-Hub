@@ -7,7 +7,7 @@ Checked 2026-12-31, after the move from Railway. The site and the API answer fro
 | Site | https://f1-insight-hub.vercel.app | Up. 245 public pages opened, no error, typically in 0.3 s |
 | API | https://f1-insight-api.vercel.app | Up. Database and lap files reachable. About 0.2 s an answer |
 | Database | Neon | Restored, both seasons complete |
-| Lap files | Cloudflare R2 | 115 of 118 sessions |
+| Lap files | Cloudflare R2 | 117 of 118 sessions |
 | Jobs | GitHub Actions, `scheduled-jobs` | On |
 
 ## Data
@@ -15,14 +15,13 @@ Checked 2026-12-31, after the move from Railway. The site and the API answer fro
 | | 2025 | 2026 |
 |---|---|---|
 | Races with results, prediction and tyre strategy | 24 of 24 | 23 of 23 |
-| Sessions with lap data | 57 of 60 | 58 of 58 |
-| Laps stored | 34,772 | 38,625 |
-| Laps that open in the charts and in 3D | 29,803 | 33,039 |
+| Sessions with lap data | 59 of 60 | 58 of 58 |
+| Laps stored | 36,926 | 38,625 |
+| Laps that open in the charts and in 3D | 31,846 | 33,039 |
 
-The three open ones in 2025: the races of rounds 20 and 22 were cut off and are picked up by the next run. Azerbaijan, qualifying,
-isn't available: OpenF1 has no laps for it ([what the site shows](scheduled-jobs.md#when-a-session-has-no-laps)).
+The open one is Azerbaijan 2025, qualifying: OpenF1 has no laps for it ([what the site shows](scheduled-jobs.md#when-a-session-has-no-laps)).
 
-Checked against Jolpica: every result; the pit laps of all drivers in nine races; and each driver's best race lap in 45 races, where 902 of 911
+Checked against Jolpica: every result; the pit laps of all drivers in nine races; and each driver's best race lap in all 47, where 938 of 947
 are equal to the millisecond. The other nine are single drivers, not pairs that were swapped.
 
 Faults in OpenF1's own data: Russell's car sent only zeros in Miami 2025, qualifying, so he has no traces there. Eight drivers in Monaco 2025,
@@ -30,7 +29,7 @@ Canada 2026 and Monaco 2026 have a stint too many.
 
 ## Speed of processing
 
-81 sessions on GitHub's machines, with R2 and Neon:
+83 sessions on GitHub's machines, with R2 and Neon:
 
 | | Fastest | Typical | Slowest |
 |---|---|---|---|
@@ -56,7 +55,9 @@ and private pages lead to the sign-in page. Not checked: making an account and s
 ## Still to do by the owner
 
 - [ ] Make an account, sign out, sign in; try an old account
-- [ ] See a first backup of the new database: Actions > scheduled-jobs shows "backup" with a time instead of "never"
+- [x] First backup of the new database, 2026-12-31: 5.7 MB, nothing deleted
+- [ ] Restore it once: Actions > restore-drill ([runbook](../runbooks/restore-drill.md))
+- [ ] Decide on [starting the jobs on time](reliable-schedule.md)
 - [ ] Copy the Railway backups (`backups/2026/12/`) somewhere else before 2027-01-13. After that the daily backup removes them, as they are older than 30 days
 - [ ] R2 alert at 8 GB, and a look at Neon and R2 usage ([cost-monitoring.md](cost-monitoring.md))
 - [ ] Close Railway when satisfied

@@ -28,6 +28,29 @@ Record each drill in the log at the bottom.
 2. Railway → Worker → Variables: `BACKUP_ENABLED=true`. Redeploy.
 3. After the next 02:15 UTC run, check the worker logs for `backup_uploaded key=backups/... size_bytes=...` and the object in R2.
 
+## The quick way: on GitHub
+
+Actions > restore-drill > Run workflow, on `main`. `apps/worker/scripts/verify_backup.py` takes the newest backup from R2, restores it into an empty Postgres 18
+on GitHub's machine and throws that away afterwards. The run is green only if:
+
+- every table holds as many rows as the backup file lists for it, and every foreign key holds
+- tables, columns, constraints and indexes are the same as in production, and the schema version is that of the code
+- no table is empty that has rows in production
+
+Then it says for each table whether its rows are the same as in production now, or changed since the backup, which is normal for busy ones.
+
+**What it can touch:** it lists and downloads backups, and asks production in transactions that Postgres refuses writes in. It never writes to either.
+**What the public log shows:** fixed phrases, table names and the backup's name. No rows, no numbers of rows, no error text.
+
+It uses the credentials of the jobs. To give it ones that can't write at all, add these secrets to the environment `production-data`; it then uses them by itself:
+
+| Secret | How to get it |
+|---|---|
+| `READONLY_S3_ACCESS_KEY`, `READONLY_S3_SECRET_KEY` | Cloudflare > R2 > Manage API tokens: **Object Read only**, bucket `f1-telemetry`. The API already has such a token |
+| `READONLY_DATABASE_URL` | In Neon's SQL editor: `create role drill login password '…'; grant usage on schema public, auth to drill; grant select on all tables in schema public, auth to drill;` then the direct address with that name and password. Grant again after a migration that adds a table |
+
+The way below does the same on your own computer.
+
 ## Restore drill against production (repeat at least every 7 days before launch)
 
 Never restore into the production database: `--clean` drops every object the dump contains.
