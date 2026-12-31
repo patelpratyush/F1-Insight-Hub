@@ -30,7 +30,12 @@ from f1_worker.jobs.results import ingest_results
 from f1_worker.jobs.standings import ingest_driver_standings
 from f1_worker.jobs.telemetry import process_session_telemetry, sessions_needing_telemetry
 from f1_worker.jobs.weather import ingest_weather
-from f1_worker.scheduling import races_needing_weather, rounds_needing_results, tick_sessions
+from f1_worker.scheduling import (
+    races_needing_weather,
+    rounds_needing_results,
+    rounds_to_recheck,
+    tick_sessions,
+)
 from f1_worker.sources.jolpica import JolpicaClient
 from f1_worker.sources.openf1 import OpenF1Client
 from f1_worker.sources.openf1_telemetry import OpenF1TelemetryLoader
@@ -97,8 +102,10 @@ async def entry_list_task(ctx: dict[str, Any]) -> int:
 async def results_task(ctx: dict[str, Any]) -> int:
     year = datetime.now(UTC).year
     total = 0
-    for rnd in await rounds_needing_results(ctx["session_factory"], year):
-        total += await ingest_results(ctx["session_factory"], ctx["jolpica"], year, rnd)
+    rounds = {(year, rnd) for rnd in await rounds_needing_results(ctx["session_factory"], year)}
+    rounds.update(await rounds_to_recheck(ctx["session_factory"], datetime.now(UTC)))
+    for y, rnd in sorted(rounds):
+        total += await ingest_results(ctx["session_factory"], ctx["jolpica"], y, rnd)
     return total
 
 

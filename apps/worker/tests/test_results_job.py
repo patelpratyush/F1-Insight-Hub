@@ -84,6 +84,10 @@ async def test_team_change_creates_new_stint(
         ).all()
     assert [tuple(t) for t in teams] == [(1, "red_bull"), (6, "rb")]
 
+    await ingest_results(session_factory, client, 2025, 1)  # checked again for late changes
+    async with session_factory() as s:
+        assert await _stints(s, "lawson") == [(1, 5, "red_bull"), (6, None, "rb")]
+
 
 @respx.mock
 async def test_results_idempotent_and_dnf_has_null_position(

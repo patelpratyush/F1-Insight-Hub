@@ -189,6 +189,29 @@ async def rounds_needing_results(
     return sorted(rnd for rnd, n in rows if n == 0 or n < expected)
 
 
+async def rounds_to_recheck(
+    session_factory: async_sessionmaker[AsyncSession], now: datetime
+) -> list[tuple[int, int]]:
+    """(year, round) of races whose results were last fetched within two weeks of the race and not
+    today. Penalties and appeals change results days later."""
+    fetched = func.max(SessionResult.ingested_at)
+    async with session_factory() as s:
+        rows = await s.execute(
+            select(Season.year, Race.round)
+            .join(Race, Race.season_id == Season.id)
+            .join(RaceSession, (RaceSession.race_id == Race.id) & (RaceSession.type == "R"))
+            .join(SessionResult, SessionResult.race_id == Race.id)
+            .where(SessionResult.session_type == "R")
+            .group_by(Season.year, Race.round, RaceSession.starts_at)
+            .having(
+                (fetched < RaceSession.starts_at + timedelta(days=14))
+                & (fetched < now - timedelta(hours=22))
+            )
+            .order_by(Season.year, Race.round)
+        )
+        return [(year, rnd) for year, rnd in rows]
+
+
 async def races_needing_weather(
     session_factory: async_sessionmaker[AsyncSession], today: date
 ) -> list[uuid.UUID]:

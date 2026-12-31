@@ -15,8 +15,8 @@ from f1_worker.sources.jolpica import JolpicaClient
 async def sync_stint(
     s: AsyncSession, season_id: uuid.UUID, driver_id: uuid.UUID, team_id: uuid.UUID, rnd: int
 ) -> None:
-    # shortcut: assumes rounds are ingested in order; re-run the season in order to repair
-    # stints if an earlier round is ingested after a later one.
+    # shortcut: assumes rounds are ingested in order the first time; re-run the season in order to
+    # repair stints if one was missed.
     open_stint = (
         await s.execute(
             select(DriverTeamStint).where(
@@ -36,7 +36,7 @@ async def sync_stint(
                 source=SOURCE,
             )
         )
-    elif open_stint.team_id != team_id:
+    elif open_stint.team_id != team_id and rnd >= open_stint.from_round:  # else fetched again
         open_stint.to_round = rnd - 1
         s.add(
             DriverTeamStint(

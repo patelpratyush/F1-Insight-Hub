@@ -243,6 +243,52 @@ async def test_rounds_needing_results(session_factory: async_sessionmaker[AsyncS
     assert await rounds_needing_results(session_factory, 1994) == [2, 3]
 
 
+async def test_results_are_checked_again_until_two_weeks_after_the_race(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    from f1_db.models import Driver, SessionResult, Team
+    from f1_worker.scheduling import rounds_to_recheck
+
+    now = datetime(1995, 6, 30, 12, tzinfo=UTC)
+    raced_fetched = {  # days before now
+        1: (30, 29),  # fetched the day after, never again: due, however long ago the race
+        2: (30, 10),  # fetched after two weeks: settled
+        3: (3, 2),  # due
+        4: (3, 0),  # already looked at today
+    }
+    async with session_factory() as s:
+        await s.execute(text("truncate seasons, drivers, teams cascade"))
+        season = Season(year=1995)
+        team, driver = Team(ref="t", name="T"), Driver(ref="d", given_name="A", family_name="D")
+        s.add_all([season, team, driver])
+        await s.flush()
+        for rnd, (raced, fetched) in raced_fetched.items():
+            start = now - timedelta(days=raced)
+            race = Race(
+                season_id=season.id,
+                round=rnd,
+                name=f"GP{rnd}",
+                circuit_name="C",
+                race_date=start.date(),
+            )
+            s.add(race)
+            await s.flush()
+            s.add(RaceSession(race_id=race.id, type="R", status="finished", starts_at=start))
+            s.add(
+                SessionResult(
+                    race_id=race.id,
+                    session_type="R",
+                    driver_id=driver.id,
+                    team_id=team.id,
+                    position=1,
+                    status="Finished",
+                    ingested_at=now - timedelta(days=fetched),
+                )
+            )
+        await s.commit()
+    assert await rounds_to_recheck(session_factory, now) == [(1995, 1), (1995, 3)]
+
+
 async def test_races_needing_weather(session_factory: async_sessionmaker[AsyncSession]) -> None:
     from f1_worker.scheduling import races_needing_weather
 

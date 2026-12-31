@@ -2,7 +2,7 @@ import importlib.util
 import io
 import uuid
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 
@@ -11,6 +11,7 @@ import pyarrow.parquet as pq
 import pytest
 from f1_core.telemetry.resample import RawLap, resample_lap
 from f1_core.telemetry.sectors import LapSummary
+from f1_db.base import utcnow
 from f1_db.models import (
     Driver,
     LapRecord,
@@ -274,6 +275,26 @@ async def test_sessions_needing_telemetry(
         race_session_id,
     )
     assert await sessions_needing_telemetry(session_factory, limit=3) == []
+
+
+async def test_a_session_whose_processing_was_cut_off_is_picked_up_again(
+    session_factory: async_sessionmaker[AsyncSession], race_session_id: uuid.UUID
+) -> None:
+    async def leave(status: str, ago: timedelta) -> None:
+        async with session_factory() as s:
+            await s.merge(
+                TelemetryStatus(
+                    race_session_id=race_session_id, status=status, updated_at=utcnow() - ago
+                )
+            )
+            await s.commit()
+
+    await leave("processing", timedelta(hours=1))  # may still be running
+    assert await sessions_needing_telemetry(session_factory) == []
+    await leave("processing", timedelta(days=2))
+    assert await sessions_needing_telemetry(session_factory) == [race_session_id]
+    await leave("failed", timedelta(days=2))
+    assert await sessions_needing_telemetry(session_factory) == []
 
 
 async def test_task_is_a_noop_without_object_storage(
