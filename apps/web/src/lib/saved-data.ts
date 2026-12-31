@@ -5,6 +5,8 @@
  * An answer from here always carries `x-saved-at`, so the page can say when it was taken.
  */
 export const SAVED_AT = "x-saved-at";
+/** On a saved list of laps: the few whose telemetry was saved too, as `norris:14,piastri:17`. */
+export const SAVED_LAPS = "x-saved-laps";
 
 export interface SavedIndex {
   version: number;
@@ -39,6 +41,20 @@ export function savedKey(url: string, base: string): string {
   return u.pathname.slice(root.length) + (query ? `?${query}` : "");
 }
 
+/** The laps of a session that can be opened from the saved copies. `key` is the session's list of laps. */
+function savedLaps(index: SavedIndex, key: string): string[] {
+  const track = `${key.slice(0, -"laps".length)}track?`;
+  return Object.keys(index.files).filter((k) => k.startsWith(track)).map((k) => {
+    const q = new URLSearchParams(k.slice(track.length));
+    return `${q.get("driver")}:${q.get("lap")}`;
+  });
+}
+
+/** Which laps of an answered list can be opened, or null when all of them can. */
+export function openableLaps(response: Response): string[] | null {
+  return response.headers.get(SAVED_LAPS)?.split(",") ?? null;
+}
+
 /** A 5xx, or an answer our API didn't write: a host whose service is gone answers 404 itself. */
 export function isOutage(response: Response): boolean {
   if (response.status >= 500) return true;
@@ -65,11 +81,14 @@ export function withSavedData(base: string, breaker: Breaker, options: FallbackO
       const raw = await options.read("index.json");
       if (!raw) return null;
       const index = JSON.parse(raw) as SavedIndex;
-      const file = index.files[savedKey(url, base)];
+      const key = savedKey(url, base);
+      const file = index.files[key];
       const body = file ? await options.read(`d/${file}.json`) : null;
       if (body === null) return null;
       options.onSaved?.(index.taken_at);
-      return new Response(body, { status: 200, headers: { "content-type": "application/json", [SAVED_AT]: index.taken_at } });
+      const headers = new Headers({ "content-type": "application/json", [SAVED_AT]: index.taken_at });
+      if (/^\/v1\/telemetry\/.*\/laps$/.test(key)) headers.set(SAVED_LAPS, savedLaps(index, key).join(","));
+      return new Response(body, { status: 200, headers });
     } catch {
       return null; // a broken copy must not hide the real error
     }

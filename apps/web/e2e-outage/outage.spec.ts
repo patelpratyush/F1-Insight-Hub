@@ -57,6 +57,30 @@ test("a ghost comparison replays from saved laps", async ({ page }) => {
 test("laps that aren't saved say so instead of 'not found'", async ({ page }) => {
   await page.goto("/replay/2026/23?session=Q&a=norris:1&b=leclerc:1");
   await expect(page.getByText("there is no saved copy of this")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("link", { name: "Watch the quickest laps" }).click();
+  await expect(page.getByRole("slider", { name: "Replay position" })).toBeVisible({ timeout: 20_000 });
+});
+
+test("only laps that can be opened are offered", async ({ page }) => {
+  await page.goto("/replay/2026/6?session=Q");
+  const driver = page.getByRole("combobox", { name: "First car driver" });
+  await expect(driver.locator("option")).toHaveText(["Andrea Kimi Antonelli", "Max Verstappen", "Lewis Hamilton"], { timeout: 20_000 });
+  for (const name of ["Lewis Hamilton", "Max Verstappen"]) {
+    await driver.selectOption({ label: name });
+    await expect(page).toHaveURL(/a=(hamilton:27|max_verstappen:25)/);
+    await expect(page.getByRole("slider", { name: "Replay position" })).toBeVisible({ timeout: 20_000 });
+    await expect(driver).toHaveValue(name === "Lewis Hamilton" ? "hamilton" : "max_verstappen");
+  }
+
+  await page.goto("/telemetry/2026/6/Q");
+  await expect(page.getByText("traces only for the quickest lap of")).toBeVisible();
+  for (const [name, code] of [["Andrea Kimi Antonelli", "ANT Lap 27"], ["Max Verstappen", "VER Lap 25"]] as const) {
+    await page.getByRole("combobox", { name: "Driver" }).selectOption({ label: name });
+    await page.getByRole("row", { name: code }).click();
+  }
+  await expect(page.getByText("Track (lap A speed)")).toBeVisible();
+  await page.getByRole("combobox", { name: "Driver" }).selectOption({ label: "Fernando Alonso" });
+  await expect(page.locator('tr[aria-label^="ALO"]:not([aria-disabled])')).toHaveCount(0);
 });
 
 test("strategies are still simulated, in the browser, and said to be", async ({ page }) => {

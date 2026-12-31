@@ -1,12 +1,12 @@
 "use client";
 
 import { browserApi } from "@/lib/browser-api";
-import { isOutage, NOT_SAVED } from "@/lib/saved-data";
+import { isOutage, NOT_SAVED, openableLaps } from "@/lib/saved-data";
 import { type TelemetryCircuit, type TelemetryCompare, type TelemetryCorner, type TelemetryLap, type TelemetryPath, type TelemetryTrack } from "@f1/contract";
 import { useCallback, useEffect, useState } from "react";
-import type { LapRef } from "@/lib/compare-url";
+import { formatRef, type LapRef } from "@/lib/compare-url";
 
-const LAPS_NOT_SAVED = `${NOT_SAVED} The quickest laps of some sessions are saved: open the replay without choosing laps.`;
+const LAPS_NOT_SAVED = `${NOT_SAVED} Only the quickest laps of some sessions are.`;
 const RETRY_MS = 15_000;
 
 /** Everything the 3D view and the corner analysis need beyond the comparison itself. */
@@ -55,6 +55,8 @@ const problem = (e: unknown) => {
 /** Fetches in the browser: the replay is interactive anyway, and the API's caching headers apply directly. */
 export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySource, a: LapRef | null, b: LapRef | null) {
   const [laps, setLaps] = useState<TelemetryLap[] | null>(null);
+  /** Only these drivers' quickest laps can be chosen, because the API can't be reached. */
+  const [limited, setLimited] = useState(false);
   const [load, setLoad] = useState<ReplayLoad>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => {
@@ -75,6 +77,13 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
       show({ kind: "processing" });
       if (!cancelled) timer = setTimeout(() => void run(), RETRY_MS);
     };
+    /** Offers only laps that can be opened. */
+    const offer = (all: TelemetryLap[], response: Response) => {
+      if (cancelled) return;
+      const open = openableLaps(response);
+      setLimited(open !== null);
+      setLaps(open ? all.filter((l) => open.includes(formatRef({ driver: l.driver.ref, lap: l.lap_number }))) : all);
+    };
     const toRef = (key: string): LapRef => {
       const [driver, lap] = key.split(":") as [string, string];
       return { driver, lap: Number(lap) };
@@ -87,7 +96,7 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
         if (aKey) {
           pick = [toRef(aKey), bKey ? toRef(bKey) : null];
           void list.then((r) => {
-            if (!cancelled && r?.data && "laps" in r.data) setLaps(r.data.laps);
+            if (r?.data && "laps" in r.data) offer(r.data.laps, r.response);
           });
         } else {
           const r = await list;
@@ -95,7 +104,7 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
           if (r.response.status === 202) return again();
           if (r.response.status === 503) return show({ kind: "disabled" });
           if (!r.data || !("laps" in r.data)) return show({ kind: "error", message: isOutage(r.response) ? NOT_SAVED : (problem(r.error) ?? "Couldn't load this session's laps.") });
-          if (!cancelled) setLaps(r.data.laps);
+          offer(r.data.laps, r.response);
           const best = quickestPair(r.data.laps);
           if (!best) return show({ kind: "none" });
           pick = best;
@@ -150,5 +159,5 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
     };
   }, [apiBaseUrl, season, round, session, aKey, bKey, attempt]);
 
-  return { laps, load, retry };
+  return { laps, limited, load, retry };
 }

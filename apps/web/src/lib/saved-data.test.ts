@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { createBreaker, isOutage, SAVED_AT, savedKey, withSavedData } from "./saved-data";
+import { createBreaker, isOutage, openableLaps, SAVED_AT, savedKey, withSavedData } from "./saved-data";
 
 const BASE = "http://api.test";
 const FILES: Record<string, string> = {
-  "index.json": JSON.stringify({ version: 1, taken_at: "2026-12-30T10:00:00+00:00", sessions: [], files: { "/v1/calendar?season=2026": "abc", "/v1/x?a=1&b=n%3A2": "def" } }),
+  "index.json": JSON.stringify({ version: 1, taken_at: "2026-12-30T10:00:00+00:00", sessions: [], files: { "/v1/calendar?season=2026": "abc", "/v1/x?a=1&b=n%3A2": "def", "/v1/telemetry/2026/6/Q/laps": "def", "/v1/telemetry/2026/6/Q/track?driver=norris&lap=14": "def", "/v1/telemetry/2026/6/Q/track?driver=max_verstappen&lap=25": "def", "/v1/telemetry/2026/23/Q/track?driver=hadjar&lap=11": "def" } }),
   "d/abc.json": '[{"round":1}]',
   "d/def.json": "{}",
 };
@@ -36,6 +36,12 @@ describe("saved copies", () => {
     expect(await r.json()).toEqual([{ round: 1 }]);
     expect(r.headers.get(SAVED_AT)).toBe("2026-12-30T10:00:00+00:00");
     expect(onSaved).toHaveBeenCalledWith("2026-12-30T10:00:00+00:00");
+  });
+
+  it("say which laps of a session can be opened, and leave the API's own list alone", async () => {
+    const laps = `${BASE}/v1/telemetry/2026/6/Q/laps`;
+    expect(openableLaps(await setup(down).get(laps))).toEqual(["norris:14", "max_verstappen:25"]);
+    expect(openableLaps(await setup(async () => Response.json({})).get(laps))).toBeNull();
   });
 
   it("answer when the API is too slow", async () => {

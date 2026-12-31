@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { TelemetryLap } from "@f1/contract";
 import { SavedNotice } from "@/components/saved-notice";
-import { isOutage, NOT_SAVED } from "@/lib/saved-data";
+import { isOutage, NOT_SAVED, openableLaps } from "@/lib/saved-data";
 import { CompareCharts, CompareState, ProcessingState } from "@/components/telemetry/compare-state";
 import { FIRST_TELEMETRY_SEASON } from "@/lib/lap-sessions";
 import { SESSION_LABELS, TelemetryUnavailable } from "@/components/telemetry/session-picker";
@@ -109,7 +109,7 @@ export default async function TelemetrySessionPage({ params, searchParams }: { p
     body = (
       <>
         <div className="rounded-[14px] bg-carbon-800 p-5 md:p-6">
-          <CompareState laps={data.laps} selected={selected} />
+          <CompareState laps={data.laps} selected={selected} openable={openableLaps(response)} />
         </div>
         {lapA && lapB ? (
           <div className="rounded-[14px] bg-carbon-800 p-5 md:p-6">

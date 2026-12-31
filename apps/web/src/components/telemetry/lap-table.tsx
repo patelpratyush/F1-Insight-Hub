@@ -1,6 +1,6 @@
 import type { TelemetryLap } from "@f1/contract";
 import { cn, compoundClass, DataTable, sectorClass } from "@f1/ui";
-import { sameLap, type LapRef, type Selection } from "@/lib/compare-url";
+import { formatRef, sameLap, type LapRef, type Selection } from "@/lib/compare-url";
 import { formatLapTime } from "@/lib/format";
 
 /** Why a lap can't be compared; null when it can. */
@@ -23,8 +23,8 @@ function bestLaps(laps: TelemetryLap[]): Map<string, number> {
 }
 
 export function LapTable({
-  laps, selected, onSelect,
-}: { laps: TelemetryLap[]; selected: Selection; onSelect: (ref: LapRef) => void }) {
+  laps, selected, onSelect, openable = null,
+}: { laps: TelemetryLap[]; selected: Selection; onSelect: (ref: LapRef) => void; openable?: string[] | null }) {
   if (laps.length === 0) return <p className="py-4 text-carbon-500">No laps recorded for this session.</p>;
   const best = bestLaps(laps);
   return (
@@ -42,7 +42,7 @@ export function LapTable({
       <tbody>
         {laps.map((l) => {
           const ref = { driver: l.driver.ref, lap: l.lap_number };
-          const reason = invalidReason(l);
+          const reason = invalidReason(l) ?? (openable && !openable.includes(formatRef(ref)) ? "Telemetry of this lap isn't saved" : null);
           const side = sameLap(selected.a, ref) ? "A" : sameLap(selected.b, ref) ? "B" : null;
           const code = l.driver.code ?? l.driver.family_name.toUpperCase();
           const choose = () => { if (!reason) onSelect(ref); };
