@@ -65,11 +65,14 @@ test("only laps that can be opened are offered", async ({ page }) => {
   await page.goto("/replay/2026/6?session=Q");
   const driver = page.getByRole("combobox", { name: "First car driver" });
   await expect(driver.locator("option")).toHaveText(["Andrea Kimi Antonelli", "Max Verstappen", "Lewis Hamilton"], { timeout: 20_000 });
-  for (const name of ["Lewis Hamilton", "Max Verstappen"]) {
+  for (const [name, ref] of [["Lewis Hamilton", "hamilton:27"], ["Max Verstappen", "max_verstappen:25"]] as const) {
     await driver.selectOption({ label: name });
-    await expect(page).toHaveURL(/a=(hamilton:27|max_verstappen:25)/);
-    await expect(page.getByRole("slider", { name: "Replay position" })).toBeVisible({ timeout: 20_000 });
-    await expect(driver).toHaveValue(name === "Lewis Hamilton" ? "hamilton" : "max_verstappen");
+    await expect(page.getByText("Loading the lap")).toBeVisible();
+    await expect(driver).toHaveValue(ref.split(":")[0]!); // straight away, not when it has loaded
+    await expect(page).toHaveURL(new RegExp(`a=${ref}&`), { timeout: 20_000 });
+    await expect(page.getByText("Loading the lap")).toHaveCount(0, { timeout: 20_000 });
+    await expect(page.getByRole("slider", { name: "Replay position" })).toBeVisible();
+    await expect(driver).toHaveValue(ref.split(":")[0]!);
   }
 
   await page.goto("/telemetry/2026/6/Q");

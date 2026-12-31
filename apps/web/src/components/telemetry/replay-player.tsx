@@ -30,7 +30,7 @@ export function ReplayView({ a, b, drivers = NOBODY, ...source }: ReplaySource &
     const key = `${load.a.driver}:${load.a.lap}|${load.b?.driver}:${load.b?.lap}`;
     return (
       <div className="space-y-6">
-        {laps ? <LapPickers laps={laps} a={names[0]} b={names[1]} session={source.session} /> : null}
+        {laps ? <LapPickers laps={laps} a={names[0]} b={names[1]} chosen={a ? { a, b } : { a: load.a, b: load.b }} session={source.session} /> : null}
         {limited ? <p className="text-[15px] text-carbon-200">Only the quickest laps of these drivers are saved. The others come back with the data service.</p> : null}
         <ReplayStudio key={key} data={load} names={names} />
       </div>
