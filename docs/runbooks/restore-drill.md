@@ -5,7 +5,7 @@ Record each drill in the log at the bottom.
 
 ## How backups run
 
-> With the free set-up the daily 02:11 GitHub Actions run makes the backup ([scheduled-jobs.md](../deployment/scheduled-jobs.md)). Restore into a new
+> With the free set-up the first scheduled GitHub Actions run after 22 hours makes the backup ([scheduled-jobs.md](../deployment/scheduled-jobs.md)). Restore into a new
 > database with `apps/worker/scripts/move_database.py --backup`, which also compares row counts.
 
 - `backup_task` (worker, `apps/worker/src/f1_worker/jobs/backup.py`) runs daily at 02:15 UTC:

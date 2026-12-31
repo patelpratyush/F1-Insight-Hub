@@ -1,5 +1,7 @@
 # Infrastructure audit
 
+> How it was **before** the move of 2026-12-31. Now: [production-status.md](production-status.md).
+
 Checked 2026-12-30, from outside and read-only. Next: [hosting-comparison.md](hosting-comparison.md), [free-architecture.md](free-architecture.md).
 
 ## What production looks like today

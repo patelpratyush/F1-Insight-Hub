@@ -1,0 +1,62 @@
+# Production status
+
+Checked 2026-12-31, after the move from Railway. The site and the API answer from live data; the saved data is only a fallback.
+
+| | Where | State |
+|---|---|---|
+| Site | https://f1-insight-hub.vercel.app | Up. 245 public pages opened, no error, typically in 0.3 s |
+| API | https://f1-insight-api.vercel.app | Up. Database and lap files reachable. About 0.2 s an answer |
+| Database | Neon | Restored, both seasons complete |
+| Lap files | Cloudflare R2 | 115 of 118 sessions |
+| Jobs | GitHub Actions, `scheduled-jobs` | On |
+
+## Data
+
+| | 2025 | 2026 |
+|---|---|---|
+| Races with results, prediction and tyre strategy | 24 of 24 | 23 of 23 |
+| Sessions with lap data | 57 of 60 | 58 of 58 |
+| Laps stored | 34,772 | 38,625 |
+| Laps that open in the charts and in 3D | 29,803 | 33,039 |
+
+The three open ones in 2025: the races of rounds 20 and 22 were cut off and are picked up by the next run. Azerbaijan, qualifying,
+isn't available: OpenF1 has no laps for it ([what the site shows](scheduled-jobs.md#when-a-session-has-no-laps)).
+
+Checked against Jolpica: every result; the pit laps of all drivers in nine races; and each driver's best race lap in 45 races, where 902 of 911
+are equal to the millisecond. The other nine are single drivers, not pairs that were swapped.
+
+Faults in OpenF1's own data: Russell's car sent only zeros in Miami 2025, qualifying, so he has no traces there. Eight drivers in Monaco 2025,
+Canada 2026 and Monaco 2026 have a stint too many.
+
+## Speed of processing
+
+81 sessions on GitHub's machines, with R2 and Neon:
+
+| | Fastest | Typical | Slowest |
+|---|---|---|---|
+| Race | 29 s | 57 s | 76 s |
+| Qualifying | 32 s | 39 s | 56 s |
+| Sprint | 22 s | 24 s | 29 s |
+
+Nearly all of it is waiting for OpenF1, which allows 30 requests a minute. It never refused one since all jobs share one queue.
+
+## Accounts
+
+Checked from outside: the sign-in service reaches its database, a wrong password and a foreign origin are refused, the API refuses forged tokens,
+and private pages lead to the sign-in page. Not checked: making an account and signing in with an old one.
+
+## Known limits
+
+- **GitHub starts few of the hourly runs.** Of about 15 due in the night of 2026-12-31 it started 2, hours late. In a race weekend, results can be some
+  hours late. Nothing is lost, as each run does all that is due. When it matters: Actions > scheduled-jobs > Run workflow.
+- **No live timing.** It needs an always-on server and OpenF1's paid access.
+- Rate limits count in each API process, as there is no Redis.
+- Free for non-commercial use only. Limits and what happens at each: [cost-monitoring.md](cost-monitoring.md).
+
+## Still to do by the owner
+
+- [ ] Make an account, sign out, sign in; try an old account
+- [ ] See a first backup of the new database: Actions > scheduled-jobs shows "backup" with a time instead of "never"
+- [ ] Copy the Railway backups (`backups/2026/12/`) somewhere else before 2027-01-13. After that the daily backup removes them, as they are older than 30 days
+- [ ] R2 alert at 8 GB, and a look at Neon and R2 usage ([cost-monitoring.md](cost-monitoring.md))
+- [ ] Close Railway when satisfied

@@ -1,6 +1,6 @@
 # ADR 0006: OpenF1 for telemetry, Jolpica for results, our own maths
 
-Status: Proposed (2026-12-31).
+Status: Accepted (2026-12-31).
 Context: Could FastF1 improve speed, accuracy or features next to OpenF1 and Jolpica, at $0 a month? The three were compared from their official documentation and on one race, Abu Dhabi 2025.
 Decision: Keep OpenF1 for everything measured in a session and Jolpica for results, standings and calendars. Don't add FastF1. Don't add a provider-selection layer: there is no second telemetry source to select.
 Consequences: Telemetry has one free source. If OpenF1 disappears, what is stored in R2 stays, and new sessions have results but no traces. The numbers and the reasoning are below.

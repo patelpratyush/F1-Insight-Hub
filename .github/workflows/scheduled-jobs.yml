@@ -2,13 +2,15 @@ name: scheduled-jobs
 # Keeps the data up to date without an always-on worker. Each run works out what is due from the
 # database, does it once and stops, so late, repeated and missed runs are all harmless.
 #
+# The database is backed up by the first of them that finds the last backup 22 hours old: GitHub
+# leaves out many starts, so nothing may depend on a certain one.
+#
 # Off until the repository variable SCHEDULED_JOBS is set to "on". Setup, secrets and what each job
 # does: docs/deployment/scheduled-jobs.md
 on:
   schedule:
     - cron: "23 * * * *" # hourly
     - cron: "53 * * * 0,1,5,6" # and on the half hour from Friday to Monday
-    - cron: "11 2 * * *" # daily, with the database backup
   workflow_dispatch:
     inputs:
       only:
@@ -50,7 +52,8 @@ jobs:
         with: { enable-cache: true }
       - run: uv sync --frozen --no-dev --package f1-worker
       - name: Install a pg_dump as new as the database
-        if: ${{ github.event.schedule == '11 2 * * *' || contains(inputs.only, 'backup') }}
+        if: ${{ github.event_name == 'schedule' || contains(inputs.only, 'backup') }}
+        continue-on-error: true # without it only the backup fails, and says so
         run: |
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y --no-install-recommends postgresql-client-18
@@ -72,7 +75,7 @@ jobs:
           VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT }}
           WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
           API_BASE_URL: ${{ vars.API_BASE_URL }}
-          BACKUP_ENABLED: ${{ github.event.schedule == '11 2 * * *' || contains(inputs.only, 'backup') }}
+          BACKUP_ENABLED: ${{ github.event_name == 'schedule' || contains(inputs.only, 'backup') }}
           ONLY: ${{ inputs.only }}
           REPROCESS: ${{ inputs.reprocess }}
           SEASON: ${{ inputs.season }}

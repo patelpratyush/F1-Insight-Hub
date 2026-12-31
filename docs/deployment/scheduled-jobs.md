@@ -3,7 +3,7 @@
 GitHub Actions starts `f1_worker.run_once`, which works out what is due from the database, does it and stops. Late, missed and
 repeated starts are all harmless. Workflow: `.github/workflows/scheduled-jobs.yml`. It costs nothing in a public repository.
 
-**It is off.** It runs only when the repository variable `SCHEDULED_JOBS` is `on` **and** the workflow is on `main`.
+**It is on** since 2026-12-31. It runs only while the repository variable `SCHEDULED_JOBS` is `on`, and only from `main`.
 
 ## Turning it on
 
@@ -21,15 +21,14 @@ To stop: delete the variable. Nothing else needs changing.
 |---|---|
 | Every hour at :23 | What is due |
 | Also at :53, Friday to Monday | Race weekends |
-| 02:11 every day | What is due, plus the database backup |
 
-GitHub may start a run late or skip one when busy. The odd minutes make that rarer.
+GitHub starts many of them hours late or not at all: 2 of about 15 in the first night. So nothing depends on a certain start.
 
 ## What it does
 
 | Job | When it is due | Source |
 |---|---|---|
-| backup | Daily run only, 22 h since the last | `pg_dump` to R2, kept 30 days |
+| backup | Any scheduled run, 22 h since the last | `pg_dump` to R2, kept 30 days |
 | calendar, entry_list | Once a day | Jolpica |
 | sessions | Every run: marks sessions as finished | Database |
 | results | A finished race still without results, then daily for two weeks: penalties can change them | Jolpica |

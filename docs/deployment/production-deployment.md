@@ -1,10 +1,7 @@
 # Going live for $0
 
-Follow it top to bottom. About 90 minutes of your time, plus waiting for telemetry. Nothing here has been done yet: no account was
-made, nothing was deployed, and Railway wasn't touched. Why this set-up: [free-architecture.md](free-architecture.md).
-
-**Do this first, today:** [check the R2 backups](data-recovery.md#step-1-check-the-r2-backups-5-minutes-free-changes-nothing). Railway may delete
-its copy around 2027-01-19.
+**Done on 2026-12-31**; how it stands: [production-status.md](production-status.md). This stays as the way to do it again, from top to bottom, in about
+90 minutes plus waiting for telemetry. Why this set-up: [free-architecture.md](free-architecture.md).
 
 ## Two stages
 
@@ -14,20 +11,22 @@ its copy around 2027-01-19.
 
 ## Checklist
 
-- [ ] R2 backup found and downloaded
-- [ ] Old secrets copied from Railway and Vercel
-- [ ] Stage 1: branch reviewed, CI green, merged; site opens
-- [ ] 1 Accounts made
-- [ ] 2 Database made, limited to 0.25 CU
-- [ ] 3 R2 tokens and billing alert
-- [ ] 4 Variables ready
-- [ ] 5 Data restored
-- [ ] 6 API deployed
-- [ ] 7 Jobs on
-- [ ] 8 Web pointed at the new API and database
-- [ ] 9 to 12 Checks pass
+- [x] R2 backup found and downloaded
+- [x] Old secrets copied from Railway and Vercel
+- [x] Stage 1: branch reviewed, CI green, merged; site opens
+- [x] 1 Accounts made
+- [x] 2 Database made
+- [ ] Limited to 0.25 CU (not visible from outside)
+- [x] 3 R2 tokens
+- [ ] Billing alert (not visible from outside)
+- [x] 4 Variables ready
+- [x] 5 Data restored
+- [x] 6 API deployed
+- [x] 7 Jobs on
+- [x] 8 Web pointed at the new API and database
+- [x] 9 to 12 Checks pass, but for signing in with an account
 - [ ] 13 Reminder set to look at usage monthly
-- [ ] 2025 telemetry repaired
+- [x] 2025 telemetry fetched again (57 of 60 sessions)
 - [ ] Railway kept until you are satisfied, then closed by you
 
 ## Stage 1: the site on saved data

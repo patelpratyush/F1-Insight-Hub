@@ -6,10 +6,11 @@ Once a month, two minutes. Limits from the official pages, read 2026-12-30 ([lin
 |---|---|---|---|---|
 | Vercel (both projects together) | Usage | 4 h active CPU, 1M invocations, 360 GB-h memory | Well under a tenth for a portfolio. CPU comes first | Paused for up to 30 days, **no charge** |
 | Neon | Project > Usage | 100 CU-h, 1 GB, 5 GB out | About 24 CU-h for hourly jobs, plus visits; 0.03 GB | Stopped until next month, **no charge** |
-| Cloudflare R2 | R2 > Metrics | 10 GB, 1M writes, 10M reads | About 1 GB a season; 4 GB for 2023 to 2026 | ⚠️ **Charged** |
+| Cloudflare R2 | R2 > Metrics | 10 GB, 1M writes, 10M reads | About 2 GB for 2025 and 2026 (62,800 laps at 30 KB), then 1 GB a season | ⚠️ **Charged** |
 | GitHub Actions | Settings > Billing | No limit for public repositories | | Would be limited if the repository became **private** |
 
-"Expected" is worked out from measured sizes and the schedule. Check it after the first full month.
+"Expected" is worked out from measured sizes and the schedule, not read from the dashboards. Check it after the first full month.
+Filling both seasons took about 63,000 of R2's 1M writes.
 
 **Where 24 CU-h comes from:** 24 runs a day keep the database awake about 8 minutes each (its work and 5 minutes until sleep) at 0.25 CU:
 24 × 8 min × 30 days × 0.25. With the race weekend runs and visitors, expect 30 to 50. If it goes over 80, make the hourly schedule two-hourly.
