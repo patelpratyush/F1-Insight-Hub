@@ -1,5 +1,7 @@
 # Runbook: monitoring and alerts
 
+> Written for Railway. For the free set-up see [cost-monitoring.md](../deployment/cost-monitoring.md). This still applies to an always-on host.
+
 Production runs on Railway (api, worker, Postgres, Redis) and Vercel (web), see ADR 0004.
 Monitoring uses Railway's built-in metrics and monitors plus a few manual checks below. There
 is no Terraform for this (`infra/terraform` is stale); everything is set up in the dashboards.

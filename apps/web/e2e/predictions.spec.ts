@@ -60,3 +60,16 @@ test("a race without a run shows the publish note, not an error", async ({ page 
   await expect(page.getByText("Predictions are published after qualifying")).toBeVisible();
   await expect(page.getByText(/couldn't/i)).toHaveCount(0);
 });
+
+test("the 3D grid is a choice beside the table and says who is selected", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/predictions/2025/5");
+  await expect(page.getByRole("row", { name: /NOR/ })).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0); // nothing heavy until it is asked for
+  await page.getByRole("button", { name: "3D grid" }).click();
+  await expect(page.locator('[data-scene="ready"]')).toBeVisible({ timeout: 25_000 });
+  await page.getByRole("button", { name: "Predicted finish" }).click();
+  await expect(page.getByRole("button", { name: "Predicted finish" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Table", exact: true }).click();
+  await expect(page.getByRole("row")).toHaveCount(4);
+});

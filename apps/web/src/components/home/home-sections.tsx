@@ -18,11 +18,14 @@ export function ChampionHero({ leader, gap, rival, complete, color }: {
 }) {
   const style = teamStyle(color);
   return (
-    <div style={style} className={`${panel} relative flex min-h-[420px] flex-col justify-end overflow-hidden p-6 pl-8 md:min-h-[520px] md:p-10 md:pl-12`}>
+    <div style={style} className={`${panel} relative flex min-h-[480px] flex-col justify-end overflow-hidden p-6 pl-8 md:min-h-[600px] md:p-10 md:pl-12`}>
       <span aria-hidden="true" className="display pointer-events-none absolute -right-4 -top-10 select-none text-[300px] leading-none text-transparent opacity-55 [-webkit-text-stroke:2px_var(--team)] [font-stretch:50%] md:-right-6 md:-top-16 md:text-[520px] md:[-webkit-text-stroke:3px_var(--team)]">
         {leader.driver.number ?? ""}
       </span>
       <span aria-hidden="true" className="absolute inset-y-0 left-0 w-2 bg-team" />
+      <Link href={`/garage?driver=${leader.driver.ref}`} className="group absolute inset-x-0 top-0 block" aria-label={`See a car in ${leader.team.name} colours in the garage`}>
+        <CarStill team={leader.team.ref} className="ml-auto mr-1 mt-3 w-[88%] transition-transform duration-300 group-hover:-translate-x-1 motion-reduce:transition-none md:mr-3 md:mt-6 md:w-[84%]" />
+      </Link>
       <p className="relative text-lg text-carbon-200">{complete ? `${leader.season} world champion` : `Leading the ${leader.season} championship`}</p>
       <h1 className="display relative mt-1 text-[64px] leading-[0.86] md:text-[112px]">
         <Link href={`/drivers/${leader.driver.ref}`} className="hover:underline">
@@ -44,6 +47,75 @@ export function Stat({ label, value, accent }: { label: string; value: string; a
     <div>
       <dt className="text-[15px] text-carbon-200">{label}</dt>
       <dd className={`condensed text-[40px] font-bold leading-none md:text-[56px] ${accent ? "text-team" : ""}`}>{value}</dd>
+    </div>
+  );
+}
+
+/** Teams with a rendered still in public/images/car (see tools/car/README.md). Anyone else gets the plain car. */
+const STILLS = new Set(["mclaren", "red_bull", "ferrari", "mercedes", "aston_martin", "alpine", "williams", "rb", "sauber", "haas", "audi", "cadillac"]);
+
+/** A picture of the garage's car in a team's colours: the 3D look without the download. Lazy, or every page that prefetches Home would fetch it too. */
+export function CarStill({ team, className }: { team: string | null; className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- already sized and compressed; a resize step would only add a request
+    <img
+      src={`/images/car/${team && STILLS.has(team) ? team : "generic"}.webp`} alt="" width={884} height={342} decoding="async"
+      loading="lazy" className={`h-auto ${className ?? ""}`}
+    />
+  );
+}
+
+export interface Featured {
+  season: number;
+  round: number;
+  race: string;
+  /** Session type with lap telemetry, when there is one. */
+  session: string | null;
+}
+
+/** The ways in to the 3D views, each leading to a real race rather than a demo. */
+export function Explore({ latest, team }: { latest: Featured | null; team: string | null }) {
+  const at = latest ? `${latest.season}/${latest.round}` : "";
+  const items = [
+    {
+      href: latest?.session ? `/replay/${at}?session=${latest.session}` : "/replay", title: "Replay a lap",
+      text: latest?.session ? `Ride with the quickest laps from the ${latest.race}, in 3D or on the map.` : "Ride with real laps in 3D or on the map.",
+    },
+    { href: latest ? `/predictions/${at}` : "/predictions", title: "Prediction against result", text: latest ? `What the model expected at the ${latest.race}, and why, car by car on the grid.` : "What the model expects, and why, car by car on the grid." },
+    { href: "/telemetry", title: "Compare two laps", text: "Speed, throttle, brakes and gears side by side, corner by corner." },
+    { href: "/strategy", title: "Plan a race", text: "Choose the tyres and the stops, then watch the race unfold lap by lap." },
+  ];
+  return (
+    <section aria-labelledby="explore" className="grid gap-6 md:gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <Link href="/garage" className={`${panel} group flex flex-col justify-between overflow-hidden p-6 hover:bg-carbon-900`}>
+        <span>
+          <span id="explore" className={`${h2} block`}>Walk round the car</span>
+          <span className="mt-1 block text-[17px] text-carbon-200">Open the garage to turn it, take it apart and see what each piece does.</span>
+        </span>
+        <CarStill team={team} className="mt-4 w-full transition-transform duration-300 group-hover:-translate-x-1 motion-reduce:transition-none" />
+      </Link>
+      <ul className="grid gap-px overflow-hidden rounded-[14px] bg-carbon-950 sm:grid-cols-2">
+        {items.map((i) => (
+          <li key={i.title} className="flex">
+            <Link href={i.href} className="flex w-full flex-col gap-1.5 bg-carbon-800 p-6 hover:bg-carbon-900">
+              <span className={h2}>{i.title}</span>
+              <span className="text-[17px] leading-relaxed text-carbon-200">{i.text}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Shown when nothing could be read at all, so an outage never looks like an empty season. */
+export function ServiceDown() {
+  return (
+    <div role="status" className={`${panel} border-l-4 border-l-timing-yellow p-6`}>
+      <h2 className={h2}>Race data can&apos;t be reached right now</h2>
+      <p className="mt-1 max-w-2xl text-[17px] leading-relaxed text-carbon-200">
+        The service behind the standings, calendar and predictions isn&apos;t answering. Nothing is lost, and this page fills in again once it&apos;s back. The garage works without it.
+      </p>
     </div>
   );
 }

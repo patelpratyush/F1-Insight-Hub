@@ -11,7 +11,10 @@ from pydantic import BaseModel
 
 log = logging.getLogger(__name__)
 
-CACHE = "public, max-age=60, stale-while-revalidate=300"
+# s-maxage lets a CDN answer without waking the API or the database; a deployment empties it.
+CACHE = "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+# A CDN must not hand a copy made for a server (no Origin, so no CORS header) to a browser.
+VARY = {"Vary": "Origin"}
 
 
 def _dumps(payload: object) -> str:
@@ -20,7 +23,7 @@ def _dumps(payload: object) -> str:
 
 def _respond(request: Request, body: str) -> Response:
     etag = 'W/"' + hashlib.sha256(body.encode()).hexdigest()[:24] + '"'
-    headers = {"ETag": etag, "Cache-Control": CACHE}
+    headers = {"ETag": etag, "Cache-Control": CACHE, **VARY}
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=headers)
     return Response(body, media_type="application/json", headers=headers)
@@ -78,6 +81,8 @@ async def shared_json(request: Request, load: Callable[[], Awaitable[object]]) -
 
 
 IMMUTABLE = "public, max-age=31536000, immutable"
+# Worked out from data that never changes, by code that does: browsers check again within the hour.
+DERIVED = "public, max-age=3600, s-maxage=31536000, stale-while-revalidate=604800"
 
 
 def render(model: BaseModel) -> bytes:
@@ -85,10 +90,10 @@ def render(model: BaseModel) -> bytes:
     return model.__pydantic_serializer__.to_json(model)
 
 
-def immutable_json(request: Request, body: bytes) -> Response:
+def immutable_json(request: Request, body: bytes, cache: str = IMMUTABLE) -> Response:
     """For finished sessions: telemetry never changes, so a strong ETag and a year of caching."""
     etag = '"' + hashlib.sha256(body).hexdigest()[:32] + '"'
-    headers = {"ETag": etag, "Cache-Control": IMMUTABLE}
+    headers = {"ETag": etag, "Cache-Control": cache, **VARY}
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=headers)
     return Response(body, media_type="application/json", headers=headers)

@@ -300,3 +300,137 @@ async def test_cached_compare_skips_the_database(
     monkeypatch.setattr(AsyncSession, "execute", no_db)
     again = await client.get(url)
     assert again.status_code == 200 and again.content == first.content
+
+
+def circuit_parquet(seconds: float, phase: float) -> bytes:
+    """A 5 km oval sampled like the feed: 4 positions a second, a tenth of a metre per unit."""
+    straight, radius = 1700.0, 1600.0 / 2 / np.pi
+    length = 2 * straight + 2 * np.pi * radius
+    t = np.unique(np.concatenate(([0.0], np.arange(phase, seconds, 0.25), [seconds])))
+    s = t / seconds * length
+    turn = np.pi * radius
+    a1 = (s - straight) / radius - np.pi / 2
+    a2 = (s - 2 * straight - turn) / radius + np.pi / 2
+    where = [s < straight, s < straight + turn, s < 2 * straight + turn]
+    x = np.select(
+        where,
+        [s, straight + radius * np.cos(a1), 2 * straight + turn - s],
+        radius * np.cos(a2),
+    )
+    y = np.select(
+        where,
+        [0 * s, radius + radius * np.sin(a1), 0 * s + 2 * radius],
+        radius + radius * np.sin(a2),
+    )
+    n = len(t)
+    lap = resample_lap(
+        RawLap(
+            t_s=t,
+            speed_kph=np.full(n, length / seconds * 3.6),
+            throttle_pct=np.full(n, 95.0),
+            brake=np.zeros(n, dtype=bool),
+            gear=np.full(n, 7, dtype=np.int64),
+            rpm=np.full(n, 11000.0),
+            x=x * 10,
+            y=y * 10,
+            lap_time_ms=int(seconds * 1000),
+            z=50 * np.sin(s / length * 2 * np.pi),
+        )
+    )
+    buf = io.BytesIO()
+    columns = {c: getattr(lap, c) for c in (*COLUMNS, "z")}
+    pq.write_table(pa.table(columns), buf, compression="zstd")
+    return buf.getvalue()
+
+
+@pytest.fixture
+async def circuit_laps(app: FastAPI, pg_url: str, seeded: None) -> None:
+    """Norris laps 20 to 23 of the race, on a real shape. They outpace the seeded round laps."""
+    engine = make_engine(pg_url)
+    async with make_session_factory(engine)() as s:
+        sid = (
+            await s.execute(
+                text("select id from race_sessions where type = 'R' order by starts_at limit 1")
+            )
+        ).scalar_one()
+        did = (await s.execute(text("select id from drivers where ref = 'norris'"))).scalar_one()
+        await s.execute(text("delete from telemetry_index"))
+        for i in range(4):
+            seconds, lap = 70 + i * 0.2, 20 + i
+            key = f"telemetry/2024/1/R/norris/{lap}.v2.parquet"
+            app.state.store.put_bytes(key, circuit_parquet(seconds, 0.05 * i), "x")
+            ms = int(seconds * 1000)
+            s.add(
+                TelemetryIndex(
+                    race_session_id=sid,
+                    driver_id=did,
+                    lap_number=lap,
+                    object_key=key,
+                    points=500,
+                    quality="good",
+                    lap_time_ms=ms,
+                )
+            )
+            s.add(
+                LapRecord(
+                    race_session_id=sid,
+                    driver_id=did,
+                    lap_number=lap,
+                    lap_time_ms=ms,
+                    s1_ms=ms // 4,
+                    s2_ms=ms // 4,
+                    s3_ms=ms // 2,
+                )
+            )
+        await s.commit()
+    await engine.dispose()
+
+
+async def test_circuit_is_rebuilt_from_the_sessions_laps(
+    client: AsyncClient, circuit_laps: None
+) -> None:
+    r = await client.get(f"{BASE}/circuit")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["length_m"] == pytest.approx(5000, rel=0.01)
+    assert len(body["x"]) == len(body["y"]) == len(body["z"])
+    assert min(body["z"]) == 0
+    assert [c["direction"] for c in body["corners"]] == ["left", "left"]
+    assert body["sectors_m"] == pytest.approx([1250, 2500], abs=20)
+    assert body["laps_used"] == 4
+    # Nobody has numbered this made-up circuit, so its corners are only counted.
+    assert body["turns"] == [] and all(c["turns"] == [] for c in body["corners"])
+    assert "immutable" not in r.headers["cache-control"]  # code that makes it can change
+    assert "Origin" in r.headers["vary"]
+
+
+async def test_path_places_a_lap_on_the_circuit(client: AsyncClient, circuit_laps: None) -> None:
+    circuit = (await client.get(f"{BASE}/circuit")).json()
+    r = await client.get(f"{BASE}/path", params={"driver": "norris", "lap": 21})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["progress_m"][0] == pytest.approx(0, abs=0.01)
+    assert body["progress_m"][-1] == pytest.approx(circuit["length_m"], abs=0.2)
+    assert body["time_s"][-1] == pytest.approx(70.2, abs=0.01)
+    assert body["complete"] is True and body["start_ok"] is True
+
+
+async def test_corners_compare_two_laps(client: AsyncClient, circuit_laps: None) -> None:
+    r = await client.get(f"{BASE}/corners", params={"a": "norris:20", "b": "norris:23"})
+    assert r.status_code == 200
+    rows = r.json()["corners"]
+    assert [c["numbers"] for c in rows] == [[1], [2]]
+    assert sum(c["delta_s"] for c in rows) == pytest.approx(0.6, abs=0.01)
+    assert any("NOR lap 20 gains" in n for c in rows for n in c["notes"])
+
+
+async def test_circuit_needs_enough_laps(client: AsyncClient, seeded: None) -> None:
+    for url in ("circuit", "path?driver=norris&lap=12", "corners?a=norris:12&b=max_verstappen:12"):
+        r = await client.get(f"{BASE}/{url}")
+        assert r.status_code == 404
+        assert "at least 3 complete laps" in r.json()["detail"]
+
+
+async def test_circuit_202_while_processing(client: AsyncClient, seeded: None) -> None:
+    assert (await client.get(f"/v1/telemetry/{YEAR}/1/Q/circuit")).status_code == 202
+    assert (await client.get(f"{BASE}/corners", params={"a": "x", "b": "y"})).status_code == 422

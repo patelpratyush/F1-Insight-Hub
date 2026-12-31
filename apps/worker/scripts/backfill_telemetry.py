@@ -5,7 +5,8 @@
 Enqueues `telemetry_task` for each finished R/Q/SPRINT/SQ session in those rounds (2023+).
 Safe to re-run: sessions already `ready`, or still `processing`, are skipped, and the arq job id
 `telemetry:<session id>` dedups anything already queued. `--force` reprocesses: it deletes the
-session's index and status rows (not the stored objects, which are rewritten in place) first.
+session's index and status rows first (not the stored objects: those are immutable, so existing
+files are reused).
 
 Jobs are spaced STAGGER_S apart: each job paces itself to OpenF1's free 30 requests/min, so
 several running at once would trip 429s. A full season (~90 sessions) takes about 4.5 hours.

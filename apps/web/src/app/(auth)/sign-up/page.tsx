@@ -1,41 +1,9 @@
-"use client";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Button } from "@f1/ui";
-import { authClient } from "@/lib/auth-client";
+import type { Metadata } from "next";
+import { AccountsGate } from "@/components/auth/accounts-gate";
+import { SignUpForm } from "@/components/auth/sign-up-form";
 
-export default function SignUpPage() {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <form
-      className="mx-auto mt-16 flex max-w-sm flex-col gap-3"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const data = new FormData(e.currentTarget);
-        const { error } = await authClient.signUp.email({
-          name: String(data.get("name")), email: String(data.get("email")),
-          password: String(data.get("password")),
-        });
-        if (error) return setError(error.message ?? "Sign up failed");
-        router.push("/standings");
-      }}
-    >
-      <h1 className="display text-5xl">Create account</h1>
-      <label className="flex flex-col gap-1.5 text-sm font-semibold text-carbon-200">
-        Name
-        <input name="name" required autoComplete="name" className="rounded-md border border-carbon-700 bg-carbon-800 p-3 text-base font-normal text-carbon-50" />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm font-semibold text-carbon-200">
-        Email
-        <input name="email" type="email" required autoComplete="email" className="rounded-md border border-carbon-700 bg-carbon-800 p-3 text-base font-normal text-carbon-50" />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm font-semibold text-carbon-200">
-        Password
-        <input name="password" type="password" required minLength={10} autoComplete="new-password" className="rounded-md border border-carbon-700 bg-carbon-800 p-3 text-base font-normal text-carbon-50" />
-      </label>
-      {error ? <p role="alert" className="text-brand">{error}</p> : null}
-      <Button type="submit">Sign up</Button>
-    </form>
-  );
+export const metadata: Metadata = { title: "Create account" };
+
+export default function Page() {
+  return <AccountsGate title="Create account"><SignUpForm /></AccountsGate>;
 }

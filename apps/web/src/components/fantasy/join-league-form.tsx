@@ -10,6 +10,7 @@ export const normaliseInviteCode = (raw: string) => raw.trim().toUpperCase().rep
 function message(r: Extract<JoinResult, { ok: false }>): string {
   if (r.code === "FULL") return "This league is full";
   if (r.status === 429) return "Too many attempts. Wait a minute and try again.";
+  if (r.status >= 500) return "Leagues can't be reached right now. Try again later.";
   return "Invite not found"; // same for unknown and malformed codes
 }
 

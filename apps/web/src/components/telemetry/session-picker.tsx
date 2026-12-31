@@ -13,8 +13,9 @@ const sessionBtn = "inline-flex min-h-11 items-center gap-2 rounded-lg px-3.5 te
 
 /** Seasons along the top, then one compact row per race with its sessions as buttons; failed sessions aren't linked. */
 export function SessionPicker({
-  sessions, season, seasons,
-}: { sessions: TelemetrySession[]; season: number; seasons: number[] }) {
+  sessions, season, seasons, opens = "telemetry",
+}: { sessions: TelemetrySession[]; season: number; seasons: number[]; opens?: "telemetry" | "replay" }) {
+  const link = (s: TelemetrySession) => (opens === "replay" ? `/replay/${s.season}/${s.round}?session=${s.type}` : `/telemetry/${s.season}/${s.round}/${s.type}`);
   const byRound = new Map<number, TelemetrySession[]>();
   for (const s of sessions) byRound.set(s.round, [...(byRound.get(s.round) ?? []), s]);
   const races = [...byRound];
@@ -25,7 +26,7 @@ export function SessionPicker({
         {seasons.map((y) => (
           <Link
             key={y}
-            href={`/telemetry?season=${y}`}
+            href={`/${opens}?season=${y}`}
             aria-current={y === season ? "page" : undefined}
             className={cn(
               "condensed inline-flex min-h-11 items-center rounded-lg px-4 text-xl font-bold",
@@ -69,7 +70,7 @@ export function SessionPicker({
                   return (
                     <li key={s.type}>
                       <Link
-                        href={`/telemetry/${s.season}/${s.round}/${s.type}`}
+                        href={link(s)}
                         aria-label={name}
                         className={cn(
                           sessionBtn,
@@ -94,7 +95,6 @@ export function SessionPicker({
   );
 }
 
-export const FIRST_TELEMETRY_SEASON = 2023;
 
 /** A calm empty state for "telemetry is switched off" (api 503) or "none for this session". */
 export function TelemetryUnavailable({ title, detail }: { title: string; detail: string }) {

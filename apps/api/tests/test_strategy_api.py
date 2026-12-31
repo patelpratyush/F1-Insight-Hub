@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import json
 import time
 from collections.abc import AsyncIterator
 from typing import Any
@@ -8,6 +10,7 @@ import pytest
 from f1_api.services import strategy as strategy_service
 from httpx import AsyncClient
 from redis.asyncio import Redis
+from seed import YEAR, seed_season
 
 URL = "/v1/strategy/simulate"
 
@@ -129,3 +132,62 @@ async def test_rate_limited_to_20_per_minute(client: AsyncClient) -> None:
     small = body(n=500, strategies=body()["strategies"][:1])
     codes = [(await client.post(URL, json={**small, "seed": i})).status_code for i in range(21)]
     assert codes[:20] == [200] * 20 and codes[20] == 429
+
+
+async def test_timeline_adds_up_and_puts_the_safety_car_where_asked(client: AsyncClient) -> None:
+    req = {k: v for k, v in body().items() if k not in ("n", "seed")}
+    r = await client.post("/v1/strategy/timeline", json=req)
+    assert r.status_code == 200, r.text
+    one = r.json()["strategies"][0]
+    assert len(one["lap_time_s"]) == 57 and one["tyre_age"][26:29] == [26, 0, 1]
+    assert one["cumulative_s"][-1] == pytest.approx(sum(one["lap_time_s"]) + 21.0)
+    assert {t["compound"] for t in r.json()["tyres"]} >= {"SOFT", "MEDIUM", "HARD"}
+    under = (await client.post("/v1/strategy/timeline", json={**req, "safety_car_lap": 27})).json()
+    assert under["strategies"][0]["stops"] == [
+        {"lap": 27, "loss_s": pytest.approx(12.6), "under_safety_car": True}
+    ]
+    worn = (await client.post("/v1/strategy/timeline", json={**req, "tyre_wear": 2})).json()
+    assert worn["strategies"][0]["cumulative_s"][-1] > one["cumulative_s"][-1]
+    bad = await client.post(
+        "/v1/strategy/timeline", json={**req, "strategies": [st("x", ("HARD", 57))]}
+    )
+    assert bad.status_code == 422 and bad.json()["code"] == "NEEDS_TWO_COMPOUNDS"
+
+
+async def test_new_assumptions_at_their_defaults_keep_the_old_cache_key(
+    client: AsyncClient,
+) -> None:
+    old = (await client.post(URL, json=body())).json()
+    same = (await client.post(URL, json=body(tyre_wear=1.0, fuel_effect_s=0.03))).json()
+    other = (await client.post(URL, json=body(tyre_wear=1.5))).json()
+    assert same["id"] == old["id"] and other["id"] != old["id"]
+    # The key of this request before those two fields existed.
+    params = {**body(), "result_version": strategy_service.RESULT_VERSION}
+    key = json.dumps(params, sort_keys=True, separators=(",", ":")).encode()
+    assert old["params_hash"] == hashlib.sha256(key).hexdigest()
+
+
+async def test_track_defaults(client: AsyncClient, pg_url: str) -> None:
+    await seed_season(pg_url)
+    r = await client.get(f"/v1/strategy/tracks/{YEAR}/1")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["race_name"] and data["known"] is False and data["laps"] is None
+    assert data["deg_severity"] == 0.5
+    assert (await client.get(f"/v1/strategy/tracks/{YEAR}/39")).status_code == 404
+
+
+async def test_equal_strategies_have_no_winner(client: AsyncClient) -> None:
+    one = st("Plan A", ("MEDIUM", 27), ("HARD", 30))
+    data = (await client.post(URL, json=body(strategies=[one, {**one, "name": "Plan B"}]))).json()
+    assert data["verdict"] == "equivalent"
+    assert [c["win_prob_vs_best"] for c in data["comparisons"]] == [0.5, 0.5]
+    assert all(c["equivalent_to_best"] for c in data["comparisons"])
+    text = json.dumps(data["explanation"])
+    assert "Strategy 1 and Strategy 2 are equally quick" in text and "is fastest" not in text
+
+
+async def test_verdict_names_a_winner_only_when_there_is_one(client: AsyncClient) -> None:
+    assert (await client.post(URL, json=body())).json()["verdict"] == "faster"
+    alone = body(strategies=body()["strategies"][:1])
+    assert (await client.post(URL, json=alone)).json()["verdict"] == "insufficient_data"

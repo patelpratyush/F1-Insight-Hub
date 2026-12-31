@@ -1,5 +1,7 @@
 # Runbook: rollback
 
+> Written for Railway. For the free set-up see [rollback.md](../deployment/rollback.md). This still applies to an always-on host.
+
 Roll back when a deploy causes errors you cannot fix forward within about 15 minutes.
 
 ## Rules

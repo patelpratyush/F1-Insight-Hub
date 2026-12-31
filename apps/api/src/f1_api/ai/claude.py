@@ -6,7 +6,6 @@ import json
 from typing import Any
 
 import structlog
-from anthropic import AsyncAnthropic
 from f1_core.strategy import StrategyComparison
 from pydantic import BaseModel
 from redis.asyncio import Redis
@@ -21,8 +20,9 @@ TIMEOUT_S = 10.0
 CACHE_TTL_S = 7 * 86400
 SYSTEM = (
     "You explain Formula 1 tyre strategy simulation results to fans. Use only the numbers "
-    "given. Refer to strategies by their labels. Headline at most 120 characters; 2 to 4 "
-    "reasons; 1 to 3 risks; one recommendation sentence."
+    "given. Refer to strategies by their labels. If a strategy is too close to the fastest to "
+    "call, say they are level and name no winner between them. Headline at most 120 characters; "
+    "2 to 4 reasons; 1 to 3 risks; one recommendation sentence."
 )
 
 
@@ -48,6 +48,7 @@ def build_prompt(comparison: list[StrategyComparison], context: dict[str, Any]) 
                 "p90_s": round(c.p90_s, 1),
                 "delta_to_best_s": round(c.delta_to_best_s, 1),
                 "share_of_simulations_fastest": round(c.win_prob_vs_best, 3),
+                "too_close_to_the_fastest_to_call": c.equivalent_to_best,
             }
             for c in comparison
         ],
@@ -71,7 +72,7 @@ class Explainer:
     async def explain(
         self, comparison: list[StrategyComparison], context: dict[str, Any]
     ) -> tuple[StrategyExplanation, ExplanationSource]:
-        if self.client is None:
+        if self.client is None or len(comparison) < 2:  # one plan needs no analysis
             return fallback.explain(comparison, context), "fallback"
         prompt = build_prompt(comparison, context)
         key = "ai:expl:" + hashlib.sha256((prompt + self.model).encode()).hexdigest()
@@ -105,11 +106,11 @@ class Explainer:
 
 def make_explainer(settings: Settings, redis: Redis) -> Explainer:
     """No key (the default) = deterministic summaries only; nothing ever calls out."""
-    client = (
-        AsyncAnthropic(api_key=settings.anthropic_api_key, max_retries=0)
-        if settings.anthropic_api_key
-        else None
-    )
+    client = None
+    if settings.anthropic_api_key:
+        from anthropic import AsyncAnthropic  # over half the api's start-up time: only with a key
+
+        client = AsyncAnthropic(api_key=settings.anthropic_api_key, max_retries=0)
     return Explainer(
         redis, client, model=settings.ai_model, daily_budget=settings.ai_daily_budget_calls
     )

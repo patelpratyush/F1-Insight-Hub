@@ -9,6 +9,7 @@ from arq.connections import RedisSettings
 from arq.cron import CronJob
 from f1_db.session import make_engine, make_session_factory
 from f1_db.storage import ObjectStore
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from f1_worker.delivery.email_resend import ResendEmailSender
@@ -43,6 +44,7 @@ class Config(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     database_url: str = "postgresql+asyncpg://f1:f1@localhost:5432/f1"
     redis_url: str = "redis://localhost:6379/0"
+
     environment: str = "development"
     sentry_dsn: str = ""
     # OpenF1 free tier allows 30 requests/min; one poll hits 7 endpoints.
@@ -67,6 +69,11 @@ class Config(BaseSettings):
     notify_predictions_enabled: bool = False
     # Daily pg_dump to object storage; also needs the S3 settings above (cost-free default: off).
     backup_enabled: bool = False
+
+    @field_validator("redis_url")
+    @classmethod
+    def _off_is_empty(cls, value: str) -> str:
+        return "" if value.strip().lower() == "off" else value  # as on the api
 
 
 async def standings_task(ctx: dict[str, Any]) -> int:
@@ -189,7 +196,7 @@ async def on_startup(ctx: dict[str, Any]) -> None:
             traces_sample_rate=0.1,
             send_default_pii=False,
         )
-    ctx["engine"] = make_engine(cfg.database_url)
+    ctx["engine"] = make_engine(cfg.database_url, pool_size=5, max_overflow=5)
     ctx["session_factory"] = make_session_factory(ctx["engine"])
     ctx["jolpica"] = JolpicaClient()
     ctx["openf1"] = OpenF1Client()
@@ -272,6 +279,6 @@ class WorkerSettings:
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown
-    redis_settings = RedisSettings.from_dsn(Config().redis_url)
+    redis_settings = RedisSettings.from_dsn(Config().redis_url or "redis://localhost:6379/0")
     max_tries = 3
     job_timeout = 120

@@ -31,5 +31,34 @@ TRACK_PROFILES: dict[str, TrackProfile] = {
 }
 
 
+# Scheduled race length in laps on the current layout. A shortened or changed race may differ.
+RACE_LAPS: dict[str, int] = {
+    "albert_park": 58,
+    "shanghai": 56,
+    "suzuka": 53,
+    "bahrain": 57,
+    "jeddah": 50,
+    "miami": 57,
+    "imola": 63,
+    "monaco": 78,
+    "catalunya": 66,
+    "villeneuve": 70,
+    "red_bull_ring": 71,
+    "silverstone": 52,
+    "hungaroring": 70,
+    "spa": 44,
+    "zandvoort": 72,
+    "monza": 53,
+    "baku": 51,
+    "marina_bay": 62,
+    "americas": 56,
+    "rodriguez": 71,
+    "interlagos": 71,
+    "vegas": 50,
+    "losail": 57,
+    "yas_marina": 58,
+}
+
+
 def track_profile(circuit_ref: str | None) -> TrackProfile:
     return TRACK_PROFILES.get(circuit_ref or "", NEUTRAL_TRACK)

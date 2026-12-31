@@ -1,53 +1,35 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { REPLAY_SPEEDS, ReplayClock, type ReplaySpeed } from "@/lib/replay-clock";
 
-export const REPLAY_SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
-export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number];
+export { REPLAY_SPEEDS, type ReplaySpeed };
 
-/** A playback clock in ms, advanced by requestAnimationFrame and clamped to [0, durationMs]. */
-export function useReplayClock({ durationMs, speed: initialSpeed = 1, startPaused = false }: { durationMs: number; speed?: ReplaySpeed; startPaused?: boolean }) {
-  const [t, setT] = useState(0);
-  const [playing, setPlaying] = useState(!startPaused && durationMs > 0);
-  const [speed, setSpeed] = useState<ReplaySpeed>(initialSpeed);
-  const tRef = useRef(0); // the loop reads the latest position without restarting on every frame
+/** Play state, speed and loop. Re-renders when those change, never per frame. */
+export const useClockStatus = (clock: ReplayClock) => useSyncExternalStore(clock.subscribe, clock.getStatus, clock.getStatus);
 
-  const seek = useCallback(
-    (ms: number) => {
-      const next = Math.min(Math.max(ms, 0), durationMs);
-      tRef.current = next;
-      setT(next);
-    },
-    [durationMs],
-  );
+/** The position in ms. Re-renders every frame: only for small leaves that must show it through React. */
+export function useClockTime(clock: ReplayClock): number {
+  const subscribe = useCallback((fn: () => void) => clock.subscribeFrame(fn), [clock]);
+  return useSyncExternalStore(subscribe, () => clock.t, () => clock.t);
+}
 
+/** Makes the page's clock, starts it unless asked not to, and stops it on unmount. */
+export function useClock({ durationMs, speed = 1, startPaused = false }: { durationMs: number; speed?: ReplaySpeed; startPaused?: boolean }): ReplayClock {
+  const clock = useMemo(() => new ReplayClock(durationMs, speed), [durationMs, speed]);
   useEffect(() => {
-    if (!playing) return;
-    let last: number | null = null;
-    let id = 0;
-    const tick = (now: number) => {
-      if (last !== null) {
-        const next = Math.min(durationMs, tRef.current + (now - last) * speed);
-        tRef.current = next;
-        setT(next);
-        if (next >= durationMs) {
-          setPlaying(false);
-          return;
-        }
-      }
-      last = now;
-      id = requestAnimationFrame(tick);
-    };
-    id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
-  }, [playing, speed, durationMs]);
+    if (!startPaused) clock.play();
+    return clock.pause;
+    // Only the first value of startPaused matters: a later change must not start or stop a replay in use.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clock]);
+  return clock;
+}
 
-  const play = useCallback(() => {
-    if (durationMs <= 0) return;
-    if (tRef.current >= durationMs) seek(0);
-    setPlaying(true);
-  }, [durationMs, seek]);
-  const pause = useCallback(() => setPlaying(false), []);
-
-  return { t, playing, speed, play, pause, seek, setSpeed };
+/** The clock flattened into one object, for components that re-render with it. */
+export function useReplayClock(options: { durationMs: number; speed?: ReplaySpeed; startPaused?: boolean }) {
+  const clock = useClock(options);
+  const { playing, speed } = useClockStatus(clock);
+  const t = useClockTime(clock);
+  return { t, playing, speed, play: clock.play, pause: clock.pause, seek: clock.seek, setSpeed: clock.setSpeed };
 }

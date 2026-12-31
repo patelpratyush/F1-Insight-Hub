@@ -1,7 +1,7 @@
 """Historical lap telemetry from OpenF1's free API (2023 onwards).
 
 FastF1 would be the usual source, but F1's timing archive now requires an F1 TV subscription.
-`load()` fetches everything a session needs up front (about 4 + 2 x drivers requests, paced
+`load()` fetches everything a session needs up front (about 5 + 2 x drivers requests, paced
 for the free tier's 30 requests/min), so slicing laps afterwards needs no network.
 """
 
@@ -30,6 +30,10 @@ class UnsupportedSessionError(Exception):
 
 
 class SessionData(Protocol):
+    def entries(self) -> list[dict[str, Any]]:
+        """OpenF1's entry list: driver_number, name_acronym, last_name."""
+        ...
+
     def laps(self) -> list[LapSummary]: ...
 
     def lap_telemetry(self, driver_key: str, lap_number: int) -> RawLap | None: ...
@@ -54,6 +58,7 @@ class _Channels:
     pos_t: np.ndarray
     x: np.ndarray
     y: np.ndarray
+    z: np.ndarray
 
 
 class OpenF1Session:
@@ -62,8 +67,13 @@ class OpenF1Session:
         laps: list[LapSummary],
         windows: dict[tuple[str, int], tuple[float, float]],
         channels: dict[str, _Channels],
+        entries: list[dict[str, Any]] | None = None,
     ) -> None:
         self._laps, self._windows, self._channels = laps, windows, channels
+        self._entries = entries or []
+
+    def entries(self) -> list[dict[str, Any]]:
+        return self._entries
 
     def laps(self) -> list[LapSummary]:
         return self._laps
@@ -109,6 +119,7 @@ class OpenF1Session:
             x=np.interp(t, ch.pos_t, ch.x) if has_pos else np.zeros(len(t)),
             y=np.interp(t, ch.pos_t, ch.y) if has_pos else np.zeros(len(t)),
             lap_time_ms=lap.lap_time_ms if lap else None,
+            z=np.interp(t, ch.pos_t, ch.z) if has_pos else None,
         )
 
 
@@ -129,6 +140,7 @@ def _channels(car: list[dict[str, Any]], pos: list[dict[str, Any]]) -> _Channels
         pos_t=np.array([_ts(r["date"]).timestamp() for r in pos], dtype=np.float64),
         x=_num(pos, "x"),
         y=_num(pos, "y"),
+        z=_num(pos, "z"),
     )
 
 
@@ -138,6 +150,7 @@ def build_session(
     stint_rows: list[dict[str, Any]],
     rc_rows: list[dict[str, Any]],
     telemetry: dict[str, tuple[list[dict[str, Any]], list[dict[str, Any]]]],
+    entries: list[dict[str, Any]] | None = None,
 ) -> OpenF1Session:
     pit_in = {(str(r["driver_number"]), r["lap_number"]) for r in pit_rows if r.get("lap_number")}
     # shortcut: "(NEXT LAP)" deletions name no lap number and are not detected; add if needed.
@@ -178,7 +191,7 @@ def build_session(
             end = start + timedelta(seconds=float(r["lap_duration"]))
             windows[(driver, n)] = (start.timestamp(), end.timestamp())
     channels = {d: _channels(car, pos) for d, (car, pos) in telemetry.items()}
-    return OpenF1Session(laps, windows, channels)
+    return OpenF1Session(laps, windows, channels, entries)
 
 
 class OpenF1TelemetryLoader:
@@ -218,6 +231,7 @@ class OpenF1TelemetryLoader:
             if match is None:
                 raise UnsupportedSessionError("Session not found in OpenF1")
             key = match[0]
+        entries = await self._get(f"drivers?session_key={key}")
         laps = await self._get(f"laps?session_key={key}")
         pits = await self._get(f"pit?session_key={key}")
         stints = await self._get(f"stints?session_key={key}")
@@ -227,4 +241,4 @@ class OpenF1TelemetryLoader:
             car = await self._get(f"car_data?session_key={key}&driver_number={driver}")
             pos = await self._get(f"location?session_key={key}&driver_number={driver}")
             telemetry[driver] = (car, pos)
-        return build_session(laps, pits, stints, rc, telemetry)
+        return build_session(laps, pits, stints, rc, telemetry, entries)

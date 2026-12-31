@@ -34,7 +34,7 @@ describe("useReplayClock", () => {
     frame(1000); // first frame only records the timestamp
     frame(1500);
     expect(result.current.t).toBe(1000);
-    expect(REPLAY_SPEEDS).toEqual([0.25, 0.5, 1, 2, 4]);
+    expect(REPLAY_SPEEDS).toEqual([0.1, 0.25, 0.5, 1, 1.5, 2, 4]);
   });
 
   it("stays paused when asked to start paused", () => {

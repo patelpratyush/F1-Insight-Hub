@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import type { CreateResult } from "@/components/fantasy/create-league-dialog";
 import type { JoinResult } from "@/components/fantasy/join-league-form";
 import { getApi } from "@/lib/api";
+import { orOffline } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 
 interface Problem {
@@ -23,18 +24,22 @@ async function userApi() {
 const problem = (error: unknown) => (error ?? {}) as Problem;
 
 export async function createLeague(season: number, name: string): Promise<CreateResult> {
-  const api = await userApi();
-  const { data, error } = await api.POST("/v1/fantasy/leagues", { body: { name, season } });
-  if (data) redirect(`/fantasy/leagues/${data.id}`);
-  const p = problem(error);
-  return { ok: false, code: p.code ?? null, detail: p.detail ?? null };
+  return orOffline<CreateResult>({ ok: false, code: null, detail: "Your account can't be reached right now. Please try again later." }, async () => {
+    const api = await userApi();
+    const { data, error } = await api.POST("/v1/fantasy/leagues", { body: { name, season } });
+    if (data) redirect(`/fantasy/leagues/${data.id}`);
+    const p = problem(error);
+    return { ok: false, code: p.code ?? null, detail: p.detail ?? null };
+  });
 }
 
 export async function joinLeague(code: string): Promise<JoinResult> {
-  const api = await userApi();
-  const { data, error, response } = await api.POST("/v1/fantasy/leagues/join", { body: { invite_code: code } });
-  if (data) redirect(`/fantasy/leagues/${data.id}`);
-  return { ok: false, status: response.status, code: problem(error).code ?? null };
+  return orOffline<JoinResult>({ ok: false, status: 503, code: null }, async () => {
+    const api = await userApi();
+    const { data, error, response } = await api.POST("/v1/fantasy/leagues/join", { body: { invite_code: code } });
+    if (data) redirect(`/fantasy/leagues/${data.id}`);
+    return { ok: false, status: response.status, code: problem(error).code ?? null };
+  });
 }
 
 export async function removeMember(leagueId: string, userId: string, self: boolean): Promise<void> {

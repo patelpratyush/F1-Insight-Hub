@@ -28,7 +28,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Readyz */
+        /**
+         * Readyz
+         * @description ok, down, or off for a part this deployment doesn't use. Only "down" makes it unready.
+         */
         get: operations["readyz_readyz_get"];
         put?: never;
         post?: never;
@@ -523,6 +526,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/predictions/runs/{run_id}/explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Explanation */
+        get: operations["explainPrediction"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/predictions/runs/{run_id}/scenario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scenario */
+        get: operations["simulatePredictionScenario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/predictions/runs/{run_id}/simulation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Simulation */
+        get: operations["getPredictionSimulation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/predictions/{season}/{round}": {
         parameters: {
             query?: never;
@@ -676,6 +730,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/strategy/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Timeline */
+        post: operations["getStrategyTimeline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/strategy/tracks/{season}/{round}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Track */
+        get: operations["getStrategyTrackDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/teams/{ref}": {
         parameters: {
             query?: never;
@@ -710,6 +798,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/telemetry/{season}/{rnd}/{session}/circuit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Circuit */
+        get: operations["getTelemetryCircuit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/telemetry/{season}/{rnd}/{session}/compare": {
         parameters: {
             query?: never;
@@ -727,6 +832,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/telemetry/{season}/{rnd}/{session}/corners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Corners */
+        get: operations["compareTelemetryCorners"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/telemetry/{season}/{rnd}/{session}/laps": {
         parameters: {
             query?: never;
@@ -736,6 +858,23 @@ export interface paths {
         };
         /** Laps */
         get: operations["getTelemetryLaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/telemetry/{season}/{rnd}/{session}/path": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Path */
+        get: operations["getTelemetryPath"];
         put?: never;
         post?: never;
         delete?: never;
@@ -828,6 +967,22 @@ export interface components {
             /** Ref */
             ref: string;
         };
+        /**
+         * CircuitSettingOut
+         * @description What kind of place it is, for choosing scenery. The scenery is generic, not a survey.
+         */
+        CircuitSettingOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "permanent" | "street" | "hybrid";
+            /**
+             * Surroundings
+             * @enum {string}
+             */
+            surroundings: "parkland" | "desert" | "urban";
+        };
         /** CompareOut */
         CompareOut: {
             a: components["schemas"]["ChannelsOut"];
@@ -849,6 +1004,11 @@ export interface components {
             /** Delta To Best S */
             delta_to_best_s: number;
             /**
+             * Equivalent To Best
+             * @description Too close to the quickest strategy for the model to separate them
+             */
+            equivalent_to_best: boolean;
+            /**
              * Index
              * @description Position of the strategy in the request
              */
@@ -863,7 +1023,7 @@ export interface components {
             p90_s: number;
             /**
              * Win Prob Vs Best
-             * @description Share of simulations where this strategy is fastest of the set
+             * @description Share of simulations where this strategy is fastest; dead heats are shared
              */
             win_prob_vs_best: number;
         };
@@ -886,6 +1046,57 @@ export interface components {
             /** Wins */
             wins: number;
         };
+        /** CornerCompareOut */
+        CornerCompareOut: {
+            a: components["schemas"]["CornerLapOut"];
+            /** Apex M */
+            apex_m: number;
+            b: components["schemas"]["CornerLapOut"];
+            /** Delta S */
+            delta_s: number;
+            /** End M */
+            end_m: number;
+            /** Notes */
+            notes: string[];
+            /** Numbers */
+            numbers: number[];
+            /** Reliable */
+            reliable: boolean;
+            /** Start M */
+            start_m: number;
+            /** Turns */
+            turns: number[];
+        };
+        /** CornerLapOut */
+        CornerLapOut: {
+            /** Brake S */
+            brake_s: number | null;
+            /** Brake Start M */
+            brake_start_m: number | null;
+            /** Entry Kph */
+            entry_kph: number;
+            /** Exit Kph */
+            exit_kph: number;
+            /** Full Throttle M */
+            full_throttle_m: number | null;
+            /** Gear At Min */
+            gear_at_min: number;
+            /** Min At M */
+            min_at_m: number;
+            /** Min Kph */
+            min_kph: number;
+            /** Resolution M */
+            resolution_m: number;
+            /** Throttle On M */
+            throttle_on_m: number | null;
+            /** Time S */
+            time_s: number;
+        };
+        /** CornersOut */
+        CornersOut: {
+            /** Corners */
+            corners: components["schemas"]["CornerCompareOut"][];
+        };
         /** DeletionOut */
         DeletionOut: {
             /**
@@ -893,6 +1104,36 @@ export interface components {
              * @constant
              */
             status: "pending_deletion";
+        };
+        /** DriverExplanationOut */
+        DriverExplanationOut: {
+            average_driver: components["schemas"]["WhatIfOut"];
+            average_team: components["schemas"]["WhatIfOut"];
+            base: components["schemas"]["WhatIfOut"];
+            /** Driver */
+            driver: number;
+            /** Driver Ref */
+            driver_ref: string;
+            /** Grid */
+            grid: number;
+            no_grid: components["schemas"]["WhatIfOut"];
+            /**
+             * Pace
+             * @description team + driver + grid
+             */
+            pace: number;
+            /** Races Seen */
+            races_seen: number;
+            /**
+             * Spread
+             * @description Uncertainty of the rating, one standard deviation
+             */
+            spread: number;
+            /**
+             * Team
+             * @description Car's part of average pace, against the field's average
+             */
+            team: number;
         };
         /** DriverPredictionOut */
         DriverPredictionOut: {
@@ -1044,6 +1285,27 @@ export interface components {
             ];
             /** Tyre Age Laps */
             tyre_age_laps: number | null;
+        };
+        /** ExplanationOut */
+        ExplanationOut: {
+            /** Drivers */
+            drivers: components["schemas"]["DriverExplanationOut"][];
+            /** Model Version */
+            model_version: string;
+            /**
+             * N
+             * @description Simulated races behind each comparison
+             */
+            n: number;
+            /** Overtaking Difficulty */
+            overtaking_difficulty: number;
+            /** Rain Probability */
+            rain_probability: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
         };
         /** FantasyTeamState */
         FantasyTeamState: {
@@ -1384,12 +1646,67 @@ export interface components {
             /** Urgent Override */
             urgent_override: boolean;
         };
+        /**
+         * PathOut
+         * @description Where one lap's car was along the circuit at each telemetry sample.
+         */
+        PathOut: {
+            /** Complete */
+            complete: boolean;
+            /** Lateral M */
+            lateral_m: number[];
+            /** Progress M */
+            progress_m: number[];
+            /** Start Offset M */
+            start_offset_m: number;
+            /** Start Ok */
+            start_ok: boolean;
+            /** Time S */
+            time_s: number[];
+        };
+        /**
+         * PitLossOut
+         * @description Measured from lap times: the two laps around a stop minus two normal ones.
+         */
+        PitLossOut: {
+            /**
+             * High S
+             * @description A quarter of the stops cost more than this
+             */
+            high_s: number;
+            /**
+             * Low S
+             * @description A quarter of the stops cost less than this
+             */
+            low_s: number;
+            /** Median S */
+            median_s: number;
+            /**
+             * Season
+             * @description The race here it was measured at
+             */
+            season: number;
+            /** Stops */
+            stops: number;
+        };
         /** PitStopOut */
         PitStopOut: {
             /** Duration Ms */
             duration_ms: number | null;
             /** Lap */
             lap: number;
+        };
+        /** PredictionCheckpointOut */
+        PredictionCheckpointOut: {
+            /**
+             * Finishes
+             * @description Per driver, how many of the first n races they finished in each position
+             */
+            finishes: number[][];
+            /** N */
+            n: number;
+            /** Retirements */
+            retirements: number[];
         };
         /** PredictionRunOut */
         PredictionRunOut: {
@@ -1437,6 +1754,47 @@ export interface components {
             id: string;
             /** Model Version */
             model_version: string;
+        };
+        /**
+         * PredictionSimulationOut
+         * @description How a simulation built up. `published` is the stored run played again from its own seed;
+         *     `scenario` is a new simulation with the reader's assumptions and is not a prediction.
+         */
+        PredictionSimulationOut: {
+            /** Checkpoints */
+            checkpoints: components["schemas"]["PredictionCheckpointOut"][];
+            /** Drivers */
+            drivers: string[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "published" | "scenario";
+            /** Model Version */
+            model_version: string;
+            /** N */
+            n: number;
+            /** Rain Probability */
+            rain_probability: number;
+            /**
+             * Reproduced
+             * @description Whether playing the run again gave the published numbers; null for scenarios
+             */
+            reproduced: boolean | null;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Safety Car Rate */
+            safety_car_rate: number;
+            /**
+             * Samples
+             * @description The first simulated races, in full
+             */
+            samples: components["schemas"]["SampleRaceOut"][];
+            /** Seed */
+            seed: number;
         };
         /** PriceOut */
         PriceOut: {
@@ -1594,6 +1952,16 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** SampleRaceOut */
+        SampleRaceOut: {
+            /**
+             * Order
+             * @description Indices into drivers, winner first, retirements last
+             */
+            order: number[];
+            /** Retired */
+            retired: number[];
+        };
         /** SearchHit */
         SearchHit: {
             /** Hint */
@@ -1627,6 +1995,12 @@ export interface components {
         /** SimulateIn */
         SimulateIn: {
             /**
+             * Fuel Effect S
+             * @description Seconds per lap for each lap of fuel on board
+             * @default 0.03
+             */
+            fuel_effect_s: number;
+            /**
              * N
              * @default 5000
              */
@@ -1648,6 +2022,12 @@ export interface components {
             strategies: components["schemas"]["StrategyIn"][];
             /** Total Laps */
             total_laps: number;
+            /**
+             * Tyre Wear
+             * @description Multiplies the track's tyre wear
+             * @default 1
+             */
+            tyre_wear: number;
             /**
              * Wet
              * @default false
@@ -1673,6 +2053,12 @@ export interface components {
             id: string;
             /** Params Hash */
             params_hash: string;
+            /**
+             * Verdict
+             * @description Whether the first comparison really beats the second; insufficient_data when there is nothing to compare it with
+             * @enum {string}
+             */
+            verdict: "faster" | "equivalent" | "insufficient_data";
         };
         /** SkippedFavorite */
         SkippedFavorite: {
@@ -1711,6 +2097,18 @@ export interface components {
             laps: number;
             /** N */
             n: number;
+        };
+        /** StopOut */
+        StopOut: {
+            /**
+             * Lap
+             * @description Pits at the end of this lap
+             */
+            lap: number;
+            /** Loss S */
+            loss_s: number;
+            /** Under Safety Car */
+            under_safety_car: boolean;
         };
         /** StrategyExplanation */
         StrategyExplanation: {
@@ -1830,12 +2228,182 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** TimelineIn */
+        TimelineIn: {
+            /**
+             * Fuel Effect S
+             * @description Seconds per lap for each lap of fuel on board
+             * @default 0.03
+             */
+            fuel_effect_s: number;
+            /** Pit Loss S */
+            pit_loss_s: number;
+            /** Round */
+            round?: number | null;
+            /**
+             * Safety Car Lap
+             * @description Puts a safety car on this lap; null = none
+             */
+            safety_car_lap?: number | null;
+            /** Safety Car Probability */
+            safety_car_probability: number;
+            /** Season */
+            season?: number | null;
+            /** Strategies */
+            strategies: components["schemas"]["StrategyIn"][];
+            /** Total Laps */
+            total_laps: number;
+            /**
+             * Tyre Wear
+             * @description Multiplies the track's tyre wear
+             * @default 1
+             */
+            tyre_wear: number;
+            /**
+             * Wet
+             * @default false
+             */
+            wet: boolean;
+        };
+        /** TimelineOut */
+        TimelineOut: {
+            /** Cumulative S */
+            cumulative_s: number[];
+            /**
+             * Lap Time S
+             * @description Expected lap time, without pit loss
+             */
+            lap_time_s: number[];
+            /** Name */
+            name: string;
+            /** Stops */
+            stops: components["schemas"]["StopOut"][];
+            /**
+             * Tyre Age
+             * @description Laps on the tyres at the start of each lap
+             */
+            tyre_age: number[];
+        };
+        /**
+         * TimelinesOut
+         * @description Expected race, lap by lap: a model estimate from the caller's assumptions.
+         */
+        TimelinesOut: {
+            /** Strategies */
+            strategies: components["schemas"]["TimelineOut"][];
+            /** Tyres */
+            tyres: components["schemas"]["TyreOut"][];
+        };
+        /**
+         * TrackCornerOut
+         * @description Found from the line's curvature. `number` counts from the start line; `turns` holds the
+         *     circuit's own turn numbers, and is empty when they aren't known or this bend has none.
+         */
+        TrackCornerOut: {
+            /** Apex M */
+            apex_m: number;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "left" | "right";
+            /** End M */
+            end_m: number;
+            /** Number */
+            number: number;
+            /** Radius M */
+            radius_m: number;
+            /** Start M */
+            start_m: number;
+            /** Turn Deg */
+            turn_deg: number;
+            /** Turns */
+            turns: number[];
+        };
+        /**
+         * TrackDefaultsOut
+         * @description Starting values for a race's circuit. Wear and distance are editorial; pit loss is measured
+         *     where we hold the lap times.
+         */
+        TrackDefaultsOut: {
+            /** Circuit Ref */
+            circuit_ref: string | null;
+            /** Deg Severity */
+            deg_severity: number;
+            /**
+             * Known
+             * @description False when the circuit has no profile and neutral is used
+             */
+            known: boolean;
+            /**
+             * Laps
+             * @description Scheduled race length; null when not known
+             */
+            laps: number | null;
+            /** @description null when no race here could be measured */
+            pit_loss: components["schemas"]["PitLossOut"] | null;
+            /** Race Name */
+            race_name: string;
+        };
+        /**
+         * TrackLineOut
+         * @description The line cars drove, rebuilt from many laps' positions. Metres, evenly spaced, starting at
+         *     the timing line and closed: the last station is one step before the first. Not a surveyed
+         *     centre line.
+         */
+        TrackLineOut: {
+            /** Corners */
+            corners: components["schemas"]["TrackCornerOut"][];
+            /** Laps Used */
+            laps_used: number;
+            /** Length M */
+            length_m: number;
+            /** Sectors M */
+            sectors_m: number[];
+            setting: components["schemas"]["CircuitSettingOut"] | null;
+            /** Spread M */
+            spread_m: number;
+            /** Step M */
+            step_m: number;
+            /** Turns */
+            turns: components["schemas"]["TurnOut"][];
+            /** X */
+            x: number[];
+            /** Y */
+            y: number[];
+            /** Z */
+            z: number[] | null;
+        };
         /** TrackOut */
         TrackOut: {
             /** X */
             x: number[];
             /** Y */
             y: number[];
+        };
+        /** TurnOut */
+        TurnOut: {
+            /** At M */
+            at_m: number;
+            /** Number */
+            number: number;
+        };
+        /** TyreOut */
+        TyreOut: {
+            /** Base Delta S */
+            base_delta_s: number;
+            /**
+             * Cliff Lap
+             * @description Tyre age after which pace falls away
+             */
+            cliff_lap: number | null;
+            /**
+             * Compound
+             * @enum {string}
+             */
+            compound: "SOFT" | "MEDIUM" | "HARD" | "INTERMEDIATE" | "WET";
+            /** Deg Per Lap S */
+            deg_per_lap_s: number;
         };
         /** UnsubscribeResult */
         UnsubscribeResult: {
@@ -1879,6 +2447,13 @@ export interface components {
             track_temp_c: number | null;
             /** Wind Kph */
             wind_kph: number | null;
+        };
+        /** WhatIfOut */
+        WhatIfOut: {
+            /** Expected Position */
+            expected_position: number;
+            /** Win Prob */
+            win_prob: number;
         };
     };
     responses: never;
@@ -2872,6 +3447,104 @@ export interface operations {
             };
         };
     };
+    explainPrediction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplanationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    simulatePredictionScenario: {
+        parameters: {
+            query?: {
+                n?: number;
+                seed?: number;
+                rain?: number | null;
+                safety_car?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionSimulationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPredictionSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionSimulationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getLatestPrediction: {
         parameters: {
             query?: never;
@@ -3157,6 +3830,71 @@ export interface operations {
             };
         };
     };
+    getStrategyTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimelineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelinesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getStrategyTrackDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                season: number;
+                round: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackDefaultsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getTeam: {
         parameters: {
             query?: never;
@@ -3219,6 +3957,48 @@ export interface operations {
             };
         };
     };
+    getTelemetryCircuit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                season: number;
+                rnd: number;
+                session: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackLineOut"];
+                };
+            };
+            /** @description Telemetry not processed yet */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     compareTelemetry: {
         parameters: {
             query: {
@@ -3264,6 +4044,51 @@ export interface operations {
             };
         };
     };
+    compareTelemetryCorners: {
+        parameters: {
+            query: {
+                a: string;
+                b: string;
+            };
+            header?: never;
+            path: {
+                season: number;
+                rnd: number;
+                session: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CornersOut"];
+                };
+            };
+            /** @description Telemetry not processed yet */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getTelemetryLaps: {
         parameters: {
             query?: never;
@@ -3284,6 +4109,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LapsOut"];
+                };
+            };
+            /** @description Telemetry not processed yet */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getTelemetryPath: {
+        parameters: {
+            query: {
+                driver: string;
+                lap: number;
+            };
+            header?: never;
+            path: {
+                season: number;
+                rnd: number;
+                session: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PathOut"];
                 };
             };
             /** @description Telemetry not processed yet */

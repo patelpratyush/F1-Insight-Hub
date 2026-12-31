@@ -1,6 +1,7 @@
 import importlib.util
 import io
 import uuid
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from types import ModuleType
@@ -8,7 +9,7 @@ from types import ModuleType
 import numpy as np
 import pyarrow.parquet as pq
 import pytest
-from f1_core.telemetry.resample import RawLap
+from f1_core.telemetry.resample import RawLap, resample_lap
 from f1_core.telemetry.sectors import LapSummary
 from f1_db.models import (
     Driver,
@@ -25,6 +26,7 @@ from f1_worker.jobs.telemetry import (
     COLUMNS,
     process_session_telemetry,
     sessions_needing_telemetry,
+    to_parquet,
 )
 from f1_worker.sources.openf1_telemetry import UnsupportedSessionError
 from sqlalchemy import func, select, text
@@ -68,6 +70,9 @@ def lap(n: int, **kw: object) -> LapSummary:
 class FakeSessionData:
     def __init__(self, laps: list[LapSummary], telemetry: dict[tuple[str, int], RawLap]) -> None:
         self._laps, self._tel = laps, telemetry
+
+    def entries(self) -> list[dict[str, object]]:
+        return []
 
     def laps(self) -> list[LapSummary]:
         return self._laps
@@ -160,7 +165,7 @@ async def test_processes_valid_laps_and_skips_invalid(
         session_factory, store, FakeLoader(FakeSessionData(VALID_THREE, TEL)), race_session_id
     )
     assert n == 1
-    key = f"telemetry/{YEAR}/5/R/max_verstappen/1.parquet"
+    key = f"telemetry/{YEAR}/5/R/max_verstappen/1.v3.parquet"
     assert list(store.objects) == [key]
     table = pq.read_table(io.BytesIO(store.objects[key]))
     assert table.column_names == list(COLUMNS) and table.num_rows == 500
@@ -170,6 +175,13 @@ async def test_processes_valid_laps_and_skips_invalid(
     assert (idx.lap_number, idx.object_key, idx.points, idx.quality) == (1, key, 500, "good")
     assert laps == 3  # every lap is recorded, valid or not
     assert (await _status(session_factory, race_session_id)).status == "ready"
+
+
+def test_elevation_is_stored_when_the_source_has_it() -> None:
+    raw = replace(make_raw(), z=np.linspace(0, 50, 900))
+    table = pq.read_table(io.BytesIO(to_parquet(resample_lap(raw, 500))))
+    assert table.column_names == [*COLUMNS, "z"]
+    assert table.column("z").to_pylist()[-1] == pytest.approx(50)
 
 
 async def test_rerun_does_not_rewrite_existing_objects(
@@ -366,3 +378,31 @@ async def test_backfill_staggers_jobs_for_the_openf1_rate_limit() -> None:
     assert await bf.enqueue(FakeArq(), ids, progress=lambda *_: None) == 2
     assert [c[3] for c in calls] == [0, bf.STAGGER_S]
     assert calls[0][:3] == ("telemetry_task", ids[0], f"telemetry:{ids[0]}")
+
+
+async def test_a_reprocessed_session_loses_laps_credited_to_the_wrong_driver(
+    session_factory: async_sessionmaker[AsyncSession], race_session_id: uuid.UUID
+) -> None:
+    async def credited() -> set[str]:
+        async with session_factory() as s:
+            found: set[str] = set()
+            for model in (LapRecord, TelemetryIndex):
+                rows = await s.execute(
+                    select(Driver.ref).join(model, model.driver_id == Driver.id).distinct()
+                )
+                found |= set(rows.scalars())
+            return found
+
+    async with session_factory() as s, s.begin():
+        s.add(Driver(ref="norris", code="NOR", given_name="L", family_name="Norris", number=4))
+    data = FakeSessionData(VALID_THREE, TEL)
+    await process_session_telemetry(
+        session_factory, MemoryStore(), FakeLoader(data), race_session_id
+    )
+    assert await credited() == {"max_verstappen"}  # 1 is Verstappen's number in our database
+    entry = {"driver_number": 1, "name_acronym": "NOR", "last_name": "Norris"}
+    data.entries = lambda: [entry]  # type: ignore[method-assign]
+    store = MemoryStore()
+    await process_session_telemetry(session_factory, store, FakeLoader(data), race_session_id)
+    assert await credited() == {"norris"}  # but Norris drove it that day
+    assert {k.split("/")[4] for k in store.objects} == {"norris"}

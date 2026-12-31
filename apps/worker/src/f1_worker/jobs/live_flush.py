@@ -5,11 +5,12 @@ from typing import Any, Protocol
 
 from f1_core.ids import uuid7
 from f1_db.base import utcnow
-from f1_db.models import Driver, LapRecord, PitStop, RaceSession, SessionResult, Stint
-from sqlalchemy import select
+from f1_db.models import LapRecord, PitStop, RaceSession, Stint
+from sqlalchemy import delete, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from f1_worker.jobs.entrants import drivers_by_number
 from f1_worker.runs import record_run
 
 SOURCE = "openf1"
@@ -24,26 +25,17 @@ def _ms(seconds: Any) -> int | None:
     return None if seconds is None else round(float(seconds) * 1000)
 
 
-async def driver_ids_for_race(s: AsyncSession, race_id: uuid.UUID) -> dict[int, uuid.UUID]:
-    """Car number -> driver. Prefer drivers with a result in this race (numbers get reused
-    across eras); fall back to numbers held by exactly one driver."""
-    in_race = (
+async def _drop_others(
+    s: AsyncSession, model: Any, number: Any, rsid: uuid.UUID, kept: set[tuple[uuid.UUID, int]]
+) -> None:
+    """Rows this session no longer has: withdrawn laps, or laps once credited to the wrong driver.
+    Does nothing when the source had nothing, so an outage never empties a session."""
+    if kept:
         await s.execute(
-            select(Driver.number, Driver.id)
-            .join(SessionResult, SessionResult.driver_id == Driver.id)
-            .where(SessionResult.race_id == race_id, Driver.number.is_not(None))
-            .distinct()
+            delete(model).where(
+                model.race_session_id == rsid, tuple_(model.driver_id, number).not_in(kept)
+            )
         )
-    ).all()
-    out: dict[int, uuid.UUID] = {}
-    seen: dict[int, int] = {}
-    for number, did in (await s.execute(select(Driver.number, Driver.id))).all():
-        if number is not None:
-            seen[number] = seen.get(number, 0) + 1
-            out[number] = did
-    out = {n: d for n, d in out.items() if seen[n] == 1}
-    out.update({n: d for n, d in in_race if n is not None})
-    return out
 
 
 async def flush_live_session(ctx: dict[str, Any], race_session_id: uuid.UUID) -> int:
@@ -55,8 +47,10 @@ async def flush_live_session(ctx: dict[str, Any], race_session_id: uuid.UUID) ->
             if rs is None or rs.openf1_session_key is None:
                 return 0
             key = rs.openf1_session_key
-            drivers = await driver_ids_for_race(s, rs.race_id)
+            entries = await source.records("drivers", key)
+            drivers = await drivers_by_number(s, rs.race_id, entries)
             written = 0
+            kept: set[tuple[uuid.UUID, int]] = set()
             for r in await source.records("laps", key):
                 did = drivers.get(r.get("driver_number") or -1)
                 if did is None or r.get("lap_number") is None:
@@ -83,7 +77,10 @@ async def flush_live_session(ctx: dict[str, Any], race_session_id: uuid.UUID) ->
                         index_elements=["race_session_id", "driver_id", "lap_number"], set_=values
                     )
                 )
+                kept.add((did, r["lap_number"]))
                 written += 1
+            await _drop_others(s, LapRecord, LapRecord.lap_number, rs.id, kept)
+            kept = set()
             for r in await source.records("pit", key):
                 did = drivers.get(r.get("driver_number") or -1)
                 if did is None or r.get("lap_number") is None:
@@ -104,7 +101,10 @@ async def flush_live_session(ctx: dict[str, Any], race_session_id: uuid.UUID) ->
                         index_elements=["race_session_id", "driver_id", "lap_number"], set_=values
                     )
                 )
+                kept.add((did, r["lap_number"]))
                 written += 1
+            await _drop_others(s, PitStop, PitStop.lap_number, rs.id, kept)
+            kept = set()
             for r in await source.records("stints", key):
                 did = drivers.get(r.get("driver_number") or -1)
                 if did is None or None in (r.get("stint_number"), r.get("lap_start")):
@@ -130,7 +130,9 @@ async def flush_live_session(ctx: dict[str, Any], race_session_id: uuid.UUID) ->
                         set_=values,
                     )
                 )
+                kept.add((did, r["stint_number"]))
                 written += 1
+            await _drop_others(s, Stint, Stint.stint_number, rs.id, kept)
             await s.commit()
         base = f"live:{key}"
         for suffix in ("", ":state", ":seq", ":seen", ":cursor"):

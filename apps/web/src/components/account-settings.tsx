@@ -31,7 +31,7 @@ export function AccountSettings() {
           <a href="/settings/account/export" download="f1-insight-hub-export.json">Download my data</a>
         </Button>
       </section>
-      <form onSubmit={onDelete} noValidate className="max-w-sm space-y-3">
+      <form method="post" onSubmit={onDelete} noValidate className="max-w-sm space-y-3">
         <h2 className="text-xl font-semibold">Delete account</h2>
         <p className="text-carbon-200">
           Signs you out everywhere and removes your personal data. Fantasy results stay in leaderboards as

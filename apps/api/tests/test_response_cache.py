@@ -6,7 +6,7 @@ import pytest
 from asgi_lifespan import LifespanManager
 from f1_api import http_cache
 from f1_api.config import Settings
-from f1_api.http_cache import shared_json
+from f1_api.http_cache import CACHE, shared_json
 from f1_api.main import create_app
 from fastapi import FastAPI, Query, Request, Response
 from httpx import ASGITransport, AsyncClient
@@ -52,7 +52,7 @@ async def test_hit_serves_stored_body_without_loading(redis: Redis) -> None:
     assert loads == ["x"]
     assert first.content == second.content and first.json()["n"] == 1
     assert first.headers["etag"] == second.headers["etag"]
-    assert second.headers["cache-control"] == "public, max-age=60, stale-while-revalidate=300"
+    assert second.headers["cache-control"] == CACHE
     assert 0 < await redis.ttl(next(iter(await redis.keys("rc:*")))) <= 30
 
 

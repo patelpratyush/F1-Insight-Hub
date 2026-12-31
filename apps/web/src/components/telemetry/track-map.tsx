@@ -68,7 +68,13 @@ export function TrackMap({
   const reduce = useReducedMotion();
   const maskId = `track-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const { points, path } = useMemo(() => normalizeTrack(x, y, SIZE, PADDING), [x, y]);
-  const strokes = useMemo(() => segmentColors(colorBy, values, points.length, colors), [colorBy, values, points.length, colors]);
+  // Hundreds of lines that don't change while the cars move: build them once per lap, not once per frame.
+  const segments = useMemo(
+    () => segmentColors(colorBy, values, points.length, colors).map((stroke, i) => (
+      <line key={i} data-segment="" x1={points[i]![0]} y1={points[i]![1]} x2={points[i + 1]![0]} y2={points[i + 1]![1]} stroke={stroke} />
+    )),
+    [colorBy, values, points, colors],
+  );
 
   if (!path) {
     return (
@@ -98,17 +104,7 @@ export function TrackMap({
       </mask>
       <path d={path} fill="none" stroke="#26262d" strokeWidth={8} strokeLinejoin="round" />
       <g mask={`url(#${maskId})`} strokeWidth={4} strokeLinecap="round">
-        {strokes.map((stroke, i) => (
-          <line
-            key={i}
-            data-segment=""
-            x1={points[i]![0]}
-            y1={points[i]![1]}
-            x2={points[i + 1]![0]}
-            y2={points[i + 1]![1]}
-            stroke={stroke}
-          />
-        ))}
+        {segments}
       </g>
       {line ? (
         <line data-testid="start-finish" x1={line[0][0]} y1={line[0][1]} x2={line[1][0]} y2={line[1][1]} stroke="#f5f5f7" strokeWidth={3}>
@@ -117,10 +113,13 @@ export function TrackMap({
       ) : null}
       {cars.map((car, i) => {
         const p = pointAt(points, car.index);
+        const first = i > 0 ? pointAt(points, cars[0]!.index) : null;
+        // Two names on one spot can't be read, so the second goes under its car while they are close.
+        const under = p && first && Math.abs(p[0] - first[0]) < 26 && Math.abs(p[1] - first[1]) < 13;
         return p ? (
           <g key={i} data-testid="track-car">
             <circle cx={p[0]} cy={p[1]} r={6} fill={car.color} stroke="#0b0b0d" strokeWidth={2} />
-            <text x={p[0] + 9} y={p[1] - 9} fontSize={11} fontWeight={700} fill="#f5f5f7">
+            <text x={p[0] + 9} y={under ? p[1] + 17 : p[1] - 9} fontSize={11} fontWeight={700} fill="#f5f5f7">
               {car.label}
             </text>
           </g>

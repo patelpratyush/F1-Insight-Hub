@@ -11,7 +11,8 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "contract": "turbo run generate --filter=@f1/contract"
+    "contract": "turbo run generate --filter=@f1/contract",
+    "saved-data": "uv run python apps/api/scripts/export_saved_data.py"
   },
   "devDependencies": {
     "prettier": "^3.10.2",
@@ -20,6 +21,7 @@
   },
   "pnpm": {
     "overrides": {
+      "cross-spawn": "^7.1.1",
       "drizzle-orm": ">=0.45.2",
       "vite": "^6.4.4"
     }

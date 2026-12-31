@@ -19,7 +19,8 @@ Single-owner project: "on call" is the owner. Keep it simple and write things do
 6. Start a timeline: note the time of each action.
 
 ## Where the logs are
-- **api / worker**: Railway > service > Deployments > View logs (structured JSON; filter on
+- **Free set-up**: Vercel > API or web project > Logs; GitHub > Actions > scheduled-jobs; Neon > Monitoring.
+- **api / worker** on Railway: Railway > service > Deployments > View logs (structured JSON; filter on
   `level`, event names such as `openf1_unavailable`). Metrics tab for CPU/memory/HTTP.
 - **Postgres / Redis**: Railway > database service > Logs and Metrics.
 - **web**: Vercel > Project > Logs (runtime) and Deployments > build logs; Observability for

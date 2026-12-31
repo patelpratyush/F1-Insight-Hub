@@ -4,6 +4,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Card } from "@f1/ui";
 import { FavoriteButton } from "@/components/favorite-button";
+import { NeedsLiveService } from "@/components/live-only";
+import { currentSession } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 import { getApi } from "@/lib/api";
 
@@ -14,10 +16,10 @@ const hrefFor = (kind: string, ref: string) =>
 
 export default async function FavoritesPage() {
   const h = await headers();
-  const session = await auth.api.getSession({ headers: h });
+  const session = await currentSession(h);
   if (!session) redirect("/sign-in?next=/favorites");
   const { token } = await auth.api.getToken({ headers: h });
-  const { data } = await getApi(token, h).GET("/v1/favorites", {});
+  const { data } = await getApi(token, h).GET("/v1/favorites", {}).catch(() => ({ data: undefined }));
   const items = data?.items ?? [];
   return (
     <section className="space-y-4">
@@ -36,6 +38,8 @@ export default async function FavoritesPage() {
             ))}
           </ul>
         </Card>
+      ) : !data ? (
+        <NeedsLiveService what="Your favorites" why="They belong to your account, so there is no saved copy of them." />
       ) : (
         <p className="text-carbon-500">
           No favorites yet. Open a driver or team (search with Ctrl/⌘ K, or start from the{" "}

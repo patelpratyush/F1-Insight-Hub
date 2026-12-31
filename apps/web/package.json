@@ -10,16 +10,21 @@
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:outage": "playwright test --config playwright.outage.config.ts",
+    "bench": "node scripts/benchmark.mjs"
   },
   "dependencies": {
     "@f1/contract": "workspace:*",
     "@f1/ui": "workspace:*",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
     "better-auth": "^1.7.30",
     "next": "^16.0.0",
     "pg": "^8.13.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "three": "^0.188.0",
     "uplot": "^1.6.32",
     "zod": "^4.6.7"
   },
@@ -34,6 +39,7 @@
     "@types/pg": "^8.11.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.188.0",
     "eslint": "^9.0.0",
     "eslint-config-next": "^16.0.0",
     "jsdom": "^31.3.0",

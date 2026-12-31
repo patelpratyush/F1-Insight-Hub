@@ -1,9 +1,11 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { Button } from "@f1/ui";
+import { NeedsLiveService } from "@/components/live-only";
 import { Leaderboard } from "@/components/fantasy/leaderboard";
 import { LeagueInvite } from "@/components/fantasy/league-card";
 import { getApi } from "@/lib/api";
+import { currentSession } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { removeMember } from "../actions";
@@ -11,15 +13,18 @@ import { removeMember } from "../actions";
 export default async function LeaguePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const h = await headers();
-  const session = await auth.api.getSession({ headers: h });
+  const session = await currentSession(h);
   if (!session) redirect(`/sign-in?next=/fantasy/leagues/${id}`);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { token } = await auth.api.getToken({ headers: h });
   const api = getApi(token, h);
-  const { data: league } = await api.GET("/v1/fantasy/leagues/{league_id}", {
+  const { data: league, response } = await api.GET("/v1/fantasy/leagues/{league_id}", {
     params: { path: { league_id: id } },
     cache: "no-store",
-  });
+  }).catch(() => ({ data: undefined, response: null }));
+  if (!response || response.status >= 500) {
+    return <NeedsLiveService what="This league" why="Teams, scores and leagues belong to your account, so there is no saved copy of them." />;
+  }
   if (!league) notFound(); // non-members get the same 404 as a missing league
   const { data: board } = await api.GET("/v1/fantasy/leaderboard", {
     params: { query: { season: league.season, scope: `league:${league.id}` } },

@@ -1,7 +1,5 @@
 from typing import Annotated
 
-from arq import create_pool
-from arq.connections import RedisSettings
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
@@ -42,8 +40,14 @@ async def delete_account(
     user: Annotated[Principal, Depends(user_rate_limit(5, 60, reauth_principal(REAUTH_PURPOSE)))],
 ) -> DeletionOut:
     await AccountService(db, user.user_id).mark_deleted()
-    # The data that must go now is gone; if Redis is down the worker's daily sweep purges.
+    # The data that must go now is gone; the daily sweep (purge_overdue) purges the rest if there is
+    # no queue, or if Redis is down.
+    if not request.app.state.settings.redis_url:
+        return DeletionOut(status="pending_deletion")
     try:
+        from arq import create_pool
+        from arq.connections import RedisSettings
+
         redis = RedisSettings.from_dsn(request.app.state.settings.redis_url)
         redis.conn_retries = 1
         pool = await create_pool(redis)

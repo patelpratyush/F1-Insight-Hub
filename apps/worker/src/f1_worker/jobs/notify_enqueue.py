@@ -84,7 +84,9 @@ async def enqueue_event(
     return inserted
 
 
-async def _session_starting(s: AsyncSession, now: datetime) -> list[NotificationEvent]:
+async def _session_starting(
+    s: AsyncSession, now: datetime, lead: timedelta = STARTING_LEAD
+) -> list[NotificationEvent]:
     rows = await s.execute(
         select(RaceSession.type, RaceSession.starts_at, Race.name, Race.round, Season.year)
         .join(Race, Race.id == RaceSession.race_id)
@@ -92,7 +94,7 @@ async def _session_starting(s: AsyncSession, now: datetime) -> list[Notification
         .where(
             RaceSession.status == "scheduled",
             RaceSession.starts_at > now,
-            RaceSession.starts_at <= now + STARTING_LEAD,
+            RaceSession.starts_at <= now + lead,
         )
     )
     return [
@@ -134,12 +136,14 @@ async def _race_results(s: AsyncSession, now: datetime) -> list[NotificationEven
     ]
 
 
-async def _favorite_driver_news(s: AsyncSession, now: datetime) -> list[NotificationEvent]:
+async def _favorite_driver_news(
+    s: AsyncSession, now: datetime, window: timedelta = NEWS_WINDOW
+) -> list[NotificationEvent]:
     rows = await s.execute(
         select(Article.id, Article.title, ArticleTag.ref, Driver.given_name, Driver.family_name)
         .join(ArticleTag, (ArticleTag.article_id == Article.id) & (ArticleTag.kind == "driver"))
         .outerjoin(Driver, Driver.ref == ArticleTag.ref)
-        .where(Article.created_at >= now - NEWS_WINDOW)
+        .where(Article.created_at >= now - window)
         .order_by(Article.id, ArticleTag.ref)
     )
     by_article: dict[Any, tuple[str, list[tuple[str, str]]]] = {}
@@ -170,9 +174,9 @@ async def tick_notifications(ctx: dict[str, Any], now: datetime | None = None) -
     session_factory: async_sessionmaker[AsyncSession] = ctx["session_factory"]
     async with session_factory() as s:
         events = [
-            *await _session_starting(s, now),
+            *await _session_starting(s, now, ctx.get("notify_starting_lead", STARTING_LEAD)),
             *await _race_results(s, now),
-            *await _favorite_driver_news(s, now),
+            *await _favorite_driver_news(s, now, ctx.get("notify_news_window", NEWS_WINDOW)),
         ]
     if ctx.get("notify_fantasy_enabled") or ctx.get("notify_predictions_enabled"):
         log.warning("notification_triggers_unavailable", reason="fantasy/prediction tables absent")

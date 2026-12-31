@@ -1,13 +1,21 @@
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from pydantic import BaseModel
 
 from f1_api.deps import DbSession, check_season
 from f1_api.errors import ProblemError
 from f1_api.http_cache import immutable_json, render, shared_json
 from f1_api.middleware.rate_limit import rate_limit
-from f1_api.schemas.predictions import BacktestsOut, PredictionRunOut, PredictionRunSummary
+from f1_api.schemas.predictions import (
+    BacktestsOut,
+    ExplanationOut,
+    PredictionRunOut,
+    PredictionRunSummary,
+    PredictionSimulationOut,
+)
 from f1_api.services.predictions import PredictionsService
 
 router = APIRouter(prefix="/v1/predictions", tags=["predictions"])
@@ -15,6 +23,7 @@ router = APIRouter(prefix="/v1/predictions", tags=["predictions"])
 Season = Annotated[int, Path(ge=1950, le=2100)]
 Round = Annotated[int, Path(ge=1, le=40)]
 LIMIT = [Depends(rate_limit(120, 60))]
+COMPUTE = [Depends(rate_limit(30, 60))]
 
 
 @router.get(
@@ -45,6 +54,65 @@ async def run_by_id(request: Request, db: DbSession, run_id: uuid.UUID) -> Respo
     if run is None:
         raise ProblemError(404, "Not found", f"No prediction run {run_id}")
     return immutable_json(request, render(run))  # runs are immutable
+
+
+async def _computed(
+    request: Request, key: str, load: Callable[[], Awaitable[BaseModel]]
+) -> Response:
+    """Runs never change and the maths is seeded, so each answer is worked out once."""
+
+    async def build() -> bytes:
+        return render(await load())
+
+    return immutable_json(request, await request.app.state.simulation_cache.get(key, build))
+
+
+@router.get(
+    "/runs/{run_id}/simulation",
+    responses={200: {"model": PredictionSimulationOut}},
+    dependencies=COMPUTE,
+    operation_id="getPredictionSimulation",
+)
+async def simulation(request: Request, db: DbSession, run_id: uuid.UUID) -> Response:
+    return await _computed(
+        request, f"{run_id}/simulation", lambda: PredictionsService(db).simulation(run_id)
+    )
+
+
+@router.get(
+    "/runs/{run_id}/scenario",
+    responses={200: {"model": PredictionSimulationOut}},
+    dependencies=COMPUTE,
+    operation_id="simulatePredictionScenario",
+)
+async def scenario(
+    request: Request,
+    db: DbSession,
+    run_id: uuid.UUID,
+    n: Annotated[int, Query(ge=100, le=10_000)] = 1_000,
+    seed: Annotated[int, Query(ge=0, lt=2**31)] = 0,
+    rain: Annotated[float | None, Query(ge=0, le=1)] = None,
+    safety_car: Annotated[float | None, Query(ge=0, le=1)] = None,
+) -> Response:
+    return await _computed(
+        request,
+        f"{run_id}/scenario/{n}/{seed}/{rain}/{safety_car}",
+        lambda: PredictionsService(db).scenario(
+            run_id, n=n, seed=seed, rain=rain, safety_car=safety_car
+        ),
+    )
+
+
+@router.get(
+    "/runs/{run_id}/explanation",
+    responses={200: {"model": ExplanationOut}},
+    dependencies=COMPUTE,
+    operation_id="explainPrediction",
+)
+async def explanation(request: Request, db: DbSession, run_id: uuid.UUID) -> Response:
+    return await _computed(
+        request, f"{run_id}/explanation", lambda: PredictionsService(db).explanation(run_id)
+    )
 
 
 @router.get(

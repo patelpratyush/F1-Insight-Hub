@@ -21,7 +21,7 @@ const signJWT = vi.fn();
 const del = vi.fn();
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": `${ip}, 10.0.0.1` }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", () => ({ unstable_rethrow: (e: Error) => { if (e.message.startsWith("REDIRECT")) throw e; },
   redirect: (to: string) => {
     throw new Error(`REDIRECT ${to}`);
   },

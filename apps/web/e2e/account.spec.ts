@@ -40,3 +40,15 @@ test("export my data, delete my account, and the password no longer signs in", a
   await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toBeVisible();
   await expect(page).toHaveURL(/\/sign-in/);
 });
+
+test("a sign-in form can't be sent before the page is ready, which would put the password in the address", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  // The sign-in form isn't in the server's HTML at all; the sign-up form is there and can't be used yet.
+  await page.goto("/sign-in");
+  await expect(page.locator("main button:enabled")).toHaveCount(0);
+  await page.goto("/sign-up");
+  await expect(page.getByRole("button", { name: "Sign up" })).toBeDisabled();
+  await expect(page.locator("main form")).toHaveAttribute("method", "post");
+  await context.close();
+});

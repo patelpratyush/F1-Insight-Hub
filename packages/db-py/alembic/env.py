@@ -4,9 +4,8 @@ import os
 import f1_db.models  # noqa: F401  (register models)
 from alembic import context
 from f1_db.base import Base
-from sqlalchemy import pool
+from f1_db.session import make_engine
 from sqlalchemy.engine import Connection
-from sqlalchemy.ext.asyncio import async_engine_from_config
 
 config = context.config
 target_metadata = Base.metadata
@@ -29,9 +28,7 @@ def _do_run(connection: Connection) -> None:
 
 
 async def run_migrations_online() -> None:
-    cfg = config.get_section(config.config_ini_section, {})
-    cfg["sqlalchemy.url"] = _url()
-    engine = async_engine_from_config(cfg, prefix="sqlalchemy.", poolclass=pool.NullPool)
+    engine = make_engine(_url(), pool_size=1, max_overflow=0)
     async with engine.connect() as connection:
         await connection.run_sync(_do_run)
     await engine.dispose()

@@ -1,11 +1,9 @@
 """S3-compatible object storage (Cloudflare R2 in production, SeaweedFS locally)."""
 
 import asyncio
+from functools import cached_property
 from pathlib import Path
-
-import boto3
-from botocore.client import Config
-from botocore.exceptions import ClientError
+from typing import Any
 
 _MISSING = {"NoSuchKey", "404", "NotFound"}
 
@@ -13,13 +11,27 @@ _MISSING = {"NoSuchKey", "404", "NotFound"}
 class ObjectStore:
     def __init__(self, endpoint: str | None, access_key: str, secret_key: str, bucket: str) -> None:
         self.bucket = bucket
-        self._s3 = boto3.client(
+        self._access = (endpoint, access_key, secret_key)
+
+    @cached_property
+    def _s3(self) -> Any:
+        # Imported on first use: boto3 is slow to load and most requests never read a file.
+        import boto3
+        from botocore.client import Config
+
+        endpoint, access_key, secret_key = self._access
+        return boto3.client(
             "s3",
             endpoint_url=endpoint,
             aws_access_key_id=access_key,
             aws_secret_access_key=secret_key,
             region_name="auto",
-            config=Config(signature_version="s3v4", retries={"max_attempts": 3}),
+            config=Config(
+                signature_version="s3v4",
+                retries={"max_attempts": 3},
+                connect_timeout=5,
+                read_timeout=30,
+            ),
         )
 
     def put_bytes(self, key: str, data: bytes, content_type: str) -> None:
@@ -38,7 +50,7 @@ class ObjectStore:
     def get_bytes(self, key: str) -> bytes:
         try:
             return bytes(self._s3.get_object(Bucket=self.bucket, Key=key)["Body"].read())
-        except ClientError as exc:
+        except self._s3.exceptions.ClientError as exc:
             if exc.response["Error"]["Code"] in _MISSING:
                 raise KeyError(key) from exc
             raise
@@ -47,7 +59,7 @@ class ObjectStore:
         try:
             self._s3.head_object(Bucket=self.bucket, Key=key)
             return True
-        except ClientError as exc:
+        except self._s3.exceptions.ClientError as exc:
             if exc.response["Error"]["Code"] in _MISSING:
                 return False
             raise

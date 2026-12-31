@@ -40,11 +40,13 @@ export function CompareCharts({
 }
 
 /** Lap picker: the selection lives in the URL (`?a=…&b=…`), so the server renders the comparison. */
-export function CompareState({ laps, selected }: { laps: TelemetryLap[]; selected: Selection }) {
+export function CompareState({ laps, selected, openable = null }: { laps: TelemetryLap[]; selected: Selection; openable?: string[] | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const drivers = [...new Map(laps.map((l) => [l.driver.ref, l.driver])).values()];
-  const [driver, setDriver] = useState(selected.a?.driver ?? drivers[0]?.ref ?? "");
+  const canOpen = (ref: string) => !openable || openable.some((l) => l.startsWith(`${ref}:`));
+  const [driver, setDriver] = useState(selected.a?.driver ?? drivers.find((d) => canOpen(d.ref))?.ref ?? drivers[0]?.ref ?? "");
+  const saved = openable ? drivers.filter((d) => canOpen(d.ref)).map((d) => d.family_name) : null;
   return (
     <div className="space-y-3">
       <label className="flex flex-wrap items-center gap-3 text-[15px] text-carbon-200">
@@ -60,10 +62,12 @@ export function CompareState({ laps, selected }: { laps: TelemetryLap[]; selecte
         </select>
       </label>
       <p className="text-[15px] text-carbon-500">Pick two laps: the first becomes A, the second B. Click a chosen lap again to clear it.</p>
+      {saved ? <p className="text-[15px] text-timing-yellow">Lap times are saved for everyone, but traces only for the quickest lap of {new Intl.ListFormat("en-GB").format(saved)}.</p> : null}
       <div className="max-h-[28rem] overflow-y-auto">
         <LapTable
           laps={laps.filter((l) => l.driver.ref === driver)}
           selected={selected}
+          openable={openable}
           onSelect={(ref) => {
             const next = nextSelection(selected, ref);
             const q = buildCompare(next.a, next.b);

@@ -1,11 +1,14 @@
 "use client";
-import { createApiClient, type components } from "@f1/contract";
+import { browserApi } from "@/lib/browser-api";
+import { isOutage, NOT_SAVED } from "@/lib/saved-data";
+import { type components } from "@f1/contract";
 import Link from "next/link";
 import { teamStyle } from "@/components/team-theme";
 import { useEffect, useMemo, useState } from "react";
 import { NEUTRAL } from "@/lib/home";
 import { LocalTime } from "@/components/local-time";
 import { GridSourceBadge } from "./grid-source-badge";
+import { PredictionDetail } from "./prediction-detail";
 import { PositionRange } from "./position-range";
 import { ProbabilityBar } from "./probability-bars";
 
@@ -84,13 +87,13 @@ export function PredictionTable({ drivers, colors }: { drivers: Row[]; colors: R
 type Load = { kind: "loading" } | { kind: "none" } | { kind: "error"; message: string } | { kind: "ready"; run: Run };
 
 /** Fetches in the browser, like the replay: the API's caching headers apply directly. */
-export function PredictionView({ apiBaseUrl, season, round }: { apiBaseUrl: string; season: number; round: number }) {
+export function PredictionView({ apiBaseUrl, season, round, raceStart = null }: { apiBaseUrl: string; season: number; round: number; raceStart?: string | null }) {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [history, setHistory] = useState<RunSummary[]>([]);
   const [colors, setColors] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    const api = createApiClient(apiBaseUrl);
+    const api = browserApi(apiBaseUrl);
     const path = { season, round };
     let cancelled = false;
     (async () => {
@@ -103,7 +106,7 @@ export function PredictionView({ apiBaseUrl, season, round }: { apiBaseUrl: stri
         if (res.response.status === 404) return setLoad({ kind: "none" });
         if (!res.data) {
           const detail: unknown = res.error?.detail; // a string for problems, a list for 422 validation errors
-          return setLoad({ kind: "error", message: typeof detail === "string" ? detail : `HTTP ${res.response.status}` });
+          return setLoad({ kind: "error", message: isOutage(res.response) ? NOT_SAVED : typeof detail === "string" ? detail : "The service gave no reason." });
         }
         setLoad({ kind: "ready", run: res.data });
         setHistory(hist?.data ?? []);
@@ -113,7 +116,7 @@ export function PredictionView({ apiBaseUrl, season, round }: { apiBaseUrl: stri
         if (cancelled) return;
         setColors(Object.fromEntries(teams.flatMap((t, i) => (t.status === "fulfilled" && t.value.data ? [[refs[i]!, t.value.data.color]] : []))));
       } catch {
-        if (!cancelled) setLoad({ kind: "error", message: "Couldn't reach the predictions service. Try again in a moment." });
+        if (!cancelled) setLoad({ kind: "error", message: NOT_SAVED });
       }
     })();
     return () => {
@@ -145,7 +148,12 @@ export function PredictionView({ apiBaseUrl, season, round }: { apiBaseUrl: stri
           <Link href="/methodology" className="underline underline-offset-4 hover:text-white">Model v{run.model_version.replace(/^v/, "")}</Link>, ran <LocalTime iso={run.created_at} />
         </span>
       </div>
-      <PredictionTable drivers={run.drivers} colors={colors} />
+      {raceStart && new Date(run.created_at) > new Date(raceStart) ? (
+        <p className="max-w-3xl text-[15px] leading-relaxed text-carbon-200">
+          Worked out after the race. The model was given only the grid and results from earlier races, not how this one ended.
+        </p>
+      ) : null}
+      <PredictionDetail key={run.id} apiBaseUrl={apiBaseUrl} run={run} colors={colors} table={<PredictionTable drivers={run.drivers} colors={colors} />} />
       <p className="max-w-3xl text-[15px] leading-relaxed text-carbon-200">
         These are probabilities from thousands of simulated races, not a forecast of one result. The bar under Expected position spans
         the middle 95% of simulated finishes; a wide bar means the model is unsure. Hover a column header for what it measures.

@@ -57,6 +57,7 @@ LAPS = [
     },
     {"driver_number": 16, "lap_number": 1, "lap_duration": None, "date_start": None},
 ]
+ENTRIES = [{"driver_number": 1, "name_acronym": "VER", "last_name": "Verstappen"}]
 PIT = [{"driver_number": 1, "lap_number": 4, "pit_duration": 22.0}]
 STINTS = [
     {"driver_number": 1, "stint_number": 1, "compound": "SOFT", "lap_start": 1, "lap_end": 4},
@@ -77,11 +78,17 @@ CAR = [
     }
     for s in range(0, 380, 5)
 ]
-POS = [{"date": iso(s), "x": float(s), "y": float(-s), "z": 0} for s in range(0, 380, 10)]
+POS = [{"date": iso(s), "x": float(s), "y": float(-s), "z": s / 10} for s in range(0, 380, 10)]
 
 
 def mock_session(**over: Any) -> None:
-    bodies: dict[str, Any] = {"laps": LAPS, "pit": PIT, "stints": STINTS, "race_control": RC}
+    bodies: dict[str, Any] = {
+        "drivers": ENTRIES,
+        "laps": LAPS,
+        "pit": PIT,
+        "stints": STINTS,
+        "race_control": RC,
+    }
     bodies.update(over)
     for ep, body in bodies.items():
         respx.get(f"{BASE}/{ep}?session_key={KEY}").mock(
@@ -108,6 +115,7 @@ class Sleeps:
 async def test_lap_flags_from_laps_pit_stints_and_race_control() -> None:
     mock_session()
     data = await OpenF1TelemetryLoader(sleep=Sleeps()).load(2024, 1, "R", T0, KEY)
+    assert data.entries() == ENTRIES
     by = {(lap.driver_ref, lap.lap_number): lap for lap in data.laps()}
     assert by[("1", 1)].is_pit_out and by[("1", 4)].is_pit_in and by[("1", 3)].deleted
     assert not (by[("1", 2)].is_pit_in or by[("1", 2)].is_pit_out or by[("1", 2)].deleted)
@@ -124,6 +132,8 @@ async def test_lap_telemetry_slices_the_lap_and_interpolates_position() -> None:
     assert raw.t_s[0] == 0.0 and raw.t_s[-1] == 90.0 and len(raw.t_s) == 19
     assert raw.speed_kph[0] == 300.0 and raw.brake.sum() == 1 and raw.gear.dtype == np.int64
     np.testing.assert_allclose(raw.x, np.arange(100, 191, 5, dtype=float))
+    assert raw.z is not None
+    np.testing.assert_allclose(raw.z, raw.x / 10)
     assert raw.lap_time_ms == 90000
     assert data.lap_telemetry("16", 1) is None  # no lap window
     assert data.lap_telemetry("1", 99) is None
@@ -166,7 +176,7 @@ async def test_paces_requests_and_retries_429() -> None:
     sleeps = Sleeps()
     await OpenF1TelemetryLoader(sleep=sleeps).load(2024, 1, "R", T0, KEY)
     assert 7.0 in sleeps.calls
-    assert sleeps.calls.count(REQUEST_GAP_S) == 8  # 4 session endpoints + 2 per driver x 2
+    assert sleeps.calls.count(REQUEST_GAP_S) == 9  # 5 session endpoints + 2 per driver x 2
 
 
 @respx.mock

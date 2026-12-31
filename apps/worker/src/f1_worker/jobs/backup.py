@@ -43,6 +43,7 @@ def libpq_url(database_url: str) -> tuple[str, str | None]:
     url = make_url(database_url)
     query = dict(url.query)
     ssl = query.pop("ssl", None)  # asyncpg spelling; libpq wants sslmode
+    query.pop("pooler", None)  # ours, see f1_db.session
     if ssl is not None and "sslmode" not in query:
         query["sslmode"] = ssl
     bare = url._replace(drivername="postgresql", password=None).set(query=query)

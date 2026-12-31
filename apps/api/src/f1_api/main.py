@@ -1,11 +1,13 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from f1_core.telemetry.circuit import Circuit
 from f1_core.telemetry.resample import ResampledLap
 from f1_db.session import make_engine, make_session_factory
 from f1_db.storage import ObjectStore
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from redis.asyncio import Redis
 
 from f1_api.ai import make_explainer
@@ -13,6 +15,7 @@ from f1_api.auth.jwt import JwtVerifier
 from f1_api.cache import AsyncLRU
 from f1_api.config import Settings, get_settings
 from f1_api.errors import install_error_handlers
+from f1_api.local_redis import LocalRedis
 from f1_api.logging_setup import configure_logging
 from f1_api.middleware.request_id import RequestIdMiddleware
 from f1_api.middleware.security_headers import SecurityHeadersMiddleware
@@ -48,11 +51,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        engine = make_engine(cfg.database_url)
+        engine = make_engine(
+            cfg.database_url, pool_size=cfg.db_pool_size, max_overflow=cfg.db_pool_size
+        )
         instrument_engine(engine, cfg)
         app.state.engine = engine
         app.state.session_factory = make_session_factory(engine)
-        app.state.redis = Redis.from_url(cfg.redis_url, decode_responses=True)
+        app.state.redis = (
+            Redis.from_url(cfg.redis_url, decode_responses=True) if cfg.redis_url else LocalRedis()
+        )
         app.state.settings = cfg
         app.state.explainer = make_explainer(cfg, app.state.redis)
         app.state.trusted_proxy_hops = cfg.trusted_proxy_hops
@@ -66,6 +73,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             else None
         )
         app.state.lap_cache = AsyncLRU[ResampledLap](256)  # decoded Parquet shared by requests
+        app.state.circuit_cache = AsyncLRU[Circuit](32)  # reference lines, ~0.3 s each to build
+        app.state.simulation_cache = AsyncLRU[bytes](128)  # rendered simulation views (~30 KB)
         app.state.compare_cache = AsyncLRU[bytes](512)  # rendered compare bodies (~50 KB each)
         try:
             yield
@@ -84,6 +93,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["*"],
     )
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, hsts=cfg.environment == "production")
     install_error_handlers(app)

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { TeamProfile } from "@f1/contract";
+import { SavedNotice } from "@/components/saved-notice";
 import { FavoriteToggle } from "@/components/favorite-toggle";
 import { h2, panel, Stat } from "@/components/home/home-sections";
 import { TeamTheme } from "@/components/team-theme";
@@ -31,6 +32,7 @@ export default async function TeamPage({ params }: { params: Params }) {
   return (
     <TeamTheme color={team.color}>
       <section className="flex flex-col gap-6 md:gap-8">
+        <SavedNotice />
         <header data-testid="team-header" className={`${panel} relative flex min-h-[300px] flex-col justify-end overflow-hidden p-6 pl-8 md:min-h-[380px] md:p-10 md:pl-12`}>
           <span aria-hidden="true" className="absolute inset-y-0 left-0 w-2 bg-team" />
           <span aria-hidden="true" className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-team opacity-25 blur-3xl md:h-[28rem] md:w-[28rem]" />

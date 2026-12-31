@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Card } from "@f1/ui";
+import { SavedNotice } from "@/components/saved-notice";
 import { PitTable } from "@/components/telemetry/pit-table";
 import { StintTimeline } from "@/components/telemetry/stint-timeline";
 import { getApi, PUBLIC } from "@/lib/api";
@@ -31,6 +32,7 @@ export default async function PitStopsPage({ params }: { params: Params }) {
   const strategy = await load(season, round);
   return (
     <section className="space-y-6">
+      <SavedNotice />
       <header>
         <p className="text-xs uppercase tracking-widest text-carbon-500">
           <Link href={`/races/${season}/${round}`} className="hover:underline">{season} · Round {round}</Link>

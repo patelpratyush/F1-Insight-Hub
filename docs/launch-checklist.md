@@ -1,5 +1,7 @@
 # Launch checklist
 
+> Going live on the free set-up: follow [production-deployment.md](deployment/production-deployment.md). The Railway lines below then don't apply.
+
 Every gate must be ticked before the production cutover. The owner executes and ticks each
 line; write the date and evidence (link, command output) next to it.
 
@@ -27,8 +29,8 @@ line; write the date and evidence (link, command output) next to it.
 - [ ] Email verification enabled in Better Auth and Resend domain verified, if email is wanted.
 
 ## Legal and content
-- [ ] Privacy, Terms and About pages reviewed.
-- [ ] Contact email filled in: replace the placeholder `privacy@your-domain.example` in `apps/web/src/app/(legal)/legal.tsx` (TODO) with a real, monitored address.
+- [x] Privacy, Terms and About pages reviewed against the free set-up. 2026-12-30.
+- [x] Contact email set in `apps/web/src/app/(legal)/legal.tsx`. 2026-12-30.
 - [ ] Privacy processors match what is enabled (Resend, Anthropic, Sentry only if their env vars are set).
 - [ ] **User signs off the news feed terms (BBC Sport, Autosport, Motorsport.com, RaceFans): headline + 280-char excerpt + link out.** Photos are hidden; showing them (`photos` on `NewsCard`) needs each publisher's image terms checked too.
 

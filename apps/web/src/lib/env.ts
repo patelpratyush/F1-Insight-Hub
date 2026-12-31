@@ -1,10 +1,14 @@
 import { z } from "zod";
 
+/** Without a database accounts are off and nothing is ever signed. The sign-in library still wants a secret, so it gets one nobody knows. */
+const noAccounts = (url: string | undefined) => ({ BETTER_AUTH_SECRET: crypto.randomUUID() + crypto.randomUUID(), BETTER_AUTH_URL: url || "http://localhost:3000" });
+
 const schema = z.object({
   API_BASE_URL: z.string().url().default("http://localhost:8000"),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.string().url(),
-  AUTH_DATABASE_URL: z.string().min(1),
+  // Empty = no accounts: the site shows its public pages and says sign-in is unavailable.
+  AUTH_DATABASE_URL: z.string().default(""),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GITHUB_CLIENT_ID: z.string().optional(),
@@ -15,4 +19,6 @@ const schema = z.object({
   INTERNAL_PROXY_SECRET: z.string().optional(),
 });
 
-export const env = schema.parse(process.env);
+export const readEnv = (vars: Record<string, string | undefined>) => schema.parse(vars.AUTH_DATABASE_URL ? vars : { ...vars, ...noAccounts(vars.BETTER_AUTH_URL) });
+
+export const env = readEnv(process.env);

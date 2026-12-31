@@ -10,6 +10,7 @@ from starlette.routing import BaseRoute
 PUBLIC_WRITE_ALLOWLIST = {
     ("POST", "/v1/notifications/unsubscribe"),  # RFC 8058 one-click, signed token
     ("POST", "/v1/strategy/simulate"),  # public compute (Phase 3 plan), no user data, 20/min/IP
+    ("POST", "/v1/strategy/timeline"),  # public compute, stores nothing, 120/min/IP
 }
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 

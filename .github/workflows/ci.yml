@@ -95,6 +95,8 @@ jobs:
       - run: pnpm --filter @f1/web build
       - run: pnpm --filter @f1/web exec playwright install --with-deps chromium
       - run: pnpm --filter @f1/web e2e
+      # The same build with no API and no database behind it.
+      - run: pnpm --filter @f1/web e2e:outage
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

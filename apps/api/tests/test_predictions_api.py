@@ -142,3 +142,63 @@ async def test_missing_run_is_a_404_problem(
         assert r.status_code == 404, url
         assert r.headers["content-type"] == "application/problem+json"
     assert (await client.get(f"/v1/predictions/{YEAR}/1/history")).json() == []
+
+
+async def test_simulation_replays_the_published_run(
+    client: AsyncClient, runs: dict[str, uuid.UUID]
+) -> None:
+    published = (await client.get(f"/v1/predictions/runs/{runs['late']}")).json()["drivers"]
+    r = await client.get(f"/v1/predictions/runs/{runs['late']}/simulation")
+    assert r.status_code == 200
+    body = r.json()
+    assert (body["kind"], body["n"], body["seed"]) == ("published", 1000, 15)
+    assert body["reproduced"] is True
+    last = body["checkpoints"][-1]
+    wins = {ref: last["finishes"][i][0] / 1000 for i, ref in enumerate(body["drivers"])}
+    assert wins == {d["driver"]["ref"]: pytest.approx(d["win_prob"]) for d in published}
+    assert len(body["samples"]) == 60
+    assert r.headers["cache-control"].endswith("immutable")
+
+
+async def test_scenario_is_seeded_bounded_and_never_called_published(
+    client: AsyncClient, runs: dict[str, uuid.UUID]
+) -> None:
+    url = f"/v1/predictions/runs/{runs['late']}/scenario"
+    body = (await client.get(url, params={"n": 500, "seed": 4, "rain": 1})).json()
+    assert (body["kind"], body["n"], body["rain_probability"]) == ("scenario", 500, 1)
+    assert body["safety_car_rate"] == 0.5 and body["reproduced"] is None
+    dry = (await client.get(url, params={"n": 500, "seed": 4, "rain": 0})).json()
+    assert dry["checkpoints"] != body["checkpoints"]
+    for bad in ({"n": 10_001}, {"n": 99}, {"rain": 1.1}, {"safety_car": -1}, {"seed": -1}):
+        assert (await client.get(url, params=bad)).status_code == 422
+
+
+async def test_explanation_adds_up(client: AsyncClient, runs: dict[str, uuid.UUID]) -> None:
+    body = (await client.get(f"/v1/predictions/runs/{runs['late']}/explanation")).json()
+    assert len(body["drivers"]) == 3
+    for d in body["drivers"]:
+        assert d["team"] + d["driver"] + d["grid"] == pytest.approx(d["pace"])
+
+
+async def test_runs_from_an_older_model_are_refused(
+    client: AsyncClient, runs: dict[str, uuid.UUID], pg_url: str
+) -> None:
+    engine = make_engine(pg_url)
+    async with make_session_factory(engine)() as s:
+        run = await s.get(PredictionRun, runs["late"])
+        assert run is not None
+        old = PredictionRun(
+            race_id=run.race_id,
+            model_version="0.9.0",
+            seed=1,
+            inputs_json={**run.inputs_json, "model_version": "0.9.0"},
+            output_json=run.output_json,
+        )
+        s.add(old)
+        await s.commit()
+        old_id = old.id
+    await engine.dispose()
+    for what in ("simulation", "scenario", "explanation"):
+        r = await client.get(f"/v1/predictions/runs/{old_id}/{what}")
+        assert r.status_code == 409 and "0.9.0" in r.json()["detail"]
+        assert (await client.get(f"/v1/predictions/runs/{uuid.uuid4()}/{what}")).status_code == 404

@@ -1,4 +1,6 @@
+import pytest
 from f1_worker.settings import (
+    Config,
     WorkerSettings,
     news_task,
     notify_deliver_task,
@@ -50,3 +52,9 @@ def test_account_purge_registered_with_a_daily_safety_net() -> None:
     assert account_purge_task in WorkerSettings.functions
     job = next(j for j in WorkerSettings.cron_jobs if j.coroutine is account_purge_sweep_task)
     assert job.hour == {5} and job.minute == {15} and job.unique is True
+
+
+def test_redis_can_be_switched_off_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    for value in ("off", "OFF ", ""):
+        monkeypatch.setenv("REDIS_URL", value)
+        assert Config().redis_url == ""

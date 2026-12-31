@@ -1,0 +1,11 @@
+The files in this folder are saved answers of the F1 Insight Hub API.
+
+Race results, standings, calendar: Jolpica-F1 (https://github.com/jolpica/jolpica-f1),
+CC BY-NC-SA 4.0. Lap times, tyres, pit stops and car telemetry: OpenF1 (https://openf1.org),
+CC BY-NC-SA 4.0. Weather: Open-Meteo (https://open-meteo.com), CC BY 4.0. Predictions, circuit
+outlines and strategy models are F1 Insight Hub's own work on that data.
+
+Because of those licences this data may be shared and adapted for non-commercial use only, with
+credit and under the same terms. Changes made: selected, joined and resampled.
+
+F1 Insight Hub is unofficial and is not associated with Formula 1, the FIA or any team.

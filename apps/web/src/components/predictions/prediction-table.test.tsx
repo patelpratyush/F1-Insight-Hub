@@ -50,6 +50,18 @@ describe("PredictionTable", () => {
 describe("PredictionView", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it("says so when the prediction was worked out after the race", async () => {
+    const run = { id: "r", season: 2026, round: 5, model_version: "1.2.0", created_at: "2026-05-04T10:00:00Z", grid_source: "official", drivers: [] };
+    vi.stubGlobal("fetch", vi.fn(async (input: Request) => {
+      const found = input.url.endsWith("/predictions/2026/5");
+      return new Response(JSON.stringify(found ? run : { title: "Not Found", status: 404 }), { status: found ? 200 : 404, headers: { "Content-Type": "application/problem+json" } });
+    }));
+    const { rerender } = render(<PredictionView apiBaseUrl="http://api.test" season={2026} round={5} raceStart="2026-05-03T13:00:00Z" />);
+    expect(await screen.findByText(/Worked out after the race/)).toBeInTheDocument();
+    rerender(<PredictionView apiBaseUrl="http://api.test" season={2026} round={5} raceStart="2026-05-05T13:00:00Z" />);
+    expect(screen.queryByText(/Worked out after the race/)).not.toBeInTheDocument();
+  });
+
   it("shows the publish note, not an error, when there is no run yet", async () => {
     const problem = { type: "about:blank", title: "Not Found", status: 404, detail: "No prediction run" };
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(problem), { status: 404, headers: { "Content-Type": "application/problem+json" } })));

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@f1/ui";
+import { SavedNotice } from "@/components/saved-notice";
 import { SessionList } from "@/components/calendar-grid";
 import { FavoriteToggle } from "@/components/favorite-toggle";
 import { RaceResults } from "@/components/race-results";
@@ -44,6 +45,7 @@ export default async function RacePage({ params }: { params: Params }) {
   const weather = race.weather.at(-1);
   return (
     <section className="flex flex-col gap-6 md:gap-8">
+      <SavedNotice />
       <header className="flex flex-col gap-2">
         <p className="text-lg text-carbon-200">
           Round <span className="condensed font-bold text-carbon-50">{race.round}</span> of the {race.season} season, {raceDay(race.race_date)}

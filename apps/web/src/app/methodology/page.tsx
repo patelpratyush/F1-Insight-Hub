@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { DataTable } from "@f1/ui";
-import { getApi, PUBLIC } from "@/lib/api";
+import { getApi, PUBLIC, savedAt } from "@/lib/api";
+import { keepLastGood } from "@/lib/last-good";
+
+/** Said here too: a page built while the API is down makes no cached request to take it from, and would never refresh. */
+export const revalidate = 60;
 
 export const metadata: Metadata = { title: "Methodology" };
 
@@ -19,6 +23,7 @@ async function Backtests() {
   const { data, response } = await getApi()
     .GET("/v1/predictions/backtests", PUBLIC)
     .catch(() => ({ data: undefined, response: undefined }));
+  keepLastGood(!response || response.status >= 500 || savedAt() !== null);
   if (!data) {
     return <p className="text-carbon-500">{response?.status === 404 ? "Backtest not published yet." : "Backtest metrics are unavailable right now."}</p>;
   }
@@ -95,6 +100,19 @@ export default function MethodologyPage() {
           Randomness is seeded and the seed, inputs and model version are stored with every prediction run. Rerunning the same model
           version on the same inputs reproduces the result exactly, and runs are never edited after the fact.
         </p>
+        <p>
+          A prediction&apos;s page can play its own simulation back, because the stored seed gives the same 10,000 races again. If you
+          change the chance of rain or a safety car there, new races are run for you and kept apart from the published numbers.
+        </p>
+      </Section>
+
+      <Section id="why" title="Why this prediction?">
+        <p>
+          A driver&apos;s simulated pace is their team&apos;s rating, their own rating and their grid place added together, so those three
+          parts are shown exactly as the model used them. &quot;With an average team&quot;, &quot;with an average driver&quot; and
+          &quot;without grid places&quot; are real reruns of the same races with that one input changed. They show what the model
+          relies on. They don&apos;t prove what would happen on track.
+        </p>
       </Section>
 
       <Section id="uncertainty" title="Uncertainty">
@@ -115,6 +133,17 @@ export default function MethodologyPage() {
           run against the same simulated races, so the differences between them are fair. &quot;Fastest in NN% of simulations&quot; is the
           share of those races in which that strategy beat every other one in the set. The sporting rules are enforced: a dry race must
           use two different dry compounds, at most five stops, and every stint must be at least one lap.
+        </p>
+        <p>
+          The lap by lap view uses the same lap times without the random part. The pit loss starts at what a typical stop cost in the
+          latest race at that circuit, where enough stops were timed. Tyre life and fuel are model settings you can change, not
+          measurements. There is no traffic and no rivals in it, so a gap is between two plans, not two cars on track.
+        </p>
+        <p>
+          We checked the settings against the laps of the 2025 and 2026 races. A stop behind a safety car saved 39% in the typical race
+          (the model uses 40%), and medium tyres lost 0.042 seconds a lap (the model uses 0.045). Real races show smaller gaps
+          between compounds than the model does, because drivers look after soft tyres and lean on hard ones. So treat a close
+          result between compounds as undecided.
         </p>
       </Section>
 

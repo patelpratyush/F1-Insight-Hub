@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 KEY = 4242
 
 RECORDS: dict[str, list[dict[str, Any]]] = {
+    "drivers": [{"driver_number": 1, "name_acronym": "VER", "last_name": "V"}],
     "laps": [
         {
             "driver_number": 1,

@@ -61,6 +61,16 @@ describe("TrackMap", () => {
     expect(screen.getByText("VER")).toBeInTheDocument();
   });
 
+  it("keeps two names apart when the cars are on the same spot", () => {
+    mockReducedMotion(true);
+    const cars = (b: number) => [{ index: 1, color: "#fff", label: "VER" }, { index: b, color: "#0ff", label: "NOR" }];
+    const height = (name: string) => Number(screen.getByText(name).getAttribute("y"));
+    const { rerender } = render(<TrackMap x={x} y={y} colorBy="speed" cars={cars(1)} />);
+    expect(height("NOR") - height("VER")).toBeGreaterThan(20);
+    rerender(<TrackMap x={x} y={y} colorBy="speed" cars={cars(3)} />);
+    expect(screen.getByText("NOR")).toBeInTheDocument();
+  });
+
   it("renders an empty state for a track without points", () => {
     mockReducedMotion(false);
     render(<TrackMap x={[]} y={[]} colorBy="speed" />);
