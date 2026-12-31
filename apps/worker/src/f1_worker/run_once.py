@@ -64,6 +64,7 @@ from f1_worker.scheduling import (
     match_session_key,
     races_needing_weather,
     rounds_needing_results,
+    rounds_to_recheck,
     tick_sessions,
 )
 
@@ -150,6 +151,8 @@ def follows_races(job: str) -> Callable[[Ctx, datetime], Awaitable[str | None]]:
 
 
 async def results_due(ctx: Ctx, now: datetime) -> str | None:
+    if late := await rounds_to_recheck(ctx["session_factory"], now):
+        return f"{len(late)} round(s) to check for late changes"
     rounds = await rounds_needing_results(ctx["session_factory"], now.year)
     # A round can stay short of the fullest grid for good, so don't ask about it all year.
     recent = await last_race_end(ctx["session_factory"], now)
