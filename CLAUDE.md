@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack
 Polyglot monorepo: pnpm + Turborepo (TS, Node >= 22) and a uv workspace (Python >= 3.12).
-- `apps/web` Next.js 16 + Better Auth · `apps/api` FastAPI · `apps/worker` Arq jobs
+- `apps/web` Next.js 16 + Better Auth · `apps/api` FastAPI · `apps/worker` Arq jobs · `apps/timer` Cloudflare cron Worker that starts `scheduled-jobs`
 - `packages/core-py` pure domain logic · `packages/db-py` SQLAlchemy + Alembic migrations · `packages/contract` generated TS API client · `packages/ui` shared components
 
 ## Local setup

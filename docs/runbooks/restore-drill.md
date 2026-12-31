@@ -95,6 +95,7 @@ prints a warning. Any other restore error fails the drill.
 |---|---|---|---|---|---|---|---|---|
 | 2026-12-14 | local (seeded dev data) | `backups/2026/12/14/f1-20261214T000238Z.dump` | 117,462 B | 0.88 s | 0.05 s | 1.99 s | 0.33 s | OK |
 | 2026-12-17 | **production backup**, local scratch target | `backups/2026/12/17/f1-20261217T021500Z.dump` | 1354.6 KiB | scheduled 02:15 run | 0.76 s | 1.28 s | 1.89 s | OK |
+| 2026-12-31 | **production backup**, restore-drill workflow | `backups/2026/12/31/f1-20261231T190011Z.dump` | 5.7 MB | by hand, 9 s | | | | OK: all 46 tables, schema as in production |
 
 ### 2026-12-17 production drill details
 

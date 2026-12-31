@@ -56,7 +56,7 @@ and private pages lead to the sign-in page. Not checked: making an account and s
 
 - [ ] Make an account, sign out, sign in; try an old account
 - [x] First backup of the new database, 2026-12-31: 5.7 MB, nothing deleted
-- [ ] Restore it once: Actions > restore-drill ([runbook](../runbooks/restore-drill.md))
+- [x] Restored it in a throwaway database, 2026-12-31: all 46 tables, columns, constraints and indexes as in production ([runbook](../runbooks/restore-drill.md))
 - [ ] Decide on [starting the jobs on time](reliable-schedule.md)
 - [ ] Copy the Railway backups (`backups/2026/12/`) somewhere else before 2027-01-13. After that the daily backup removes them, as they are older than 30 days
 - [ ] R2 alert at 8 GB, and a look at Neon and R2 usage ([cost-monitoring.md](cost-monitoring.md))

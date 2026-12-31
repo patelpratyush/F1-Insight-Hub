@@ -1,0 +1,14 @@
+{
+  // A Cloudflare Worker on the free plan. Setting it up: docs/deployment/reliable-schedule.md
+  "name": "f1-jobs-timer",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // It has no address: only its own clock can start it.
+  "workers_dev": false,
+  "preview_urls": false,
+  // UTC, the same times as in scheduled-jobs.yml. Days by name: Cloudflare counts them from 1, GitHub from 0.
+  "triggers": { "crons": ["23 * * * *", "53 * * * sun,mon,fri,sat"] },
+  "vars": { "REPOSITORY": "patelpratyush/F1-Insight-Hub" },
+  // GITHUB_TOKEN is a secret and is never written here.
+  "observability": { "enabled": true }
+}
