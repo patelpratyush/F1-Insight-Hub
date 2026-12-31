@@ -225,21 +225,30 @@ async def telemetry_due(ctx: Ctx, now: datetime) -> str | None:
 
 
 async def run_telemetry(ctx: Ctx) -> int:
-    """One session at a time, stopping when the run's time is nearly up. Each takes about three
-    minutes at OpenF1's free rate and is saved on its own, so the next run picks up from there."""
-    done = 0
-    for sid in ctx.get("reprocess", []):
-        if time.monotonic() > ctx["deadline"] - 300:
-            break
+    """One session at a time, stopping when the run's time is nearly up. Each takes some minutes
+    at OpenF1's free rate and is saved on its own, so the next run picks up from there. One that
+    is cut off is lost work: none is started without time for the longest so far and some more."""
+    done, longest = 0, 200.0
+
+    async def process(sid: uuid.UUID, laps_too: bool) -> bool:
+        nonlocal done, longest
+        start = time.monotonic()
+        if start + 1.5 * longest > ctx["deadline"]:
+            return False
         await settings.telemetry_task(ctx, sid)
-        await run_laps(ctx, [sid])  # stops and tyres have the same drivers
-        done += 1
-    while "reprocess" not in ctx and time.monotonic() < ctx["deadline"] - 300:
-        ids = await sessions_needing_telemetry(ctx["session_factory"], limit=1)
-        if not ids:
+        if laps_too:
+            await run_laps(ctx, [sid])  # stops and tyres have the same drivers
+        done, longest = done + 1, max(longest, time.monotonic() - start)
+        return True
+
+    if "reprocess" in ctx:
+        for sid in ctx["reprocess"]:
+            if not await process(sid, laps_too=True):
+                break
+        return done
+    while ids := await sessions_needing_telemetry(ctx["session_factory"], limit=1):
+        if not await process(ids[0], laps_too=False):
             break
-        await settings.telemetry_task(ctx, ids[0])
-        done += 1
     return done
 
 
@@ -386,7 +395,9 @@ JOBS: tuple[Job, ...] = (
     Job("account_purge", 300, older_than("account_purge_sweep", DAILY), run_purge),
     Job("season", 3600, only_when_asked, run_season),
     Job("laps", 900, laps_due, run_laps),
-    Job("telemetry", 3600, telemetry_due, run_telemetry),  # longest last
+    Job(
+        "telemetry", 7200, telemetry_due, run_telemetry
+    ),  # longest last; the run's own limit ends it
 )
 
 

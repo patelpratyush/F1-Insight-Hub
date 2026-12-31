@@ -4,6 +4,7 @@ import asyncio
 import io
 import uuid
 from datetime import UTC, datetime, timedelta
+from itertools import batched
 from typing import Any, Protocol
 
 import pyarrow as pa
@@ -55,6 +56,11 @@ class Loader(Protocol):
     async def load(
         self, year: int, rnd: int, session_type: str, starts_at: datetime, key: int | None
     ) -> SessionData: ...
+
+
+# A race has over a thousand laps, one file and two rows each. One at a time took ten minutes.
+UPLOADS = 8  # boto3 keeps 10 connections
+ROWS_AT_ONCE = 1000  # Postgres takes 32767 values in one statement
 
 
 def to_parquet(lap: ResampledLap) -> bytes:
@@ -117,6 +123,14 @@ async def process_session_telemetry(
         laps: list[LapSummary] = await asyncio.to_thread(data.laps)
         index_rows: list[dict[str, Any]] = []
         lap_rows: list[dict[str, Any]] = []
+        gate = asyncio.Semaphore(UPLOADS)
+
+        async def save(key: str, lap: ResampledLap) -> None:
+            async with gate:
+                if not await store.aexists(key):  # immutable: write only missing keys
+                    await store.aput_bytes(key, to_parquet(lap), "application/vnd.apache.parquet")
+
+        files: list[tuple[str, ResampledLap]] = []
         for lap in laps:
             did = drivers.get(int(lap.driver_ref)) if lap.driver_ref.isdigit() else None
             if did is None:
@@ -140,8 +154,7 @@ async def process_session_telemetry(
                 continue
             resampled = resample_lap(raw, POINTS)
             key = f"telemetry/{year}/{rnd}/{rs.type}/{refs[did]}/{lap.lap_number}.{KEY_SUFFIX}"
-            if not await store.aexists(key):  # immutable: write only missing keys
-                await store.aput_bytes(key, to_parquet(resampled), "application/vnd.apache.parquet")
+            files.append((key, resampled))
             index_rows.append(
                 {
                     "driver_id": did,
@@ -152,6 +165,7 @@ async def process_session_telemetry(
                     "lap_time_ms": lap.lap_time_ms,
                 }
             )
+        await asyncio.gather(*(save(key, resampled) for key, resampled in files))
         async with session_factory() as s:
             for model, rows in ((LapRecord, lap_rows), (TelemetryIndex, index_rows)):
                 # What this session no longer has: laps withdrawn, or once credited wrongly.
@@ -160,32 +174,30 @@ async def process_session_telemetry(
                     await s.execute(
                         delete(model).where(model.race_session_id == race_session_id, gone)
                     )
-            for r in lap_rows:
-                values = {k: v for k, v in r.items() if k not in ("driver_id", "lap_number")}
-                await s.execute(
-                    insert(LapRecord)
-                    .values(
-                        id=uuid7(),
-                        race_session_id=race_session_id,
-                        source=SOURCE,
-                        ingested_at=utcnow(),
-                        **r,
+            made = {"source": SOURCE, "ingested_at": utcnow()}
+            for model, rows, extra in (
+                (LapRecord, lap_rows, made),
+                (TelemetryIndex, index_rows, {}),
+            ):
+                # A lap listed twice can't be in one statement twice: the last one counts.
+                once = {(r["driver_id"], r["lap_number"]): r for r in rows}.values()
+                for batch in batched(once, ROWS_AT_ONCE, strict=False):
+                    new = insert(model).values(
+                        [
+                            {"id": uuid7(), "race_session_id": race_session_id, **extra, **r}
+                            for r in batch
+                        ]
                     )
-                    .on_conflict_do_update(
-                        index_elements=["race_session_id", "driver_id", "lap_number"],
-                        set_=values,
+                    await s.execute(
+                        new.on_conflict_do_update(
+                            index_elements=["race_session_id", "driver_id", "lap_number"],
+                            set_={
+                                k: new.excluded[k]
+                                for k in batch[0]
+                                if k not in ("driver_id", "lap_number")
+                            },
+                        )
                     )
-                )
-            for r in index_rows:
-                values = {k: v for k, v in r.items() if k not in ("driver_id", "lap_number")}
-                await s.execute(
-                    insert(TelemetryIndex)
-                    .values(id=uuid7(), race_session_id=race_session_id, **r)
-                    .on_conflict_do_update(
-                        index_elements=["race_session_id", "driver_id", "lap_number"],
-                        set_=values,
-                    )
-                )
             await s.commit()
     except Exception as exc:
         log.error("telemetry_failed", race_session_id=str(race_session_id), error=str(exc))
