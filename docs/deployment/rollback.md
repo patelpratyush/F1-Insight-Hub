@@ -29,6 +29,7 @@ After an Instant Rollback Vercel stops putting new merges live by itself. Merge 
 |---|---|
 | Yellow "Showing saved data" line | API down, paused or asleep for long. Check `/healthz`, then Vercel > Usage |
 | `/healthz` good, `/readyz` 503 | Database asleep for good (free hours used up) or wrong address |
+| `No module named 'f1_api'`, every address 500 | The API was built without Python packages. Vercel sees `turbo.json` and runs `pnpm install` unless `apps/api/vercel.json` names the install command. Check that it does, then redeploy without the build cache |
 | 402 or "deployment paused" | A Vercel limit was reached. It comes back by itself, within 30 days |
 | Nobody can sign in | `BETTER_AUTH_SECRET` changed, or `AUTH_DATABASE_URL` is the pooled address |
 | Everyone gets 429 | `TRUSTED_PROXY_HOPS` isn't 1, or `INTERNAL_PROXY_SECRET` differs between web and API |

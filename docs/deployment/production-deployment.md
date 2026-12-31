@@ -78,7 +78,10 @@ Keep the **same** `BETTER_AUTH_SECRET`; make one new `INTERNAL_PROXY_SECRET` for
 1. Vercel > Add New > Project > the same repository. Name it, for example, `f1-insight-api`.
 2. **Root Directory: `apps/api`**. Framework: FastAPI (found by itself from `apps/api/vercel.json`). Leave "Include files outside the root
    directory" on: the API needs `packages/`.
-3. Add the API's variables (Production). Deploy.
+   Leave Install Command and Build Command alone, with their overrides **off**: `apps/api/vercel.json` sets both.
+3. Add the API's variables (Production). Deploy. The build log must say ``Running "install" command: `uv sync …` `` and end with
+   "The API starts from the installed packages." If it runs `pnpm install` instead, see [rollback.md](rollback.md#tell-tale-signs).
+   A wrong variable stops the build and is named in the log.
 4. Settings > Deployment Protection: the **production** address must be public.
 5. Open `https://<api>.vercel.app/healthz`: `{"status":"ok"}`. Then `/readyz`: `"postgres":"ok"`.
 

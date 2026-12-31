@@ -1,13 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "fastapi",
-  "regions": [
-    "iad1"
-  ],
+  "installCommand": "uv sync --frozen --no-dev --no-editable --package f1-api",
+  "buildCommand": "python scripts/check_install.py",
+  "regions": ["iad1"],
   "functions": {
     "app.py": {
       "maxDuration": 60,
-      "excludeFiles": "{tests/**,scripts/**,**/tests/**,**/*.{pyx,pxi,c,h,pyi},**/botocore/data/[!s_]*/**,**/botocore/data/s[!3]*/**}"
+      "excludeFiles": "{tests/**,scripts/**}"
     }
   }
 }

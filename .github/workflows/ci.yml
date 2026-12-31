@@ -39,6 +39,13 @@ jobs:
       - run: uv run mypy packages apps
       - run: uv run pytest --cov=f1_core --cov-fail-under=90 packages/core-py
       - run: uv run pytest apps packages/db-py
+      # vercel.json's own commands in a new environment, with none of the links `uv sync` makes above.
+      - name: The API installs and starts the way Vercel does it
+        working-directory: apps/api
+        env: { UV_PROJECT_ENVIRONMENT: /tmp/vercel-api }
+        run: |
+          eval "$(jq -er .installCommand vercel.json)"
+          PATH="/tmp/vercel-api/bin:$PATH" eval "$(jq -er .buildCommand vercel.json)"
   contract-drift:
     runs-on: ubuntu-latest
     steps:
