@@ -9,6 +9,7 @@ from f1_db.models import LapRecord, PitStop, RaceSession, Stint
 from f1_worker.jobs.entrants import drivers_by_number
 from f1_worker.jobs.session_rows import (
     SOURCE,
+    IncompleteAnswerError,
     check_complete,
     forget_wrong_drivers,
     lap_rows,
@@ -38,7 +39,10 @@ async def flush_live_session(ctx: dict[str, Any], race_session_id: uuid.UUID) ->
             drivers = await drivers_by_number(s, rs.race_id, entries)
             made: dict[str, Any] = {"source": SOURCE, "ingested_at": utcnow()}
             records = {k: await source.records(k, key) for k in ("laps", "pit", "stints")}
-            check_complete(records["laps"], records["stints"])
+            try:
+                check_complete(records["laps"], records["stints"])
+            except IncompleteAnswerError as exc:
+                raise IncompleteAnswerError(f"{rs.type} of {rs.starts_at:%Y-%m-%d}: {exc}") from exc
             laps = lap_rows(records["laps"], drivers)
             tables = (LapRecord, PitStop, Stint)
             await forget_wrong_drivers(s, rs.id, rs.race_id, laps, drivers, tables)

@@ -207,18 +207,27 @@ async def run_laps(ctx: Ctx, ids: list[uuid.UUID] | None = None) -> int:
                 rs.openf1_session_key, ends_at = match
                 rs.ends_at = ends_at or rs.ends_at
         await s.commit()
-    total = 0
-    failed: list[Exception] = []
+    total = done = 0
+    missing: list[IncompleteAnswerError] = []
     for sid in ids:
         if time.monotonic() > ctx["deadline"] - 60:
             break
         try:
             total += await flush_live_session(ctx, sid)
-        except IncompleteAnswerError as exc:  # says nothing about the other sessions
-            failed.append(exc)
-    if failed:
-        raise failed[0]
+        except IncompleteAnswerError as exc:
+            missing.append(exc)
+        else:
+            done += 1
+    note_missing(ctx, missing, done)
     return total
+
+
+def note_missing(ctx: Ctx, missing: list[IncompleteAnswerError], done: int) -> None:
+    """That OpenF1 hasn't got a session is said in the summary and doesn't fail the run. Several and
+    none that worked is something else: OpenF1 changed, or our reading of it is wrong."""
+    if len(missing) >= 3 and not done:
+        raise missing[0]
+    ctx.setdefault("notes", []).extend(str(exc) for exc in missing)
 
 
 async def telemetry_due(ctx: Ctx, now: datetime) -> str | None:
@@ -232,9 +241,11 @@ async def run_telemetry(ctx: Ctx) -> int:
     """One session at a time, stopping when the run's time is nearly up. Each takes some minutes
     at OpenF1's free rate and is saved on its own, so the next run picks up from there. One that
     is cut off is lost work: none is started without time for the longest so far and some more.
-    One that can't be processed doesn't stop the rest, but the run still ends as failed."""
+    One that can't be processed doesn't stop the rest, but the run still ends as failed, unless
+    it is OpenF1 that hasn't got the session."""
     done, longest = 0, 100.0
     failed: list[Exception] = []
+    missing: list[IncompleteAnswerError] = []
 
     async def process(sid: uuid.UUID) -> bool:
         nonlocal done, longest
@@ -243,6 +254,9 @@ async def run_telemetry(ctx: Ctx) -> int:
             return False
         try:
             await settings.telemetry_task(ctx, sid)
+        except IncompleteAnswerError as exc:
+            missing.append(exc)
+            return True
         except Exception as exc:
             failed.append(exc)
             # Trouble at OpenF1 or the storage would fail them all, and so would a mistake of ours.
@@ -262,6 +276,7 @@ async def run_telemetry(ctx: Ctx) -> int:
                 break
     if failed:
         raise failed[0]
+    note_missing(ctx, missing, done)
     return done
 
 
@@ -473,10 +488,12 @@ async def attempt(
         left = ctx["deadline"] - time.monotonic()
         if left < 5:
             return Outcome(job.name, "skipped", "no time left; the next run will do it")
+        ctx["notes"] = []
         try:
             async with asyncio.timeout(min(job.timeout_s, left)):
                 rows = await job.run(ctx)
-            return Outcome(job.name, "ok", f"{rows}", time.monotonic() - start)
+            detail = "; ".join([f"{rows}", *(f"not available: {n}" for n in ctx["notes"])])
+            return Outcome(job.name, "ok", detail, time.monotonic() - start)
         except Exception as exc:
             message = redact(f"{type(exc).__name__}: {exc}", secret).replace("\n", " ")[:200]
             log.warning("job_attempt_failed", job=job.name, attempt=n, error=message)
@@ -554,6 +571,18 @@ async def sessions_to_reprocess(
         return list(rows.scalars())
 
 
+async def raced_rounds(f: Factory, season: int, rounds: list[int]) -> list[tuple[int, int]]:
+    """For changes that came later than the job looks for them by itself."""
+    async with f() as s:
+        found = await s.scalars(
+            select(Race.round)
+            .join(Season, Season.id == Race.season_id)
+            .where(Season.year == season, Race.round.in_(rounds), Race.race_date < utcnow().date())
+            .order_by(Race.round)
+        )
+        return [(season, rnd) for rnd in found]
+
+
 def parse_rounds(raw: str) -> list[int]:
     """ "1-3,7" -> [1, 2, 3, 7]."""
     out: set[int] = set()
@@ -589,7 +618,9 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     p.add_argument("--only", default="", help="comma-separated: " + ", ".join(j.name for j in JOBS))
     p.add_argument("--max-minutes", type=float, default=25)
-    p.add_argument("--reprocess", choices=("missing", "outdated", "failed", "laps", "season"))
+    p.add_argument(
+        "--reprocess", choices=("missing", "outdated", "failed", "laps", "results", "season")
+    )
     p.add_argument("--season", type=int, default=datetime.now(UTC).year)
     p.add_argument("--rounds", default="1-30")
     p.add_argument("--dry-run", action="store_true")
@@ -618,6 +649,9 @@ async def main(argv: list[str] | None = None) -> int:
         ctx["season"] = args.season
         if args.reprocess == "season":
             args.only = {"season"}
+        elif args.reprocess == "results":
+            ctx["rounds"] = await raced_rounds(f, args.season, parse_rounds(args.rounds))
+            args.only = {"results"}
         elif args.reprocess:
             ctx["reprocess"] = await sessions_to_reprocess(
                 f, args.reprocess, args.season, parse_rounds(args.rounds)

@@ -6,6 +6,9 @@ from pydantic import BaseModel
 from f1_api.schemas.live import SectorColor
 from f1_api.schemas.standings import DriverRef
 
+# waiting: tried again within hours; missing: the source hasn't got it; failed: our mistake
+TelemetryStatusName = Literal["pending", "processing", "ready", "waiting", "missing", "failed"]
+
 
 class TelemetrySessionOut(BaseModel):
     season: int
@@ -13,7 +16,7 @@ class TelemetrySessionOut(BaseModel):
     race_name: str
     type: str
     starts_at: datetime
-    telemetry_status: str  # pending | processing | ready | failed
+    telemetry_status: TelemetryStatusName
 
 
 class LapOut(BaseModel):
@@ -34,7 +37,7 @@ class LapsOut(BaseModel):
 
 
 class ProcessingOut(BaseModel):
-    status: Literal["pending", "processing"]
+    status: Literal["pending", "processing", "waiting"]
 
 
 class ChannelsOut(BaseModel):

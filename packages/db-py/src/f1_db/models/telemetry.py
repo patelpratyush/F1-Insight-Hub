@@ -27,7 +27,11 @@ class TelemetryStatus(Base):
     race_session_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("race_sessions.id"), primary_key=True
     )
-    status: Mapped[str] = mapped_column(default="pending")  # pending processing ready failed
+    # pending, processing, ready
+    # waiting: OpenF1 can't be reached, or hasn't got it all yet; tried again after some hours
+    # missing: OpenF1 hasn't got it, seen twice; looked for once a month until it is a year old
+    # failed: ours to look into, never tried again by itself
+    status: Mapped[str] = mapped_column(default="pending")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )

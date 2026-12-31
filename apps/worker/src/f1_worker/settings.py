@@ -103,8 +103,10 @@ async def entry_list_task(ctx: dict[str, Any]) -> int:
 async def results_task(ctx: dict[str, Any]) -> int:
     year = datetime.now(UTC).year
     total = 0
-    rounds = {(year, rnd) for rnd in await rounds_needing_results(ctx["session_factory"], year)}
-    rounds.update(await rounds_to_recheck(ctx["session_factory"], datetime.now(UTC)))
+    rounds = set(ctx.get("rounds", []))  # asked for by hand
+    if "rounds" not in ctx:
+        rounds |= {(year, r) for r in await rounds_needing_results(ctx["session_factory"], year)}
+        rounds.update(await rounds_to_recheck(ctx["session_factory"], datetime.now(UTC)))
     for y, rnd in sorted(rounds):
         total += await ingest_results(ctx["session_factory"], ctx["jolpica"], y, rnd)
     return total

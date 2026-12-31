@@ -1822,7 +1822,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "processing";
+            status: "pending" | "processing" | "waiting";
         };
         /** PushKeys */
         PushKeys: {
@@ -2223,8 +2223,11 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
-            /** Telemetry Status */
-            telemetry_status: string;
+            /**
+             * Telemetry Status
+             * @enum {string}
+             */
+            telemetry_status: "pending" | "processing" | "ready" | "waiting" | "missing" | "failed";
             /** Type */
             type: string;
         };

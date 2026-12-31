@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from f1_worker.jobs.entrants import drivers_by_number
 from f1_worker.jobs.session_rows import (
+    NO_LAPS,
     SOURCE,
     IncompleteAnswerError,
     check_complete,
@@ -120,6 +121,7 @@ async def process_session_telemetry(
         # Reprocessing a session people can already read: it stays readable, whatever happens.
         known = await s.get(TelemetryStatus, race_session_id)
         ready = known is not None and known.status == "ready"
+        before = (known.status, known.error, known.updated_at) if known else (None, None, utcnow())
     began, spent = time.monotonic(), dict.fromkeys(("cutting", "storing", "database"), 0.0)
     if not ready:
         await _set_status(session_factory, race_session_id, "processing")
@@ -132,6 +134,8 @@ async def process_session_telemetry(
         if not drivers:
             raise UnsupportedSessionError("No entry list, so its laps can't be credited")
         check_complete(data.records["laps"], data.records["stints"])
+        if not data.laps():
+            raise IncompleteAnswerError(NO_LAPS)
         laps: dict[str, list[tuple[uuid.UUID, LapSummary]]] = {}
         for lap in {(x.driver_ref, x.lap_number): x for x in data.laps()}.values():
             did = drivers.get(int(lap.driver_ref)) if lap.driver_ref.isdigit() else None
@@ -242,14 +246,20 @@ async def process_session_telemetry(
         spent["database"] = time.monotonic() - start
     except Exception as exc:
         log.error("telemetry_failed", race_session_id=str(race_session_id), error=str(exc))
-        # Trouble that passes leaves it marked as processing: due again after ABANDONED_AFTER.
-        # OpenF1 completes a session within days, so an older one stays incomplete.
-        recent = rs.starts_at > utcnow() - timedelta(days=7)
-        passing = isinstance(exc, (httpx.TransportError, httpx.HTTPStatusError)) or (
-            recent and isinstance(exc, IncompleteAnswerError)
-        )
-        if not ready and not passing:
-            await _set_status(session_factory, race_session_id, "failed", str(exc)[:500])
+        error = str(exc)[:500]
+        status = "failed"
+        if isinstance(exc, (httpx.TransportError, httpx.HTTPStatusError)):
+            status = "waiting"
+        elif isinstance(exc, IncompleteAnswerError):
+            # OpenF1 completes a session within days. After that the same answer twice, hours
+            # apart, means that it hasn't got it. Once could be an accident.
+            old = rs.starts_at < utcnow() - COMPLETE_AFTER
+            again = before[1] == error and before[2] < utcnow() - ABANDONED_AFTER
+            status = "missing" if old and (again or before[0] == "missing") else "waiting"
+        if not ready:
+            await _set_status(session_factory, race_session_id, status, error)
+        if isinstance(exc, IncompleteAnswerError):
+            raise IncompleteAnswerError(f"{year}/{rnd}/{rs.type}: {error}") from exc
         raise
     await _set_status(session_factory, race_session_id, "ready")
     log.info(
@@ -269,14 +279,19 @@ async def process_session_telemetry(
 
 # Longer than any run may take (120 minutes in scheduled-jobs.yml).
 ABANDONED_AFTER = timedelta(hours=3)
+COMPLETE_AFTER = timedelta(days=7)
+# What OpenF1 hasn't got it may still add: a dozen looks, five requests each, and then no more.
+LOOK_AGAIN_EVERY = timedelta(days=30)
+LOOK_AGAIN_UNTIL = timedelta(days=365)
 
 
 async def sessions_needing_telemetry(
     session_factory: async_sessionmaker[AsyncSession], limit: int = 3
 ) -> list[uuid.UUID]:
     """Finished sessions (R, Q, SPRINT, SQ, 2023+) never processed, newest first. After them those
-    whose processing was cut off, by a killed run for example: longest ago first, so that one that
-    ends every run it is in can't keep the others waiting.
+    whose processing was cut off, by a killed run for example, or has to wait for OpenF1: longest
+    ago first, so that one that ends every run it is in can't keep the others waiting. Those that
+    OpenF1 hasn't got are looked for once a month until a year after the session.
 
     Failed sessions are skipped: a permanent failure would otherwise hold a nightly slot forever.
     Retry them with `python -m f1_worker.run_once --reprocess failed`.
@@ -291,8 +306,13 @@ async def sessions_needing_telemetry(
                     RaceSession.type.in_(TELEMETRY_TYPES),
                     TelemetryStatus.status.is_(None)
                     | (
-                        (TelemetryStatus.status == "processing")
+                        TelemetryStatus.status.in_(("processing", "waiting"))
                         & (TelemetryStatus.updated_at < utcnow() - ABANDONED_AFTER)
+                    )
+                    | (
+                        (TelemetryStatus.status == "missing")
+                        & (TelemetryStatus.updated_at < utcnow() - LOOK_AGAIN_EVERY)
+                        & (RaceSession.starts_at > utcnow() - LOOK_AGAIN_UNTIL)
                     ),
                     RaceSession.starts_at >= datetime(FIRST_TELEMETRY_YEAR, 1, 1, tzinfo=UTC),
                 )

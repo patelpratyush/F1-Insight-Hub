@@ -25,6 +25,7 @@ from f1_api.services.telemetry import TELEMETRY_TYPES, TelemetryService, parse_l
 
 router = APIRouter(prefix="/v1/telemetry", tags=["telemetry"])
 RETRY_AFTER = "15"
+HOURS_LATER = "10800"
 
 Season = Annotated[int, Path(ge=2018, le=2100)]
 Round = Annotated[int, Path(ge=1, le=40)]
@@ -45,7 +46,8 @@ async def _render_compare(
 
 
 def _processing(status: str) -> JSONResponse:
-    return JSONResponse({"status": status}, status_code=202, headers={"Retry-After": RETRY_AFTER})
+    after = HOURS_LATER if status == "waiting" else RETRY_AFTER
+    return JSONResponse({"status": status}, status_code=202, headers={"Retry-After": after})
 
 
 @router.get(
