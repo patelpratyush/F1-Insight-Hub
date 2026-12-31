@@ -55,6 +55,7 @@ Actions > scheduled-jobs > Run workflow, or from your computer with `DATABASE_UR
 | Certain jobs, due or not | Jobs: `standings,results` | `--only standings,results` |
 | A whole past season: calendar, results, standings, predictions | `season`, 2025 | `--reprocess season --season 2025` |
 | Its laps, tyres and stops | `laps`, 2025 | `--reprocess laps --season 2025` |
+| Lap traces of certain rounds first | `missing`, 2026, rounds `6,23` | `--reprocess missing --season 2026 --rounds 6,23` |
 | Sessions that failed | `failed`, 2026 | `--reprocess failed --season 2026` |
 | Files from older code | `outdated`, 2025 | `--reprocess outdated --season 2025` |
 

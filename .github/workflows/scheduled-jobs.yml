@@ -15,9 +15,9 @@ on:
         description: "Jobs to run, due or not, e.g. standings,results (empty: whatever is due)"
         default: ""
       reprocess:
-        description: "Fetch again: telemetry (outdated, failed), only laps, stops and tyres, or a whole past season's results"
+        description: "Fetch: telemetry (missing, outdated, failed), only laps, stops and tyres, or a whole past season's results"
         type: choice
-        options: ["no", "outdated", "failed", "laps", "season"]
+        options: ["no", "missing", "outdated", "failed", "laps", "season"]
         default: "no"
       season:
         description: "Season to reprocess"
