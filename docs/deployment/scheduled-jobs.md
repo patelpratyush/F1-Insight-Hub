@@ -23,6 +23,7 @@ To stop: delete the variable. Nothing else needs changing.
 | Also at :53, Friday to Monday | Race weekends |
 
 GitHub starts many of them hours late or not at all: 2 of about 15 in the first night. So nothing depends on a certain start.
+A timer at Cloudflare can start them on time, once you set it up: [reliable-schedule.md](reliable-schedule.md).
 
 ## What it does
 
