@@ -1,3 +1,4 @@
+import asyncio
 import time
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -96,6 +97,14 @@ async def test_a_second_run_waits_and_a_dead_ones_lease_runs_out(session_factory
     assert await run_once.take_lease(session_factory, 25) is not None
     async with session_factory() as s:
         assert (await s.get_one(IngestionRun, again)).error == "stopped before it finished"
+
+
+async def test_of_runs_that_start_at_the_same_moment_one_works(session_factory: Factory) -> None:
+    """GitHub's schedule, the timer and a hand on another computer: the database decides."""
+    for _ in range(5):
+        leases = await asyncio.gather(*(run_once.take_lease(session_factory, 25) for _ in range(8)))
+        [only] = [lease for lease in leases if lease is not None]
+        await run_once.end_lease(session_factory, only, [])
 
 
 async def test_standings_are_asked_for_often_only_after_a_race(
