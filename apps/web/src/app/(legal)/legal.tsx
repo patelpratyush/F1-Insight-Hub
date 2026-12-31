@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-// TODO(launch): replace with a real, monitored address before launch (docs/launch-checklist.md).
-export const CONTACT_EMAIL = "privacy@your-domain.example";
-export const LAST_UPDATED = "2026-12-13";
+export const CONTACT_EMAIL = "patelpratyush28@gmail.com";
+export const REPOSITORY = "https://github.com/patelpratyush/F1-Insight-Hub";
+export const LAST_UPDATED = "2026-12-30";
 
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
