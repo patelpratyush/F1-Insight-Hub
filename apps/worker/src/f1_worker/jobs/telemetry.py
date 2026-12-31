@@ -3,7 +3,7 @@
 import asyncio
 import io
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import pyarrow as pa
@@ -196,10 +196,16 @@ async def process_session_telemetry(
     return len(index_rows)
 
 
+# Longer than any run may take (120 minutes in scheduled-jobs.yml).
+ABANDONED_AFTER = timedelta(hours=3)
+
+
 async def sessions_needing_telemetry(
     session_factory: async_sessionmaker[AsyncSession], limit: int = 3
 ) -> list[uuid.UUID]:
-    """Most recent finished sessions (R, Q, SPRINT, SQ, 2023+) never processed.
+    """Finished sessions (R, Q, SPRINT, SQ, 2023+) never processed, newest first. After them those
+    whose processing was cut off, by a killed run for example: longest ago first, so that one that
+    ends every run it is in can't keep the others waiting.
 
     Failed sessions are skipped: a permanent failure would otherwise hold a nightly slot forever.
     Retry them with `python -m f1_worker.run_once --reprocess failed`.
@@ -212,10 +218,16 @@ async def sessions_needing_telemetry(
                 .where(
                     RaceSession.status == "finished",
                     RaceSession.type.in_(TELEMETRY_TYPES),
-                    TelemetryStatus.status.is_(None),
+                    TelemetryStatus.status.is_(None)
+                    | (
+                        (TelemetryStatus.status == "processing")
+                        & (TelemetryStatus.updated_at < utcnow() - ABANDONED_AFTER)
+                    ),
                     RaceSession.starts_at >= datetime(FIRST_TELEMETRY_YEAR, 1, 1, tzinfo=UTC),
                 )
-                .order_by(RaceSession.starts_at.desc())
+                .order_by(
+                    TelemetryStatus.updated_at.asc().nulls_first(), RaceSession.starts_at.desc()
+                )
                 .limit(limit)
             )
         ).scalars()

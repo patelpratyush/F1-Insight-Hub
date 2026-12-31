@@ -41,7 +41,7 @@ GitHub may start a run late or skip one when busy. The odd minutes make that rar
 | notifications | If email or push is set up | Resend, web push |
 | account_purge | Daily, clears leftovers of deleted accounts | Database |
 | laps | A recent session without tyre stints | OpenF1 |
-| telemetry | The three newest sessions without lap traces, about 3 min each | OpenF1 to R2 |
+| telemetry | Sessions without lap traces, newest first, then ones cut off over 3 hours ago, about 3 min each | OpenF1 to R2 |
 
 They follow **the current year**. A past season has to be asked for (below). An empty bucket fills itself, three sessions a run.
 
