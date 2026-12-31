@@ -1,3 +1,4 @@
+import asyncio
 import importlib.util
 import io
 import uuid
@@ -275,6 +276,30 @@ async def test_sessions_needing_telemetry(
         race_session_id,
     )
     assert await sessions_needing_telemetry(session_factory, limit=3) == []
+
+
+async def test_files_are_written_side_by_side_and_a_lap_listed_twice_counts_once(
+    session_factory: async_sessionmaker[AsyncSession], race_session_id: uuid.UUID
+) -> None:
+    class SlowStore(MemoryStore):
+        busy = most = 0
+
+        async def aput_bytes(self, key: str, data: bytes, content_type: str) -> None:
+            self.busy += 1
+            self.most = max(self.most, self.busy)
+            await asyncio.sleep(0.01)
+            self.busy -= 1
+            await super().aput_bytes(key, data, content_type)
+
+    laps = [lap(n) for n in range(1, 31)]
+    data = FakeSessionData([*laps, lap(30, s1_ms=1)], {("1", n): make_raw() for n in range(1, 31)})
+    store = SlowStore()
+    await process_session_telemetry(session_factory, store, FakeLoader(data), race_session_id)
+    assert len(store.objects) == 30 and 1 < store.most <= 8
+    async with session_factory() as s:
+        rows = (await s.execute(select(LapRecord.lap_number, LapRecord.s1_ms))).all()
+        files = await s.scalar(select(func.count()).select_from(TelemetryIndex))
+    assert len(rows) == files == 30 and {n: ms for n, ms in rows}[30] == 1
 
 
 async def test_a_session_whose_processing_was_cut_off_is_picked_up_again(

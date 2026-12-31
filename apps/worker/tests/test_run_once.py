@@ -364,3 +364,25 @@ def test_arguments() -> None:
     assert run_once.parse_rounds("1-3,7") == [1, 2, 3, 7]
     with pytest.raises(SystemExit):
         run_once._arguments(["--only", "nonsense"])
+
+
+async def test_no_session_is_started_that_the_run_cant_finish(
+    monkeypatch: pytest.MonkeyPatch, ctx: dict[str, Any]
+) -> None:
+    clock = [1000.0]
+    done: list[int] = []
+
+    async def needing(*_a: object, **_kw: object) -> list[int]:
+        return [len(done)]
+
+    async def takes_ten_minutes(_ctx: object, sid: int) -> None:
+        clock[0] += 600
+        done.append(sid)
+
+    monkeypatch.setattr("f1_worker.run_once.time.monotonic", lambda: clock[0])
+    monkeypatch.setattr(run_once, "sessions_needing_telemetry", needing)
+    monkeypatch.setattr("f1_worker.settings.telemetry_task", takes_ten_minutes)
+    ctx |= {"deadline": 1000.0 + 26 * 60}
+    # After two there are 6 minutes left, and they take 10.
+    assert await run_once.run_telemetry(ctx) == 2
+    assert clock[0] <= ctx["deadline"]
