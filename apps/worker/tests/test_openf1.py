@@ -1,3 +1,4 @@
+import time
 from datetime import UTC, datetime
 
 import httpx
@@ -146,3 +147,43 @@ async def test_all_endpoints_failing_raises_unavailable() -> None:
     respx.get(url__startswith=BASE).mock(side_effect=httpx.ConnectError("down"))
     with pytest.raises(OpenF1Unavailable):
         await OpenF1Client().events_since(9158, None)
+
+
+@respx.mock
+async def test_a_sessions_lists_keep_to_three_requests_a_second() -> None:
+    """The stand-in refuses a fourth request within a second, as OpenF1 does."""
+    asked: list[float] = []
+
+    def limited(_request: httpx.Request) -> httpx.Response:
+        asked.append(time.monotonic())
+        if sum(asked[-1] - t < 1 for t in asked) > 3:
+            return httpx.Response(429, headers={"retry-after": "1"})
+        return httpx.Response(200, json=[{"driver_number": 1}])
+
+    respx.get(url__startswith=BASE).mock(side_effect=limited)
+    client = OpenF1Client()
+    for _session in range(2):
+        for endpoint in ("drivers", "laps", "pit", "stints"):
+            assert await client.records(endpoint, 9158) == [{"driver_number": 1}]
+    assert len(asked) == 8  # none was refused
+
+
+@respx.mock
+async def test_waits_as_long_as_openf1_asks_for() -> None:
+    respx.get(url__startswith=BASE).mock(
+        side_effect=[
+            httpx.Response(429, headers={"retry-after": "0.5"}),
+            httpx.Response(200, json=[{"lap_number": 1}]),
+        ]
+    )
+    start = time.monotonic()
+    assert await OpenF1Client().records("laps", 9158) == [{"lap_number": 1}]
+    assert time.monotonic() - start >= 0.5
+
+
+@respx.mock
+async def test_other_refusals_arent_repeated() -> None:
+    route = respx.get(url__startswith=BASE).mock(return_value=httpx.Response(500))
+    with pytest.raises(httpx.HTTPStatusError):
+        await OpenF1Client().sessions(2025)
+    assert route.call_count == 1
