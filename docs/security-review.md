@@ -27,6 +27,9 @@ and the fix or evidence. "Open" items need a decision or a later phase.
 | 19 | API as serverless functions | Accepted | Without Redis, rate limits count per process, so they are looser by the number of processes. Set `TRUSTED_PROXY_HOPS=1`: [Vercel overwrites `X-Forwarded-For`](https://vercel.com/docs/headers/request-headers). Going over the free amount pauses the project; it can't cost money. Set `REDIS_URL` for exact limits. |
 | 20 | Jobs in GitHub Actions | Pass | Read-only repository token, no credentials kept after checkout, secrets in an environment limited to `main`, inputs passed as environment variables and never pasted into the script. Logs are public: the runner prints names and counts, and removes passwords from errors. Off until switched on. |
 | 21 | Dependencies, 2026-12-30 | Pass | `pnpm audit`: none, after raising `cross-spawn`. `pip-audit`: one report for `bleach` about an option this code doesn't use. |
+| 22 | Dependencies, 2026-12-31 | Pass | `pnpm audit --prod`: none. With developer tools: 29 reports, 2 critical, all in tools that aren't deployed (`@better-auth/cli` 1.4, Storybook 8, ESLint). The site runs `better-auth` 1.7.30, which has none of them. `pip-audit`: the same one for `bleach` |
+| 23 | Production, checked from outside, 2026-12-31 | Pass | Sign-in refuses the fourth wrong password within 10 s from one address, foreign origins, and forged tokens. HTTPS only. The headers of item 8 are there. Private routes answer 401 |
+| 24 | Restore drill in a public log | Pass | Fixed phrases only, no rows, counts or error texts; production is asked in read-only transactions. Actions next to production secrets are pinned to a commit |
 
 GDPR export and deletion shipped in PR #17 (web page `/settings/account`); deletion needs a
 fresh password check and a dedicated 5-minute token.
