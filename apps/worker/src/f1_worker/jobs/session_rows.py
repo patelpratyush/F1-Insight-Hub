@@ -5,15 +5,20 @@ from collections.abc import Mapping, Sequence
 from itertools import batched
 from typing import Any
 
+import structlog
 from f1_core.ids import uuid7
-from sqlalchemy import delete, tuple_
+from f1_db.models import LapRecord, SessionResult
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 SOURCE = "openf1"
+UNKNOWN = "UNKNOWN"  # a stint whose tyre OpenF1 doesn't name
 ROWS_AT_ONCE = 1000  # Postgres takes 32767 values in one statement
 Drivers = Mapping[int, uuid.UUID]
 Rows = list[dict[str, Any]]
+
+log = structlog.get_logger()
 
 
 def ms(seconds: Any) -> int | None:
@@ -60,7 +65,7 @@ def stint_rows(records: Rows, drivers: Drivers) -> Rows:
         {
             "driver_id": did,
             "stint_number": r["stint_number"],
-            "compound": r.get("compound") or "UNKNOWN",
+            "compound": r.get("compound") or UNKNOWN,
             "lap_start": r["lap_start"],
             "lap_end": r.get("lap_end"),
         }
@@ -68,7 +73,74 @@ def stint_rows(records: Rows, drivers: Drivers) -> Rows:
     ]
 
 
-async def replace_rows(
+class IncompleteAnswerError(Exception):
+    """OpenF1's lists of one session contradict each other, so at least one is cut short."""
+
+
+def check_complete(laps: Rows, stints: Rows) -> None:
+    """The tyre list says which laps each driver did. Both lists come from separate requests and
+    agree to the lap, so a difference means that something is missing."""
+    ends: list[dict[int, int]] = [{}, {}]
+    for end, records, key in zip(ends, (laps, stints), ("lap_number", "lap_end"), strict=True):
+        for r in records:
+            if (n := r.get("driver_number")) is not None:
+                end[n] = max(end.get(n, 0), r.get(key) or 0)
+    done, on_tyres = ends
+    if not on_tyres:  # published later than the laps
+        return
+    short = sorted(
+        n
+        for n in {*done, *on_tyres}
+        if max(done.get(n, 0), on_tyres.get(n, 0)) > 2
+        and (n not in done or n not in on_tyres or on_tyres[n] - done[n] > 2)
+    )
+    if short:
+        raise IncompleteAnswerError(f"OpenF1's laps and tyres don't agree for cars {short}")
+
+
+async def forget_wrong_drivers(
+    s: AsyncSession,
+    race_session_id: uuid.UUID,
+    race_id: uuid.UUID,
+    laps: Rows,
+    drivers: Drivers,
+    models: Sequence[Any],
+) -> None:
+    """Removes what this session holds under a driver who wasn't in that car. That takes proof: the
+    driver has no result in this race and isn't on the entry list, or most of their laps, equal to
+    the millisecond, turn out to be someone else's. A driver or lap that OpenF1 merely doesn't
+    mention stays: an answer can be incomplete."""
+    times = ("lap_number", "lap_time_ms", "s1_ms", "s2_ms", "s3_ms")
+    now: dict[tuple[Any, ...], set[uuid.UUID]] = {}
+    for r in laps:
+        now.setdefault(tuple(r[k] for k in times), set()).add(r["driver_id"])
+    held: dict[uuid.UUID, list[tuple[Any, ...]]] = {}
+    columns = [getattr(LapRecord, k) for k in times]
+    known = select(LapRecord.driver_id, *columns).where(
+        LapRecord.race_session_id == race_session_id
+    )
+    for did, *lap in (await s.execute(known)).all():
+        held.setdefault(did, []).append(tuple(lap))
+    results = select(SessionResult.driver_id).where(SessionResult.race_id == race_id)
+    racing = set(await s.scalars(results))
+    wrong = set()
+    for did, own in held.items():
+        timed = [lap for lap in own if lap[1] is not None]
+        others = sum(did not in who for lap in timed if (who := now.get(lap)))
+        absent = bool(racing) and did not in racing and did not in drivers.values()
+        if absent or others >= max(2, len(timed) / 2):
+            wrong.add(did)
+    if wrong:
+        log.warning("wrong_drivers_removed", session=str(race_session_id), drivers=len(wrong))
+        for model in models:
+            await s.execute(
+                delete(model).where(
+                    model.race_session_id == race_session_id, model.driver_id.in_(wrong)
+                )
+            )
+
+
+async def put_rows(
     s: AsyncSession,
     model: Any,
     race_session_id: uuid.UUID,
@@ -76,20 +148,22 @@ async def replace_rows(
     number: str = "lap_number",
     **extra: Any,
 ) -> int:
-    """Makes these the session's rows, one for each driver and number, and returns how many. Those
-    it no longer has go: withdrawn laps, or laps once credited to the wrong driver. Without rows it
-    does nothing, so an outage never empties a session."""
+    """Adds these rows, one for each driver and number, or updates the ones there are, and returns
+    how many. Removes nothing, and a value that is missing now doesn't replace a known one."""
     # The same one listed twice can't be in one statement twice: the last one counts.
     once = {(r["driver_id"], r[number]): r for r in rows}
-    if not once:
-        return 0
-    gone = tuple_(model.driver_id, getattr(model, number)).not_in(once.keys())
-    await s.execute(delete(model).where(model.race_session_id == race_session_id, gone))
     for batch in batched(once.values(), ROWS_AT_ONCE, strict=False):
         new = insert(model).values(
             [{"id": uuid7(), "race_session_id": race_session_id, **extra, **r} for r in batch]
         )
-        changed = {k: new.excluded[k] for k in batch[0] if k not in ("driver_id", number)}
+        changed = {
+            k: func.coalesce(
+                func.nullif(new.excluded[k], UNKNOWN) if k == "compound" else new.excluded[k],
+                getattr(model, k),
+            )
+            for k in batch[0]
+            if k not in ("driver_id", number)
+        }
         await s.execute(
             new.on_conflict_do_update(
                 index_elements=["race_session_id", "driver_id", number], set_=changed

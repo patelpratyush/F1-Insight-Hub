@@ -307,6 +307,9 @@ class OpenF1TelemetryLoader:
             rest = f"session_key={key}&date>={at(first)}&date<={at(last)}"
             car = await self._samples("car_data", numbers, rest)
             pos = await self._samples("location", numbers, rest)
+            for kind, samples in (("car_data", car), ("location", pos)):
+                for n in set(numbers) - {r["driver_number"] for r in samples}:
+                    samples += await self._samples(kind, [n], rest)  # left out by mistake?
             return await asyncio.to_thread(_by_driver, car, pos, numbers)
 
         return OpenF1Session(laps, windows, records, download, self.traffic)

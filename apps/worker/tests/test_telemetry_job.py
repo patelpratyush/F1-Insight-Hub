@@ -9,6 +9,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import httpx
 import numpy as np
 import pyarrow.parquet as pq
 import pytest
@@ -28,6 +29,7 @@ from f1_db.models import (
     TelemetryIndex,
     TelemetryStatus,
 )
+from f1_worker.jobs.session_rows import IncompleteAnswerError, check_complete
 from f1_worker.jobs.telemetry import (
     COLUMNS,
     process_session_telemetry,
@@ -77,7 +79,7 @@ class FakeSessionData:
     def __init__(self, laps: list[LapSummary], telemetry: dict[tuple[str, int], RawLap]) -> None:
         self._laps, self._tel = laps, telemetry
         self.traffic = Traffic()
-        self.records: dict[str, list[dict[str, Any]]] = {"pit": [], "stints": []}
+        self.records: dict[str, list[dict[str, Any]]] = {"laps": [], "pit": [], "stints": []}
 
     async def drivers(self) -> AsyncIterator[set[str]]:
         for driver in sorted({lap.driver_ref for lap in self._laps}):
@@ -294,6 +296,7 @@ async def test_stops_and_tyres_are_kept_and_an_unusable_lap_costs_only_itself(
     parked = replace(make_raw(), speed_kph=np.zeros(900))
     data = FakeSessionData([lap(1), lap(4)], {("1", 1): make_raw(), ("1", 4): parked})
     data.records = {
+        "laps": [{"driver_number": 1, "lap_number": 4}],
         "pit": [{"driver_number": 1, "lap_number": 4, "pit_duration": 22.5}],
         "stints": [
             {"driver_number": 1, "stint_number": 1, "compound": "SOFT", "lap_start": 1},
@@ -486,3 +489,203 @@ async def test_a_reprocessed_session_loses_laps_credited_to_the_wrong_driver(
     await process_session_telemetry(session_factory, store, FakeLoader(data), race_session_id)
     assert await credited() == {"norris"}  # but Norris drove it that day
     assert {k.split("/")[4] for k in store.objects} == {"norris"}
+
+
+# OpenF1 can answer with a part of a session. Nothing that was known may be lost to that, and a
+# session may not pass for ready with only a part of it.
+
+CARS = {1: "VER", 4: "NOR"}
+
+
+def answer(laps: dict[int, int], **over: Any) -> FakeSessionData:
+    """What OpenF1 has when each car did so many laps, stopped on its second and named its tyre."""
+    listed: list[LapSummary] = [
+        lap(n, driver_ref=str(car), lap_time_ms=90_000 + 100 * car + n)
+        for car, count in laps.items()
+        for n in range(1, count + 1)
+    ]
+    data = FakeSessionData(
+        listed, {(str(c), n): make_raw() for c, count in laps.items() for n in range(1, count + 1)}
+    )
+    data.entries = lambda: [  # type: ignore[method-assign]
+        {"driver_number": c, "name_acronym": code} for c, code in CARS.items()
+    ]
+    records: dict[str, Any] = {
+        "laps": [{"driver_number": int(x.driver_ref), "lap_number": x.lap_number} for x in listed],
+        "pit": [{"driver_number": c, "lap_number": 2, "pit_duration": 22.0} for c in laps],
+        "stints": [
+            {
+                "driver_number": c,
+                "stint_number": 1,
+                "compound": "SOFT",
+                "lap_start": 1,
+                "lap_end": count,
+            }
+            for c, count in laps.items()
+        ],
+    }
+    data.records = records | over
+    return data
+
+
+@pytest.fixture
+async def two_cars(session_factory: async_sessionmaker[AsyncSession]) -> uuid.UUID:
+    async with session_factory() as s, s.begin():
+        await s.execute(text("truncate seasons, drivers, teams cascade"))
+        season = Season(year=2025)
+        s.add(season)
+        s.add_all(
+            Driver(ref=code.lower(), code=code, given_name="A", family_name=code, number=n)
+            for n, code in CARS.items()
+        )
+        await s.flush()
+        race = Race(
+            season_id=season.id, round=1, name="GP", circuit_name="C", race_date=date(2025, 3, 5)
+        )
+        s.add(race)
+        await s.flush()
+        rs = RaceSession(
+            race_id=race.id,
+            type="R",
+            status="finished",
+            starts_at=datetime(2025, 3, 5, 14, tzinfo=UTC),
+        )
+        s.add(rs)
+        await s.flush()
+        return rs.id
+
+
+async def held(f: async_sessionmaker[AsyncSession]) -> dict[str, Any]:
+    async with f() as s:
+        out: dict[str, Any] = {
+            m.__name__: await s.scalar(select(func.count()).select_from(m))
+            for m in (LapRecord, TelemetryIndex, PitStop, Stint)
+        }
+        out["times"] = set((await s.scalars(select(LapRecord.lap_time_ms))).all())
+        out["tyres"] = set((await s.scalars(select(Stint.compound))).all())
+        out["status"] = await s.scalar(select(TelemetryStatus.status))
+    return out
+
+
+@pytest.mark.parametrize(
+    ("laps", "tyres", "fits"),
+    [
+        ({1: 57, 4: 57}, {1: 57, 4: 57}, True),
+        ({1: 57, 4: 57}, {1: 56, 4: 58}, True),  # off by one happens
+        ({1: 57, 4: 57}, {}, True),  # tyres are published later
+        ({1: 57, 4: 1}, {1: 57}, True),  # out on the first lap
+        ({1: 57}, {1: 57, 4: 57}, False),  # a driver is missing from the laps
+        ({1: 57, 4: 57}, {1: 57}, False),  # or from the tyres
+        ({1: 40, 4: 40}, {1: 57, 4: 57}, False),  # the end is cut off
+        ({}, {1: 57}, False),
+    ],
+)
+def test_laps_and_tyres_have_to_agree(
+    laps: dict[int, int], tyres: dict[int, int], fits: bool
+) -> None:
+    lists = (
+        [
+            {"driver_number": c, "lap_number": n}
+            for c, count in laps.items()
+            for n in range(1, count + 1)
+        ],
+        [{"driver_number": c, "lap_end": end} for c, end in tyres.items()],
+    )
+    if fits:
+        check_complete(*lists)
+    else:
+        with pytest.raises(IncompleteAnswerError):
+            check_complete(*lists)
+
+
+async def test_a_smaller_answer_removes_nothing(
+    session_factory: async_sessionmaker[AsyncSession], two_cars: uuid.UUID
+) -> None:
+    store = MemoryStore()
+    await process_session_telemetry(
+        session_factory, store, FakeLoader(answer({1: 6, 4: 6})), two_cars
+    )
+    full = await held(session_factory)
+    assert full["LapRecord"] == full["TelemetryIndex"] == 12 and full["PitStop"] == 2
+
+    # Consistent in itself, but one driver and two laps short, with a time and a tyre unnamed.
+    part = answer({1: 4})
+    part._laps[0] = lap(1, driver_ref="1", lap_time_ms=None)
+    part.records["stints"][0]["compound"] = None
+    part.records["pit"] = []
+    await process_session_telemetry(session_factory, store, FakeLoader(part), two_cars)
+    assert await held(session_factory) == full
+
+
+async def test_a_contradictory_answer_changes_nothing(
+    session_factory: async_sessionmaker[AsyncSession], two_cars: uuid.UUID
+) -> None:
+    cut = answer({1: 3, 4: 3}, stints=answer({1: 6, 4: 6}).records["stints"])
+    with pytest.raises(IncompleteAnswerError):
+        await process_session_telemetry(session_factory, MemoryStore(), FakeLoader(cut), two_cars)
+    nothing = await held(session_factory)
+    assert nothing["LapRecord"] == 0 and nothing["status"] == "failed"
+
+    store = MemoryStore()
+    await process_session_telemetry(
+        session_factory, store, FakeLoader(answer({1: 6, 4: 6})), two_cars
+    )
+    full = await held(session_factory)
+    with pytest.raises(IncompleteAnswerError):
+        await process_session_telemetry(session_factory, store, FakeLoader(cut), two_cars)
+    assert await held(session_factory) == full and full["status"] == "ready"
+
+
+async def test_a_session_without_most_of_its_car_data_isnt_ready(
+    session_factory: async_sessionmaker[AsyncSession], two_cars: uuid.UUID
+) -> None:
+    data = answer({1: 6, 4: 6})
+    data._tel = {k: v for k, v in data._tel.items() if k[0] == "1" and k[1] < 6}
+    with pytest.raises(IncompleteAnswerError, match="7 of its laps"):
+        await process_session_telemetry(session_factory, MemoryStore(), FakeLoader(data), two_cars)
+    now = await held(session_factory)
+    assert now["status"] == "failed" and now["TelemetryIndex"] == 0
+
+
+@pytest.mark.parametrize("cut_off", [False, True])
+async def test_an_interrupted_upload_is_taken_up_again(
+    session_factory: async_sessionmaker[AsyncSession], two_cars: uuid.UUID, cut_off: bool
+) -> None:
+    class Interrupted(MemoryStore):
+        async def aput_bytes(self, key: str, data: bytes, content_type: str) -> None:
+            if len(self.objects) == 5:
+                if cut_off:
+                    await asyncio.sleep(60)  # until the run's time is up
+                raise httpx.ConnectError("R2 is away")
+            await super().aput_bytes(key, data, content_type)
+
+    broken = Interrupted()
+    loader = FakeLoader(answer({1: 6, 4: 6}))
+    with pytest.raises(TimeoutError if cut_off else httpx.ConnectError):
+        async with asyncio.timeout(1.5 if cut_off else 30):
+            await process_session_telemetry(session_factory, broken, loader, two_cars)
+    now = await held(session_factory)
+    assert len(broken.objects) == 5
+    # Not ready, nothing listed, and due again by itself.
+    assert (now["status"], now["LapRecord"], now["TelemetryIndex"]) == ("processing", 0, 0)
+
+    store = MemoryStore()
+    store.objects = dict(broken.objects)
+    assert await process_session_telemetry(session_factory, store, loader, two_cars) == 12
+    assert store.put_count == 7 and len(store.objects) == 12  # only what was missing
+    done = await held(session_factory)
+    assert (done["status"], done["LapRecord"], done["TelemetryIndex"]) == ("ready", 12, 12)
+    async with session_factory() as s:
+        listed = set(await s.scalars(select(TelemetryIndex.object_key)))
+    assert listed == set(store.objects)
+
+
+async def test_an_incomplete_answer_is_tried_again_while_the_session_is_new(
+    session_factory: async_sessionmaker[AsyncSession], two_cars: uuid.UUID
+) -> None:
+    async with session_factory() as s, s.begin():
+        (await s.get_one(RaceSession, two_cars)).starts_at = datetime.now(UTC) - timedelta(days=1)
+    cut = answer({1: 3}, stints=answer({1: 6}).records["stints"])
+    with pytest.raises(IncompleteAnswerError):
+        await process_session_telemetry(session_factory, MemoryStore(), FakeLoader(cut), two_cars)
+    assert (await held(session_factory))["status"] == "processing"

@@ -8,6 +8,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
+import httpx
 import pyarrow as pa
 import pyarrow.parquet as pq
 import structlog
@@ -25,12 +26,20 @@ from f1_db.models import (
     TelemetryIndex,
     TelemetryStatus,
 )
-from sqlalchemy import select
+from sqlalchemy import delete, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from f1_worker.jobs.entrants import drivers_by_number
-from f1_worker.jobs.session_rows import SOURCE, pit_rows, replace_rows, stint_rows
+from f1_worker.jobs.session_rows import (
+    SOURCE,
+    IncompleteAnswerError,
+    check_complete,
+    forget_wrong_drivers,
+    pit_rows,
+    put_rows,
+    stint_rows,
+)
 from f1_worker.sources.openf1_telemetry import (
     FIRST_TELEMETRY_YEAR,
     SessionData,
@@ -122,6 +131,7 @@ async def process_session_telemetry(
             refs = {did: ref for did, ref in (await s.execute(known_refs)).all()}
         if not drivers:
             raise UnsupportedSessionError("No entry list, so its laps can't be credited")
+        check_complete(data.records["laps"], data.records["stints"])
         laps: dict[str, list[tuple[uuid.UUID, LapSummary]]] = {}
         for lap in {(x.driver_ref, x.lap_number): x for x in data.laps()}.values():
             did = drivers.get(int(lap.driver_ref)) if lap.driver_ref.isdigit() else None
@@ -130,6 +140,7 @@ async def process_session_telemetry(
         folder = f"telemetry/{year}/{rnd}/{rs.type}/"
         there = set(await store.alist_prefix(folder))  # immutable: write only missing files
         index_rows: list[dict[str, Any]] = []
+        without: list[str] = []  # good laps that OpenF1 has no car data for
         gate = asyncio.Semaphore(UPLOADS)
         stored = 0
 
@@ -140,6 +151,7 @@ async def process_session_telemetry(
                     continue
                 raw = data.lap_telemetry(lap.driver_ref, lap.lap_number)
                 if raw is None:
+                    without.append(f"{refs[did]}:{lap.lap_number}")
                     continue
                 try:
                     resampled = resample_lap(raw, POINTS)
@@ -183,6 +195,11 @@ async def process_session_telemetry(
                 part.cancel()
             await asyncio.gather(*parts, return_exceptions=True)
 
+        if len(without) > len(index_rows):
+            raise IncompleteAnswerError(f"OpenF1 has no car data for {len(without)} of its laps")
+        if without:
+            log.warning("laps_without_car_data", number=len(without), some=without[:5])
+
         start = time.monotonic()
         lap_rows = [
             {
@@ -202,15 +219,36 @@ async def process_session_telemetry(
         stops = pit_rows(data.records["pit"], drivers)
         tyres = stint_rows(data.records["stints"], drivers)
         async with session_factory() as s:
-            await replace_rows(s, LapRecord, race_session_id, lap_rows, **made)
-            await replace_rows(s, TelemetryIndex, race_session_id, index_rows)
-            await replace_rows(s, PitStop, race_session_id, stops, **made)
-            await replace_rows(s, Stint, race_session_id, tyres, "stint_number", **made)
+            tables = (LapRecord, TelemetryIndex, PitStop, Stint)
+            await forget_wrong_drivers(s, race_session_id, rs.race_id, lap_rows, drivers, tables)
+            # Laps that turned out not to count since: deleted by the stewards, for one.
+            void = [
+                (did, lap.lap_number)
+                for own in laps.values()
+                for did, lap in own
+                if lap.deleted or lap.is_pit_in or lap.is_pit_out
+            ]
+            await s.execute(
+                delete(TelemetryIndex).where(
+                    TelemetryIndex.race_session_id == race_session_id,
+                    tuple_(TelemetryIndex.driver_id, TelemetryIndex.lap_number).in_(void),
+                )
+            )
+            await put_rows(s, LapRecord, race_session_id, lap_rows, **made)
+            await put_rows(s, TelemetryIndex, race_session_id, index_rows)
+            await put_rows(s, PitStop, race_session_id, stops, **made)
+            await put_rows(s, Stint, race_session_id, tyres, "stint_number", **made)
             await s.commit()
         spent["database"] = time.monotonic() - start
     except Exception as exc:
         log.error("telemetry_failed", race_session_id=str(race_session_id), error=str(exc))
-        if not ready:
+        # Trouble that passes leaves it marked as processing: due again after ABANDONED_AFTER.
+        # OpenF1 completes a session within days, so an older one stays incomplete.
+        recent = rs.starts_at > utcnow() - timedelta(days=7)
+        passing = isinstance(exc, (httpx.TransportError, httpx.HTTPStatusError)) or (
+            recent and isinstance(exc, IncompleteAnswerError)
+        )
+        if not ready and not passing:
             await _set_status(session_factory, race_session_id, "failed", str(exc)[:500])
         raise
     await _set_status(session_factory, race_session_id, "ready")

@@ -209,6 +209,24 @@ async def test_paces_requests_and_retries_429() -> None:
 
 
 @respx.mock
+async def test_a_driver_missing_from_an_answer_is_asked_for_alone() -> None:
+    laps: list[dict[str, Any]] = [{**LAPS[1], "driver_number": n} for n in (1, 4, 16)]
+    mock_session(laps=laps)
+    rows = [{**r, "driver_number": n} for n in (1, 4, 16) for r in CAR]
+    asked: list[str] = []
+
+    def without_4(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.params["driver_number>"])
+        shown = rows if len(asked) > 1 else [r for r in rows if r["driver_number"] != 4]
+        return answer(shown)(request)
+
+    respx.get(url__startswith=f"{BASE}/car_data?").mock(side_effect=without_4)
+    data = await downloaded(await OpenF1TelemetryLoader(sleep=Sleeps()).load(2024, 1, "R", T0, KEY))
+    assert asked == ["1", "4"]
+    assert data.lap_telemetry("4", 2) is not None
+
+
+@respx.mock
 async def test_asks_for_fewer_drivers_when_openf1_cant_answer() -> None:
     laps: list[dict[str, Any]] = [{**LAPS[1], "driver_number": n} for n in (1, 4, 16, 63, 81)]
     mock_session(laps=laps)

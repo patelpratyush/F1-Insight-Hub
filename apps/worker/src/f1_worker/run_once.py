@@ -53,6 +53,7 @@ from f1_worker.jobs.live_flush import flush_live_session
 from f1_worker.jobs.predictions import create_prediction_run, next_race_id
 from f1_worker.jobs.ratings import rebuild_ratings
 from f1_worker.jobs.results import ingest_results
+from f1_worker.jobs.session_rows import IncompleteAnswerError
 from f1_worker.jobs.standings import ingest_driver_standings
 from f1_worker.jobs.telemetry import KEY_SUFFIX, TELEMETRY_TYPES, sessions_needing_telemetry
 from f1_worker.resilience import CircuitOpenError
@@ -208,12 +209,18 @@ async def run_laps(ctx: Ctx, ids: list[uuid.UUID] | None = None) -> int:
                 rs.ends_at = ends_at or rs.ends_at
         await s.commit()
     total = 0
+    failed: list[Exception] = []
     for n, sid in enumerate(ids):
         if time.monotonic() > ctx["deadline"] - 60:
             break
         if n:
             await asyncio.sleep(ctx.get("openf1_gap_s", OPENF1_GAP_S))
-        total += await flush_live_session(ctx, sid)
+        try:
+            total += await flush_live_session(ctx, sid)
+        except IncompleteAnswerError as exc:  # says nothing about the other sessions
+            failed.append(exc)
+    if failed:
+        raise failed[0]
     return total
 
 
