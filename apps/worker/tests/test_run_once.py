@@ -294,6 +294,10 @@ async def test_finds_the_sessions_worth_fetching_again(
     # Once 2025 is a past season its v2 files may name the wrong driver.
     assert await find(f, "outdated", 2025, [1, 2]) == [sessions["old"], sessions["new"]]
 
+    never = await session_at(f, ids[(2025, 1)], "R", NOW)
+    assert await find(f, "missing", 2025, [1, 2]) == [never]
+    assert await find(f, "missing", 2025, [2]) == []
+
     class Broken:
         async def load(self, *_: Any) -> Any:
             raise RuntimeError("OpenF1 is down")

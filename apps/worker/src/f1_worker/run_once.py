@@ -500,6 +500,7 @@ async def sessions_to_reprocess(
     before laps were credited by its own entry list. They stay readable throughout, and asking
     again picks up where a run stopped.
     failed: sessions whose processing gave up.
+    missing: those the telemetry job would get to by itself, for having certain rounds first.
     laps: finished sessions without tyre stints, however long ago."""
 
     def has(suffix: str) -> Any:
@@ -512,6 +513,8 @@ async def sessions_to_reprocess(
     newest = select(func.max(Season.year)).scalar_subquery()
     if what == "failed":
         wanted: Any = status.scalar_subquery() == "failed"
+    elif what == "missing":
+        wanted = RaceSession.id.in_(await sessions_needing_telemetry(f, limit=1000))
     elif what == "outdated":
         wanted = (
             (status.scalar_subquery() == "ready")
@@ -573,7 +576,7 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     p.add_argument("--only", default="", help="comma-separated: " + ", ".join(j.name for j in JOBS))
     p.add_argument("--max-minutes", type=float, default=25)
-    p.add_argument("--reprocess", choices=("outdated", "failed", "laps", "season"))
+    p.add_argument("--reprocess", choices=("missing", "outdated", "failed", "laps", "season"))
     p.add_argument("--season", type=int, default=datetime.now(UTC).year)
     p.add_argument("--rounds", default="1-30")
     p.add_argument("--dry-run", action="store_true")
