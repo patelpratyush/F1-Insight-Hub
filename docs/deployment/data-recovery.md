@@ -1,5 +1,7 @@
 # Getting the data back
 
+> Done: the database was restored from the R2 backup on 2026-12-31. Now: [production-status.md](production-status.md).
+
 Written 2026-12-30. **There is a deadline, so do step 1 first.**
 
 ## Where the data is
