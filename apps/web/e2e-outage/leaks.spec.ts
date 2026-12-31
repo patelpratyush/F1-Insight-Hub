@@ -35,6 +35,17 @@ async function heap(page: Page) {
   await cdp.detach();
   return usedSize / 1e6;
 }
+/** Waits until what the page holds stays the same for several frames, so a view that was just opened has been drawn and counted. */
+const steady = (page: Page) => page.evaluate(async () => {
+  const frames = async (n: number) => { for (let i = 0; i < n; i++) await new Promise((next) => requestAnimationFrame(next)); };
+  const now = () => window.__f1perf!.read().map((r) => `${r.geometries} ${r.textures} ${JSON.stringify(r.cars)}`).join();
+  for (let last = "", same = 0; same < 2;) {
+    await frames(2);
+    const next = now();
+    same = next === last ? same + 1 : 0;
+    last = next;
+  }
+});
 /** Two rounds so that everything shared is loaded (the car has several levels of detail), then the same again and again. */
 async function settles(page: Page, round: () => Promise<void>, times = 6) {
   await round();
@@ -47,16 +58,28 @@ async function settles(page: Page, round: () => Promise<void>, times = 6) {
 }
 
 test("changing drivers, views and modes in the garage leaves nothing behind", async ({ page }) => {
+  // Tall enough for the car and every button at once: a scene scrolled out of sight isn't drawn, so nothing would be tested.
+  await page.setViewportSize({ width: 480, height: 2000 });
   await page.goto("/garage");
   await ready(page);
+  const picture = page.locator('[data-scene="ready"]').first();
+  const detail = () => page.evaluate(() => Object.keys(window.__f1perf!.read()[0]!.cars.detail).join());
   await settles(page, async () => {
-    for (const name of ["Exploded", "Airflow", "Power unit", "Wireframe", "Whole car"]) await page.getByRole("button", { name, exact: true }).last().click();
+    for (const [name, model] of [["Exploded", "high"], ["Airflow", "low"], ["Power unit", "high"], ["Wireframe", "low"], ["Whole car", "low"]] as const) {
+      await page.getByRole("button", { name, exact: true }).last().click();
+      await expect.poll(detail, { timeout: 45_000 }).toBe(model); // the full model downloads the first time
+      await steady(page);
+      await expect(picture).toBeInViewport({ ratio: 1 });
+    }
     const drivers = page.getByRole("combobox", { name: /driver/i }).first();
     for (const index of [3, 7, 0]) {
       await drivers.selectOption({ index });
-      await page.waitForTimeout(150);
+      await steady(page);
     }
-    for (const name of ["Front", "Top", "Driver"]) await page.getByRole("button", { name, exact: true }).first().click();
+    for (const name of ["Front", "Top", "Driver"]) {
+      await page.getByRole("button", { name, exact: true }).first().click();
+      await steady(page);
+    }
   });
 });
 
