@@ -54,10 +54,19 @@ and private pages lead to the sign-in page. Not checked: making an account and s
 
 ## Still to do by the owner
 
-- [ ] Make an account, sign out, sign in; try an old account
-- [x] First backup of the new database, 2026-12-31: 5.7 MB, nothing deleted
-- [x] Restored it in a throwaway database, 2026-12-31: all 46 tables, columns, constraints and indexes as in production ([runbook](../runbooks/restore-drill.md))
-- [ ] Decide on [starting the jobs on time](reliable-schedule.md)
+**Security**
+- [ ] GitHub > Settings > Advanced Security: secret scanning and push protection on
+- [ ] GitHub > Settings > Rules > Rulesets: `main` only through a pull request, with `py`, `js`, `contract-drift`, `e2e` and `lighthouse` green
+
+**Data**
+- [x] First backup of the new database and a restore test, 2026-12-31: all 46 tables, columns, constraints and indexes as in production ([runbook](../runbooks/restore-drill.md))
 - [ ] Copy the Railway backups (`backups/2026/12/`) somewhere else before 2027-01-13. After that the daily backup removes them, as they are older than 30 days
-- [ ] R2 alert at 8 GB, and a look at Neon and R2 usage ([cost-monitoring.md](cost-monitoring.md))
+- [ ] Optional: read-only credentials for the restore test ([runbook](../runbooks/restore-drill.md))
+
+**Accounts**
+- [ ] Make an account, sign out, sign in; try an old account
+
+**Running it**
+- [ ] The timer, 15 minutes, from a phone: [reliable-schedule.md](reliable-schedule.md)
+- [ ] R2 alert at 8 GB, Neon's maximum compute at 0.25 CU, and a look at both after the first week ([cost-monitoring.md](cost-monitoring.md))
 - [ ] Close Railway when satisfied
