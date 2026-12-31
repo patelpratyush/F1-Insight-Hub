@@ -10,7 +10,7 @@ Vercel > web project > Settings > Environment Variables > **Production**. Redepl
 | Name | Value | Where from |
 |---|---|---|
 | `API_BASE_URL` | `https://<api project>.vercel.app` | The API project's address, no slash at the end. **Change this one** |
-| `AUTH_DATABASE_URL` | Neon **direct** string + `&options=-c%20search_path%3Dauth` | Neon > Connect, pooling off. **Change this one** |
+| `AUTH_DATABASE_URL` | Neon **direct** string + `&options=-c%20search_path%3Dauth` | Neon > Connect, pooling off. **Change this one**. Empty turns accounts off: the public site works and sign-in says it is unavailable |
 | `BETTER_AUTH_SECRET` | Leave as it is | Already set. It must not change when the database moves |
 | `BETTER_AUTH_URL` | The site's address | Already set |
 | `INTERNAL_PROXY_SECRET` | 32 or more random characters, same as on the API | `openssl rand -hex 32` |

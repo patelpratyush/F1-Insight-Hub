@@ -3,12 +3,13 @@ import { redirect } from "next/navigation";
 import { NeedsLiveService } from "@/components/live-only";
 import { TeamBuilder } from "@/components/fantasy/team-builder";
 import { getApi } from "@/lib/api";
+import { currentSession } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 import { saveTeam } from "./actions";
 
 export default async function FantasyTeamPage({ searchParams }: { searchParams: Promise<{ season?: string }> }) {
   const h = await headers();
-  const session = await auth.api.getSession({ headers: h });
+  const session = await currentSession(h);
   if (!session) redirect("/sign-in?next=/fantasy/team");
   const { season } = await searchParams;
   const year = season && /^\d{4}$/.test(season) ? Number(season) : new Date().getUTCFullYear();

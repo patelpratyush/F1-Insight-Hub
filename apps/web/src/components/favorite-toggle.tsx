@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { currentSession } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 import { getApi } from "@/lib/api";
 import { FavoriteButton } from "./favorite-button";
@@ -7,7 +8,7 @@ import { FavoriteButton } from "./favorite-button";
 export async function FavoriteToggle({ kind, itemRef, label }: { kind: "driver" | "team" | "race"; itemRef: string; label: string }) {
   const h = await headers();
   // A star is a small extra: when accounts can't be reached the page must still open.
-  const session = await auth.api.getSession({ headers: h }).catch(() => null);
+  const session = await currentSession(h);
   let initial = false;
   if (session) {
     try {

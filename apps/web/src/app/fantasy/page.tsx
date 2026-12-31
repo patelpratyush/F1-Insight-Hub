@@ -4,11 +4,12 @@ import { redirect } from "next/navigation";
 import { NeedsLiveService } from "@/components/live-only";
 import { Leaderboard } from "@/components/fantasy/leaderboard";
 import { getApi } from "@/lib/api";
+import { currentSession } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 
 export default async function FantasyPage({ searchParams }: { searchParams: Promise<{ season?: string }> }) {
   const h = await headers();
-  if (!(await auth.api.getSession({ headers: h }))) redirect("/sign-in?next=/fantasy");
+  if (!(await currentSession(h))) redirect("/sign-in?next=/fantasy");
   const { season } = await searchParams;
   const year = season && /^\d{4}$/.test(season) ? Number(season) : new Date().getUTCFullYear();
   const { token } = await auth.api.getToken({ headers: h });

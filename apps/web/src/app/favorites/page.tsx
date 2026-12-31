@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Card } from "@f1/ui";
 import { FavoriteButton } from "@/components/favorite-button";
 import { NeedsLiveService } from "@/components/live-only";
+import { currentSession } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 import { getApi } from "@/lib/api";
 
@@ -15,7 +16,7 @@ const hrefFor = (kind: string, ref: string) =>
 
 export default async function FavoritesPage() {
   const h = await headers();
-  const session = await auth.api.getSession({ headers: h });
+  const session = await currentSession(h);
   if (!session) redirect("/sign-in?next=/favorites");
   const { token } = await auth.api.getToken({ headers: h });
   const { data } = await getApi(token, h).GET("/v1/favorites", {}).catch(() => ({ data: undefined }));

@@ -9,7 +9,7 @@ its copy around 2027-01-19.
 ## Two stages
 
 - **Stage 1, 10 minutes, no new account:** put this branch live on the existing Vercel project. The site then works on saved data:
-  3D garage, replays, results, predictions, strategy. Sign-in doesn't work yet. **You could share it at this point.**
+  3D garage, replays, results, predictions, strategy. Sign-in says accounts are unavailable. **You could share it at this point.**
 - **Stage 2:** database, API and jobs. Then everything works and the data stays up to date.
 
 ## Checklist

@@ -7,7 +7,8 @@ import { env } from "./env";
 
 /** Shared with lib/reauth-limit.ts so re-auth counters use Better Auth's own connection. */
 export const authPool = new Pool({
-  connectionString: env.AUTH_DATABASE_URL,
+  // Without a database nothing may be looked up elsewhere (pg would fall back to PGHOST or localhost).
+  connectionString: env.AUTH_DATABASE_URL || "postgresql://off@accounts.invalid/off",
   max: 3, // per instance: a free database allows few connections and there may be many instances
   idleTimeoutMillis: 10_000,
   connectionTimeoutMillis: 10_000, // a database that sleeps when idle needs a few seconds to wake
