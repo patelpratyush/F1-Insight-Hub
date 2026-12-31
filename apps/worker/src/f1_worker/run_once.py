@@ -77,7 +77,6 @@ Ctx = dict[str, Any]
 LEASE = "scheduled_run"
 ATTEMPTS = 3
 RACE_WEEK = timedelta(days=4)  # after a race the standings can still be corrected
-OPENF1_GAP_S = 8.5  # four requests a session, thirty a minute
 LAPS_WINDOW = timedelta(days=60)
 TRANSIENT = (httpx.TransportError, httpx.HTTPStatusError, TimeoutError, OSError, DBAPIError)
 
@@ -210,11 +209,9 @@ async def run_laps(ctx: Ctx, ids: list[uuid.UUID] | None = None) -> int:
         await s.commit()
     total = 0
     failed: list[Exception] = []
-    for n, sid in enumerate(ids):
+    for sid in ids:
         if time.monotonic() > ctx["deadline"] - 60:
             break
-        if n:
-            await asyncio.sleep(ctx.get("openf1_gap_s", OPENF1_GAP_S))
         try:
             total += await flush_live_session(ctx, sid)
         except IncompleteAnswerError as exc:  # says nothing about the other sessions

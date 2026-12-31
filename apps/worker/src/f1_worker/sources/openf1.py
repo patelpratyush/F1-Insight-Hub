@@ -1,7 +1,5 @@
 """OpenF1 (unofficial, community data) live feed, normalised to f1_core LiveEvents."""
 
-import asyncio
-import time
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
@@ -11,9 +9,9 @@ import structlog
 from f1_core.live.events import Kind, LiveEvent
 
 from f1_worker.resilience import CircuitBreaker
+from f1_worker.sources.openf1_turns import Turns
 
 BASE = "https://api.openf1.org/v1"
-BURST_GAP_S = 0.4  # free tier: three requests a second
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)  # ts for records without a date (sorts first)
 
 # endpoint -> (event kind, date field used for the `after` cursor; None = no date filter)
@@ -106,15 +104,18 @@ def _ts(raw: Any) -> datetime:
 
 class OpenF1Client:
     def __init__(
-        self, client: httpx.AsyncClient | None = None, breaker: CircuitBreaker | None = None
+        self,
+        client: httpx.AsyncClient | None = None,
+        breaker: CircuitBreaker | None = None,
+        turns: Turns | None = None,
     ) -> None:
         self.client = client or httpx.AsyncClient(timeout=5.0)
         self.breaker = breaker or CircuitBreaker(failure_threshold=5, reset_seconds=30)
-        self._next = 0.0
+        self.turns = turns or Turns()
 
     async def _get(self, url: str) -> list[dict[str, Any]]:
         async def go() -> list[dict[str, Any]]:
-            resp = await self.client.get(url)
+            resp = await self.turns.ask(lambda: self.client.get(url))
             if resp.status_code == 404:  # OpenF1 answers 404 for "no results"
                 return []
             resp.raise_for_status()
@@ -160,24 +161,9 @@ class OpenF1Client:
             raise OpenF1Unavailable(f"all {failures} OpenF1 endpoints failed")
         return sorted(events, key=lambda e: e.ts)
 
-    async def _patiently(self, url: str) -> list[dict[str, Any]]:
-        """Spaced for the limit a second, and asked again when OpenF1 says it was too much. The
-        limit a minute is up to the caller."""
-        for attempt in range(4):
-            if (wait := self._next - time.monotonic()) > 0:
-                await asyncio.sleep(wait)
-            self._next = time.monotonic() + BURST_GAP_S
-            try:
-                return await self._get(url)
-            except httpx.HTTPStatusError as exc:
-                if exc.response.status_code != 429 or attempt == 3:
-                    raise
-                await asyncio.sleep(float(exc.response.headers.get("retry-after", 10)))
-        raise AssertionError("unreachable")
-
     async def records(self, endpoint: str, session_key: int) -> list[dict[str, Any]]:
         """Raw rows for one endpoint (used by the post-session flush)."""
-        return await self._patiently(f"{BASE}/{endpoint}?session_key={session_key}")
+        return await self._get(f"{BASE}/{endpoint}?session_key={session_key}")
 
     async def sessions(self, year: int) -> list[dict[str, Any]]:
-        return await self._patiently(f"{BASE}/sessions?year={year}")
+        return await self._get(f"{BASE}/sessions?year={year}")
