@@ -370,6 +370,30 @@ def test_arguments() -> None:
         run_once._arguments(["--only", "nonsense"])
 
 
+async def test_a_session_that_cant_be_processed_doesnt_stop_the_rest(
+    monkeypatch: pytest.MonkeyPatch, ctx: dict[str, Any]
+) -> None:
+    tried: list[int] = []
+
+    async def task(_ctx: object, sid: int) -> None:
+        tried.append(sid)
+        if sid in bad:
+            raise bad[sid]
+
+    monkeypatch.setattr("f1_worker.settings.telemetry_task", task)
+    ctx |= {"reprocess": [1, 2, 3, 4, 5]}
+    bad: dict[int, Exception] = {2: ValueError("no laps")}
+    with pytest.raises(ValueError, match="no laps"):
+        await run_once.run_telemetry(ctx)
+    assert tried == [1, 2, 3, 4, 5]
+
+    tried.clear()
+    bad = {2: httpx.ConnectError("OpenF1 is down")}
+    with pytest.raises(httpx.ConnectError):
+        await run_once.run_telemetry(ctx)
+    assert tried == [1, 2]
+
+
 async def test_no_session_is_started_that_the_run_cant_finish(
     monkeypatch: pytest.MonkeyPatch, ctx: dict[str, Any]
 ) -> None:

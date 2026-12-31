@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 LIVE_LEAD = timedelta(minutes=5)  # live from starts_at - 5 min
 MAX_DURATION = timedelta(hours=3)  # finished at starts_at + 3 h if OpenF1 gave no end
 NEAR = timedelta(minutes=30)
-MATCH_WINDOW = timedelta(hours=2)  # OpenF1 start must be this close to ours
+MATCH_WINDOW = timedelta(hours=12)  # rain moved Miami 2026 three hours forward
 FLUSH_DELAY = timedelta(minutes=45)  # free OpenF1 data is available 30 min after the end
 PREDICT_AFTER = ("FP3", "Q")  # sessions that refresh the race prediction
 PREDICT_DELAY = timedelta(hours=2)  # Jolpica publishes qualifying within a couple of hours
@@ -72,7 +72,7 @@ def _ts(raw: Any) -> datetime | None:
 def match_session_key(
     s: RaceSession, rows: Sequence[dict[str, Any]]
 ) -> tuple[int, datetime | None] | None:
-    """OpenF1 session with a matching name whose start is closest to ours (within 2 h).
+    """OpenF1 session with a matching name whose start is closest to ours, on the same day.
     Matching by date, not country: Jolpica and OpenF1 spell countries differently."""
     names = OPENF1_NAMES.get(s.type, ())
     best: tuple[timedelta, int, datetime | None] | None = None

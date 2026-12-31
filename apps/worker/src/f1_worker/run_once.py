@@ -227,28 +227,37 @@ async def telemetry_due(ctx: Ctx, now: datetime) -> str | None:
 async def run_telemetry(ctx: Ctx) -> int:
     """One session at a time, stopping when the run's time is nearly up. Each takes some minutes
     at OpenF1's free rate and is saved on its own, so the next run picks up from there. One that
-    is cut off is lost work: none is started without time for the longest so far and some more."""
-    done, longest = 0, 200.0
+    is cut off is lost work: none is started without time for the longest so far and some more.
+    One that can't be processed doesn't stop the rest, but the run still ends as failed."""
+    done, longest = 0, 100.0
+    failed: list[Exception] = []
 
-    async def process(sid: uuid.UUID, laps_too: bool) -> bool:
+    async def process(sid: uuid.UUID) -> bool:
         nonlocal done, longest
         start = time.monotonic()
         if start + 1.5 * longest > ctx["deadline"]:
             return False
-        await settings.telemetry_task(ctx, sid)
-        if laps_too:
-            await run_laps(ctx, [sid])  # stops and tyres have the same drivers
+        try:
+            await settings.telemetry_task(ctx, sid)
+        except Exception as exc:
+            failed.append(exc)
+            # Trouble at OpenF1 or the storage would fail them all, and so would a mistake of ours.
+            if _retryable(exc) or len(failed) == 3:
+                raise
+            return True
         done, longest = done + 1, max(longest, time.monotonic() - start)
         return True
 
     if "reprocess" in ctx:
         for sid in ctx["reprocess"]:
-            if not await process(sid, laps_too=True):
+            if not await process(sid):
                 break
-        return done
-    while ids := await sessions_needing_telemetry(ctx["session_factory"], limit=1):
-        if not await process(ids[0], laps_too=False):
-            break
+    else:
+        while ids := await sessions_needing_telemetry(ctx["session_factory"], limit=1):
+            if not await process(ids[0]):
+                break
+    if failed:
+        raise failed[0]
     return done
 
 
@@ -394,7 +403,7 @@ JOBS: tuple[Job, ...] = (
     Job("notifications", 300, notify_due, run_notify),
     Job("account_purge", 300, older_than("account_purge_sweep", DAILY), run_purge),
     Job("season", 3600, only_when_asked, run_season),
-    Job("laps", 900, laps_due, run_laps),
+    Job("laps", 7200, laps_due, run_laps),
     Job(
         "telemetry", 7200, telemetry_due, run_telemetry
     ),  # longest last; the run's own limit ends it

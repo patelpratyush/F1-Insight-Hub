@@ -41,7 +41,7 @@ GitHub may start a run late or skip one when busy. The odd minutes make that rar
 | notifications | If email or push is set up | Resend, web push |
 | account_purge | Daily, clears leftovers of deleted accounts | Database |
 | laps | A recent session without tyre stints | OpenF1 |
-| telemetry | Sessions without lap traces, newest first, then ones cut off over 3 hours ago, about 3 min each | OpenF1 to R2 |
+| telemetry | Sessions without lap traces, newest first, then ones cut off over 3 hours ago, with their tyres and stops. About a minute each | OpenF1 to R2 |
 
 They follow **the current year**. A past season has to be asked for (below). An empty bucket fills itself, three sessions a run.
 
@@ -66,8 +66,8 @@ Actions > scheduled-jobs > Run workflow, or from your computer with `DATABASE_UR
 Once, after the database move. Older code credited 2025 laps by the numbers drivers use now, so Verstappen's went to Norris.
 
 1. Run workflow: reprocess `outdated`, season `2025`, max minutes `110`.
-2. Repeat until the page says "0 session(s) to reprocess". About 3 minutes a session: 2025 has 60, so 3 hours or
-   two runs. The old files stay readable meanwhile.
+2. Repeat until the page says "0 session(s) to reprocess". About a minute a session: 2025 has 60, so one run
+   may do. The old files stay readable meanwhile.
 3. Do the same for 2026 if you want hills in its 3D circuits.
 4. Check: `/telemetry/2025/3/Q` lists Verstappen with his own laps. Redeploy the API to empty its caches.
 

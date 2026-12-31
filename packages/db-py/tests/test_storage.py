@@ -6,12 +6,12 @@ from f1_db.storage import ObjectStore
 
 async def test_roundtrip_bytes(store: ObjectStore) -> None:
     await store.aput_bytes("a/b.parquet", b"123", "application/octet-stream")
-    assert await store.aexists("a/b.parquet")
+    assert store.exists("a/b.parquet")
     assert await store.aget_bytes("a/b.parquet") == b"123"
 
 
 async def test_missing_key_exists_false_and_get_raises_keyerror(store: ObjectStore) -> None:
-    assert not await store.aexists("nope")
+    assert not store.exists("nope")
     with pytest.raises(KeyError):
         await store.aget_bytes("nope")
 

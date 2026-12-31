@@ -2,10 +2,12 @@ import asyncio
 import importlib.util
 import io
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import numpy as np
 import pyarrow.parquet as pq
@@ -16,10 +18,12 @@ from f1_db.base import utcnow
 from f1_db.models import (
     Driver,
     LapRecord,
+    PitStop,
     Race,
     RaceSession,
     Season,
     SessionResult,
+    Stint,
     Team,
     TelemetryIndex,
     TelemetryStatus,
@@ -30,7 +34,7 @@ from f1_worker.jobs.telemetry import (
     sessions_needing_telemetry,
     to_parquet,
 )
-from f1_worker.sources.openf1_telemetry import UnsupportedSessionError
+from f1_worker.sources.openf1_telemetry import Traffic, UnsupportedSessionError
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -72,6 +76,12 @@ def lap(n: int, **kw: object) -> LapSummary:
 class FakeSessionData:
     def __init__(self, laps: list[LapSummary], telemetry: dict[tuple[str, int], RawLap]) -> None:
         self._laps, self._tel = laps, telemetry
+        self.traffic = Traffic()
+        self.records: dict[str, list[dict[str, Any]]] = {"pit": [], "stints": []}
+
+    async def drivers(self) -> AsyncIterator[set[str]]:
+        for driver in sorted({lap.driver_ref for lap in self._laps}):
+            yield {driver}
 
     def entries(self) -> list[dict[str, object]]:
         return []
@@ -103,8 +113,8 @@ class MemoryStore:
         self.objects: dict[str, bytes] = {}
         self.put_count = 0
 
-    async def aexists(self, key: str) -> bool:
-        return key in self.objects
+    async def alist_prefix(self, prefix: str) -> list[str]:
+        return [k for k in self.objects if k.startswith(prefix)]
 
     async def aput_bytes(self, key: str, data: bytes, content_type: str) -> None:
         self.put_count += 1
@@ -276,6 +286,30 @@ async def test_sessions_needing_telemetry(
         race_session_id,
     )
     assert await sessions_needing_telemetry(session_factory, limit=3) == []
+
+
+async def test_stops_and_tyres_are_kept_and_an_unusable_lap_costs_only_itself(
+    session_factory: async_sessionmaker[AsyncSession], race_session_id: uuid.UUID
+) -> None:
+    parked = replace(make_raw(), speed_kph=np.zeros(900))
+    data = FakeSessionData([lap(1), lap(4)], {("1", 1): make_raw(), ("1", 4): parked})
+    data.records = {
+        "pit": [{"driver_number": 1, "lap_number": 4, "pit_duration": 22.5}],
+        "stints": [
+            {"driver_number": 1, "stint_number": 1, "compound": "SOFT", "lap_start": 1},
+            {"driver_number": 99, "stint_number": 1, "compound": "HARD", "lap_start": 1},
+        ],
+    }
+    args = (session_factory, MemoryStore(), FakeLoader(data), race_session_id)
+    assert await process_session_telemetry(*args) == 1
+    async with session_factory() as s:
+        laps = (await s.scalars(select(LapRecord.lap_number).order_by(LapRecord.lap_number))).all()
+        stops = (await s.execute(select(PitStop.lap_number, PitStop.duration_ms))).all()
+        tyres = (await s.execute(select(Stint.compound, Stint.lap_end))).all()
+    assert list(laps) == [1, 4]
+    assert [tuple(r) for r in stops] == [(4, 22500)] and [tuple(r) for r in tyres] == [
+        ("SOFT", None)
+    ]
 
 
 async def test_files_are_written_side_by_side_and_a_lap_listed_twice_counts_once(

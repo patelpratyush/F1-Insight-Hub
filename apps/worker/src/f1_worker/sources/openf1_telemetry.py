@@ -1,15 +1,18 @@
 """Historical lap telemetry from OpenF1's free API (2023 onwards).
 
 FastF1 would be the usual source, but F1's timing archive now requires an F1 TV subscription.
-`load()` fetches everything a session needs up front (about 5 + 2 x drivers requests, paced
-for the free tier's 30 requests/min), so slicing laps afterwards needs no network.
+`load()` fetches the lists of a session. `drivers()` then downloads the car data, a few drivers with
+each request and only from the first lap to the last: 13 requests for a race instead of 45. Requests
+are paced for the free tier's 30 a minute.
 """
 
 import asyncio
 import re
-from collections.abc import Awaitable, Callable
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from itertools import batched
 from typing import Any, Protocol
 
 import httpx
@@ -21,7 +24,11 @@ from f1_worker.scheduling import match_session_key
 
 BASE = "https://api.openf1.org/v1"
 FIRST_TELEMETRY_YEAR = 2023
-REQUEST_GAP_S = 2.1  # 30 requests/min free tier, with margin
+REQUEST_GAP_S = 2.1  # from start to start: 30 requests/min free tier, with margin
+DRIVERS_AT_ONCE = 5  # 13 to 17 MB of JSON for a race, which OpenF1 answers in 5 s
+MARGIN = timedelta(
+    minutes=1
+)  # samples before the first lap and after the last, to interpolate from
 DELETED = re.compile(r"CAR (\d+) .*DELETED.* LAP (\d+)\b")
 
 
@@ -29,12 +36,25 @@ class UnsupportedSessionError(Exception):
     pass
 
 
+@dataclass
+class Traffic:
+    requests: int = 0
+    seconds: float = 0.0  # waiting for our turn included
+
+
 class SessionData(Protocol):
+    traffic: Traffic
+    records: dict[str, list[dict[str, Any]]]  # OpenF1's own rows: laps, pit, stints
+
     def entries(self) -> list[dict[str, Any]]:
         """OpenF1's entry list: driver_number, name_acronym, last_name."""
         ...
 
     def laps(self) -> list[LapSummary]: ...
+
+    def drivers(self) -> AsyncIterator[set[str]]:
+        """Downloads the car data. Each time some arrived, names the drivers it is for."""
+        ...
 
     def lap_telemetry(self, driver_key: str, lap_number: int) -> RawLap | None: ...
 
@@ -66,17 +86,25 @@ class OpenF1Session:
         self,
         laps: list[LapSummary],
         windows: dict[tuple[str, int], tuple[float, float]],
-        channels: dict[str, _Channels],
-        entries: list[dict[str, Any]] | None = None,
+        records: dict[str, list[dict[str, Any]]],
+        download: Callable[[list[int]], Awaitable[dict[str, _Channels]]],
+        traffic: Traffic,
     ) -> None:
-        self._laps, self._windows, self._channels = laps, windows, channels
-        self._entries = entries or []
+        self._laps, self._windows, self._download = laps, windows, download
+        self._channels: dict[str, _Channels] = {}
+        self.records, self.traffic = records, traffic
 
     def entries(self) -> list[dict[str, Any]]:
-        return self._entries
+        return self.records["drivers"]
 
     def laps(self) -> list[LapSummary]:
         return self._laps
+
+    async def drivers(self) -> AsyncIterator[set[str]]:
+        numbers = sorted({int(driver) for driver, _ in self._windows})
+        for group in batched(numbers, DRIVERS_AT_ONCE, strict=False):
+            self._channels |= await self._download(list(group))
+            yield {str(n) for n in group}
 
     def lap_telemetry(self, driver_key: str, lap_number: int) -> RawLap | None:
         window = self._windows.get((driver_key, lap_number))
@@ -144,19 +172,28 @@ def _channels(car: list[dict[str, Any]], pos: list[dict[str, Any]]) -> _Channels
     )
 
 
-def build_session(
-    laps_rows: list[dict[str, Any]],
-    pit_rows: list[dict[str, Any]],
-    stint_rows: list[dict[str, Any]],
-    rc_rows: list[dict[str, Any]],
-    telemetry: dict[str, tuple[list[dict[str, Any]], list[dict[str, Any]]]],
-    entries: list[dict[str, Any]] | None = None,
-) -> OpenF1Session:
+def _by_driver(
+    car: list[dict[str, Any]], pos: list[dict[str, Any]], numbers: list[int]
+) -> dict[str, _Channels]:
+    rows: dict[int, tuple[list[dict[str, Any]], list[dict[str, Any]]]]
+    rows = {n: ([], []) for n in numbers}
+    for kind, samples in enumerate((car, pos)):
+        for r in samples:
+            if (own := rows.get(r["driver_number"])) is not None:
+                own[kind].append(r)
+    return {str(n): _channels(*own) for n, own in rows.items()}
+
+
+def _summaries(
+    records: dict[str, list[dict[str, Any]]],
+) -> tuple[list[LapSummary], dict[tuple[str, int], tuple[float, float]]]:
+    """The laps, and when each that has a time began and ended."""
+    pit_rows, stint_rows = records["pit"], records["stints"]
     pit_in = {(str(r["driver_number"]), r["lap_number"]) for r in pit_rows if r.get("lap_number")}
     # shortcut: "(NEXT LAP)" deletions name no lap number and are not detected; add if needed.
     deleted = {
         (m.group(1), int(m.group(2)))
-        for r in rc_rows
+        for r in records["race_control"]
         if (m := DELETED.search(r.get("message") or ""))
     }
 
@@ -170,7 +207,7 @@ def build_session(
 
     laps: list[LapSummary] = []
     windows: dict[tuple[str, int], tuple[float, float]] = {}
-    for r in laps_rows:
+    for r in records["laps"]:
         driver, n = str(r["driver_number"]), int(r["lap_number"])
         laps.append(
             LapSummary(
@@ -190,8 +227,7 @@ def build_session(
             start = _ts(r["date_start"])
             end = start + timedelta(seconds=float(r["lap_duration"]))
             windows[(driver, n)] = (start.timestamp(), end.timestamp())
-    channels = {d: _channels(car, pos) for d, (car, pos) in telemetry.items()}
-    return OpenF1Session(laps, windows, channels, entries)
+    return laps, windows
 
 
 class OpenF1TelemetryLoader:
@@ -202,27 +238,54 @@ class OpenF1TelemetryLoader:
     ) -> None:
         self.client = client or httpx.AsyncClient(timeout=60.0)
         self._sleep = sleep
+        self._next = 0.0
+        self.traffic = Traffic()
 
     async def _get(self, path: str) -> list[dict[str, Any]]:
-        for attempt in range(4):
-            resp = await self.client.get(f"{BASE}/{path}")
-            if resp.status_code == 404:  # OpenF1's "no results"
-                await self._sleep(REQUEST_GAP_S)
-                return []
-            if resp.status_code == 429 and attempt < 3:
-                await self._sleep(float(resp.headers.get("retry-after", 10)))
-                continue
-            resp.raise_for_status()  # anything else fails the job visibly
-            await self._sleep(REQUEST_GAP_S)
-            data: list[dict[str, Any]] = resp.json()
-            return data
+        started = time.monotonic()
+        try:
+            for attempt in range(4):
+                if (wait := self._next - time.monotonic()) > 0:
+                    await self._sleep(wait)
+                self._next = time.monotonic() + REQUEST_GAP_S
+                self.traffic.requests += 1
+                resp = await self.client.get(f"{BASE}/{path}")
+                if resp.status_code == 404:  # OpenF1's "no results"
+                    return []
+                if resp.status_code == 429 and attempt < 3:
+                    await self._sleep(float(resp.headers.get("retry-after", 10)))
+                    continue
+                resp.raise_for_status()  # anything else fails the job visibly
+                data: list[dict[str, Any]] = await asyncio.to_thread(resp.json)
+                return data
+        finally:
+            self.traffic.seconds += time.monotonic() - started
         raise RuntimeError("unreachable")
+
+    async def _samples(self, kind: str, numbers: list[int], rest: str) -> list[dict[str, Any]]:
+        """Several drivers' samples in one answer, or in halves if that is too much for OpenF1."""
+        few = f"driver_number>={numbers[0]}&driver_number<={numbers[-1]}"
+        try:
+            return await self._get(f"{kind}?{few}&{rest}")
+        except (httpx.TimeoutException, httpx.HTTPStatusError) as exc:
+            if len(numbers) == 1 or (
+                isinstance(exc, httpx.HTTPStatusError)
+                and exc.response.status_code < 500
+                and exc.response.status_code not in (413, 422)
+            ):
+                raise
+        half = len(numbers) // 2
+        return [
+            *await self._samples(kind, numbers[:half], rest),
+            *await self._samples(kind, numbers[half:], rest),
+        ]
 
     async def load(
         self, year: int, rnd: int, session_type: str, starts_at: datetime, key: int | None
     ) -> SessionData:
         if year < FIRST_TELEMETRY_YEAR:
             raise UnsupportedSessionError(f"Telemetry unavailable before {FIRST_TELEMETRY_YEAR}")
+        self.traffic = Traffic()
         if key is None:
             from f1_db.models import RaceSession
 
@@ -231,14 +294,19 @@ class OpenF1TelemetryLoader:
             if match is None:
                 raise UnsupportedSessionError("Session not found in OpenF1")
             key = match[0]
-        entries = await self._get(f"drivers?session_key={key}")
-        laps = await self._get(f"laps?session_key={key}")
-        pits = await self._get(f"pit?session_key={key}")
-        stints = await self._get(f"stints?session_key={key}")
-        rc = await self._get(f"race_control?session_key={key}")
-        telemetry: dict[str, tuple[list[dict[str, Any]], list[dict[str, Any]]]] = {}
-        for driver in sorted({str(r["driver_number"]) for r in laps}, key=int):
-            car = await self._get(f"car_data?session_key={key}&driver_number={driver}")
-            pos = await self._get(f"location?session_key={key}&driver_number={driver}")
-            telemetry[driver] = (car, pos)
-        return build_session(laps, pits, stints, rc, telemetry, entries)
+        lists = ("drivers", "laps", "pit", "stints", "race_control")
+        records = {name: await self._get(f"{name}?session_key={key}") for name in lists}
+        laps, windows = _summaries(records)
+
+        def at(seconds: float) -> str:
+            return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%S")
+
+        async def download(numbers: list[int]) -> dict[str, _Channels]:
+            first = min(start for start, _ in windows.values()) - MARGIN.total_seconds()
+            last = max(end for _, end in windows.values()) + MARGIN.total_seconds()
+            rest = f"session_key={key}&date>={at(first)}&date<={at(last)}"
+            car = await self._samples("car_data", numbers, rest)
+            pos = await self._samples("location", numbers, rest)
+            return await asyncio.to_thread(_by_driver, car, pos, numbers)
+
+        return OpenF1Session(laps, windows, records, download, self.traffic)
