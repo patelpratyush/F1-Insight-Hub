@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -8,6 +9,7 @@ import respx
 from f1_worker.sources.openf1_telemetry import (
     REQUEST_GAP_S,
     OpenF1TelemetryLoader,
+    SessionData,
     UnsupportedSessionError,
 )
 
@@ -20,7 +22,7 @@ def iso(sec: float) -> str:
     return (T0 + timedelta(seconds=sec)).isoformat()
 
 
-LAPS = [
+LAPS: list[dict[str, Any]] = [
     {
         "driver_number": 1,
         "lap_number": 1,
@@ -69,6 +71,7 @@ RC = [
 ]
 CAR = [
     {
+        "driver_number": 1,
         "date": iso(s),
         "speed": 200 + s,
         "throttle": 90,
@@ -78,7 +81,10 @@ CAR = [
     }
     for s in range(0, 380, 5)
 ]
-POS = [{"date": iso(s), "x": float(s), "y": float(-s), "z": s / 10} for s in range(0, 380, 10)]
+POS = [
+    {"driver_number": 1, "date": iso(s), "x": float(s), "y": float(-s), "z": s / 10}
+    for s in range(0, 380, 10)
+]
 
 
 def mock_session(**over: Any) -> None:
@@ -94,13 +100,32 @@ def mock_session(**over: Any) -> None:
         respx.get(f"{BASE}/{ep}?session_key={KEY}").mock(
             return_value=httpx.Response(200, json=body)
         )
-    for d, car, pos in ((1, CAR, POS), (16, [], [])):
-        respx.get(f"{BASE}/car_data?session_key={KEY}&driver_number={d}").mock(
-            return_value=httpx.Response(200, json=car)
-        )
-        respx.get(f"{BASE}/location?session_key={KEY}&driver_number={d}").mock(
-            return_value=httpx.Response(200, json=pos)
-        )
+    for kind, rows in (("car_data", CAR), ("location", POS)):
+        respx.get(url__startswith=f"{BASE}/{kind}?").mock(side_effect=answer(rows))
+
+
+def answer(rows: list[dict[str, Any]]) -> Callable[[httpx.Request], httpx.Response]:
+    """What OpenF1 does with our filters on the driver number and the time."""
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        asked = dict(request.url.params.multi_items())
+        low, high = int(asked["driver_number>"]), int(asked["driver_number<"])
+        since, until = (datetime.fromisoformat(asked[f"date{x}"] + "+00:00") for x in "><")
+        found = [
+            r
+            for r in rows
+            if low <= r["driver_number"] <= high
+            and since <= datetime.fromisoformat(r["date"]) <= until
+        ]
+        return httpx.Response(200, json=found) if found else httpx.Response(404)
+
+    return reply
+
+
+async def downloaded(data: SessionData) -> SessionData:
+    async for _ in data.drivers():
+        pass
+    return data
 
 
 class Sleeps:
@@ -127,6 +152,7 @@ async def test_lap_flags_from_laps_pit_stints_and_race_control() -> None:
 async def test_lap_telemetry_slices_the_lap_and_interpolates_position() -> None:
     mock_session()
     data = await OpenF1TelemetryLoader(sleep=Sleeps()).load(2024, 1, "R", T0, KEY)
+    await downloaded(data)
     raw = data.lap_telemetry("1", 2)  # 100 s .. 190 s
     assert raw is not None
     assert raw.t_s[0] == 0.0 and raw.t_s[-1] == 90.0 and len(raw.t_s) == 19
@@ -174,9 +200,48 @@ async def test_paces_requests_and_retries_429() -> None:
         ]
     )
     sleeps = Sleeps()
-    await OpenF1TelemetryLoader(sleep=sleeps).load(2024, 1, "R", T0, KEY)
+    data = await downloaded(await OpenF1TelemetryLoader(sleep=sleeps).load(2024, 1, "R", T0, KEY))
     assert 7.0 in sleeps.calls
-    assert sleeps.calls.count(REQUEST_GAP_S) == 9  # 5 session endpoints + 2 per driver x 2
+    assert data.traffic.requests == 8  # 5 lists, one of them twice, and 2 for the drivers
+    # Nothing here takes any time, so every request but the first has waited for its turn.
+    waits = [s for s in sleeps.calls if s != 7.0]
+    assert waits == [pytest.approx(REQUEST_GAP_S, abs=0.1)] * 7
+
+
+@respx.mock
+async def test_a_driver_missing_from_an_answer_is_asked_for_alone() -> None:
+    laps: list[dict[str, Any]] = [{**LAPS[1], "driver_number": n} for n in (1, 4, 16)]
+    mock_session(laps=laps)
+    rows = [{**r, "driver_number": n} for n in (1, 4, 16) for r in CAR]
+    asked: list[str] = []
+
+    def without_4(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.params["driver_number>"])
+        shown = rows if len(asked) > 1 else [r for r in rows if r["driver_number"] != 4]
+        return answer(shown)(request)
+
+    respx.get(url__startswith=f"{BASE}/car_data?").mock(side_effect=without_4)
+    data = await downloaded(await OpenF1TelemetryLoader(sleep=Sleeps()).load(2024, 1, "R", T0, KEY))
+    assert asked == ["1", "4"]
+    assert data.lap_telemetry("4", 2) is not None
+
+
+@respx.mock
+async def test_asks_for_fewer_drivers_when_openf1_cant_answer() -> None:
+    laps: list[dict[str, Any]] = [{**LAPS[1], "driver_number": n} for n in (1, 4, 16, 63, 81)]
+    mock_session(laps=laps)
+    asked: list[tuple[int, int]] = []
+    rows = [{**r, "driver_number": n} for n in (1, 4, 16, 63, 81) for r in CAR]
+
+    def too_much(request: httpx.Request) -> httpx.Response:
+        p = dict(request.url.params.multi_items())
+        asked.append((int(p["driver_number>"]), int(p["driver_number<"])))
+        return httpx.Response(504) if asked[-1] in ((1, 81), (16, 81)) else answer(rows)(request)
+
+    respx.get(url__startswith=f"{BASE}/car_data?").mock(side_effect=too_much)
+    data = await downloaded(await OpenF1TelemetryLoader(sleep=Sleeps()).load(2024, 1, "R", T0, KEY))
+    assert asked == [(1, 81), (1, 4), (16, 81), (16, 16), (63, 81)]
+    assert all(data.lap_telemetry(str(n), 2) is not None for n in (1, 4, 16, 63, 81))
 
 
 @respx.mock
@@ -201,10 +266,8 @@ async def test_lap_is_padded_to_its_exact_start_and_end() -> None:
         }
     ]
     mock_session(laps=laps)
-    respx.get(f"{BASE}/car_data?session_key={KEY}&driver_number=16").mock(
-        return_value=httpx.Response(200, json=[])
-    )
     data = await OpenF1TelemetryLoader(sleep=Sleeps()).load(2024, 1, "R", T0, KEY)
+    await downloaded(data)
     raw = data.lap_telemetry("1", 2)
     assert raw is not None
     assert raw.t_s[0] == 0.0 and raw.t_s[-1] == pytest.approx(90.0)

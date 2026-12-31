@@ -78,5 +78,5 @@ class ObjectStore:
     async def aget_bytes(self, key: str) -> bytes:
         return await asyncio.to_thread(self.get_bytes, key)
 
-    async def aexists(self, key: str) -> bool:
-        return await asyncio.to_thread(self.exists, key)
+    async def alist_prefix(self, prefix: str) -> list[str]:
+        return await asyncio.to_thread(self.list_prefix, prefix)

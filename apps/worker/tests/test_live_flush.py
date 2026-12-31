@@ -35,20 +35,20 @@ RECORDS: dict[str, list[dict[str, Any]]] = {
         },
         {"driver_number": 99, "lap_number": 1, "lap_duration": 99.0},  # unknown driver: skipped
     ],
-    "pit": [{"driver_number": 1, "lap_number": 20, "pit_duration": 22.4}],
+    "pit": [{"driver_number": 1, "lap_number": 1, "pit_duration": 22.4}],
     "stints": [
         {
             "driver_number": 1,
             "stint_number": 1,
             "compound": "MEDIUM",
             "lap_start": 1,
-            "lap_end": 20,
+            "lap_end": 1,
         },
         {
             "driver_number": 1,
             "stint_number": 2,
             "compound": "HARD",
-            "lap_start": 21,
+            "lap_start": 2,
             "lap_end": None,
         },
     ],
