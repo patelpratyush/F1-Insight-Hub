@@ -7,11 +7,11 @@ import numpy as np
 import pytest
 import respx
 from f1_worker.sources.openf1_telemetry import (
-    REQUEST_GAP_S,
     OpenF1TelemetryLoader,
     SessionData,
     UnsupportedSessionError,
 )
+from f1_worker.sources.openf1_turns import Turns
 
 BASE = "https://api.openf1.org/v1"
 KEY = 9472
@@ -128,18 +128,17 @@ async def downloaded(data: SessionData) -> SessionData:
     return data
 
 
-class Sleeps:
-    def __init__(self) -> None:
-        self.calls: list[float] = []
+async def at_once(_seconds: float) -> None: ...
 
-    async def __call__(self, s: float) -> None:
-        self.calls.append(s)
+
+def loader() -> OpenF1TelemetryLoader:
+    return OpenF1TelemetryLoader(turns=Turns(sleep=at_once))
 
 
 @respx.mock
 async def test_lap_flags_from_laps_pit_stints_and_race_control() -> None:
     mock_session()
-    data = await OpenF1TelemetryLoader(sleep=Sleeps()).load(2024, 1, "R", T0, KEY)
+    data = await loader().load(2024, 1, "R", T0, KEY)
     assert data.entries() == ENTRIES
     by = {(lap.driver_ref, lap.lap_number): lap for lap in data.laps()}
     assert by[("1", 1)].is_pit_out and by[("1", 4)].is_pit_in and by[("1", 3)].deleted
@@ -151,7 +150,7 @@ async def test_lap_flags_from_laps_pit_stints_and_race_control() -> None:
 @respx.mock
 async def test_lap_telemetry_slices_the_lap_and_interpolates_position() -> None:
     mock_session()
-    data = await OpenF1TelemetryLoader(sleep=Sleeps()).load(2024, 1, "R", T0, KEY)
+    data = await loader().load(2024, 1, "R", T0, KEY)
     await downloaded(data)
     raw = data.lap_telemetry("1", 2)  # 100 s .. 190 s
     assert raw is not None
@@ -181,17 +180,17 @@ async def test_resolves_session_key_by_date_when_unknown() -> None:
             ],
         )
     )
-    data = await OpenF1TelemetryLoader(sleep=Sleeps()).load(2024, 1, "R", T0, None)
+    data = await loader().load(2024, 1, "R", T0, None)
     assert len(data.laps()) == 5
 
 
 async def test_before_2023_is_unsupported() -> None:
     with pytest.raises(UnsupportedSessionError, match="before 2023"):
-        await OpenF1TelemetryLoader(sleep=Sleeps()).load(2022, 1, "R", T0, KEY)
+        await loader().load(2022, 1, "R", T0, KEY)
 
 
 @respx.mock
-async def test_paces_requests_and_retries_429() -> None:
+async def test_a_refused_request_is_sent_again() -> None:
     mock_session()
     respx.get(f"{BASE}/pit?session_key={KEY}").mock(
         side_effect=[
@@ -199,13 +198,9 @@ async def test_paces_requests_and_retries_429() -> None:
             httpx.Response(200, json=PIT),
         ]
     )
-    sleeps = Sleeps()
-    data = await downloaded(await OpenF1TelemetryLoader(sleep=sleeps).load(2024, 1, "R", T0, KEY))
-    assert 7.0 in sleeps.calls
+    data = await downloaded(await loader().load(2024, 1, "R", T0, KEY))
+    assert data.records["pit"] == PIT
     assert data.traffic.requests == 8  # 5 lists, one of them twice, and 2 for the drivers
-    # Nothing here takes any time, so every request but the first has waited for its turn.
-    waits = [s for s in sleeps.calls if s != 7.0]
-    assert waits == [pytest.approx(REQUEST_GAP_S, abs=0.1)] * 7
 
 
 @respx.mock
@@ -221,7 +216,7 @@ async def test_a_driver_missing_from_an_answer_is_asked_for_alone() -> None:
         return answer(shown)(request)
 
     respx.get(url__startswith=f"{BASE}/car_data?").mock(side_effect=without_4)
-    data = await downloaded(await OpenF1TelemetryLoader(sleep=Sleeps()).load(2024, 1, "R", T0, KEY))
+    data = await downloaded(await loader().load(2024, 1, "R", T0, KEY))
     assert asked == ["1", "4"]
     assert data.lap_telemetry("4", 2) is not None
 
@@ -239,7 +234,7 @@ async def test_asks_for_fewer_drivers_when_openf1_cant_answer() -> None:
         return httpx.Response(504) if asked[-1] in ((1, 81), (16, 81)) else answer(rows)(request)
 
     respx.get(url__startswith=f"{BASE}/car_data?").mock(side_effect=too_much)
-    data = await downloaded(await OpenF1TelemetryLoader(sleep=Sleeps()).load(2024, 1, "R", T0, KEY))
+    data = await downloaded(await loader().load(2024, 1, "R", T0, KEY))
     assert asked == [(1, 81), (1, 4), (16, 81), (16, 16), (63, 81)]
     assert all(data.lap_telemetry(str(n), 2) is not None for n in (1, 4, 16, 63, 81))
 
@@ -249,7 +244,7 @@ async def test_server_error_fails_loudly() -> None:
     mock_session()
     respx.get(f"{BASE}/laps?session_key={KEY}").mock(return_value=httpx.Response(500))
     with pytest.raises(httpx.HTTPStatusError):
-        await OpenF1TelemetryLoader(sleep=Sleeps()).load(2024, 1, "R", T0, KEY)
+        await loader().load(2024, 1, "R", T0, KEY)
 
 
 @respx.mock
@@ -266,7 +261,7 @@ async def test_lap_is_padded_to_its_exact_start_and_end() -> None:
         }
     ]
     mock_session(laps=laps)
-    data = await OpenF1TelemetryLoader(sleep=Sleeps()).load(2024, 1, "R", T0, KEY)
+    data = await loader().load(2024, 1, "R", T0, KEY)
     await downloaded(data)
     raw = data.lap_telemetry("1", 2)
     assert raw is not None

@@ -2,8 +2,7 @@
 
 FastF1 would be the usual source, but F1's timing archive now requires an F1 TV subscription.
 `load()` fetches the lists of a session. `drivers()` then downloads the car data, a few drivers with
-each request and only from the first lap to the last: 13 requests for a race instead of 45. Requests
-are paced for the free tier's 30 a minute.
+each request and only from the first lap to the last: 13 requests for a race instead of 45.
 """
 
 import asyncio
@@ -21,10 +20,10 @@ from f1_core.telemetry.resample import RawLap
 from f1_core.telemetry.sectors import LapSummary
 
 from f1_worker.scheduling import match_session_key
+from f1_worker.sources.openf1_turns import Turns
 
 BASE = "https://api.openf1.org/v1"
 FIRST_TELEMETRY_YEAR = 2023
-REQUEST_GAP_S = 2.1  # from start to start: 30 requests/min free tier, with margin
 DRIVERS_AT_ONCE = 5  # 13 to 17 MB of JSON for a race, which OpenF1 answers in 5 s
 MARGIN = timedelta(
     minutes=1
@@ -234,33 +233,27 @@ class OpenF1TelemetryLoader:
     def __init__(
         self,
         client: httpx.AsyncClient | None = None,
-        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        turns: Turns | None = None,
     ) -> None:
         self.client = client or httpx.AsyncClient(timeout=60.0)
-        self._sleep = sleep
-        self._next = 0.0
+        self.turns = turns or Turns()
         self.traffic = Traffic()
 
     async def _get(self, path: str) -> list[dict[str, Any]]:
+        async def send() -> httpx.Response:
+            self.traffic.requests += 1
+            return await self.client.get(f"{BASE}/{path}")
+
         started = time.monotonic()
         try:
-            for attempt in range(4):
-                if (wait := self._next - time.monotonic()) > 0:
-                    await self._sleep(wait)
-                self._next = time.monotonic() + REQUEST_GAP_S
-                self.traffic.requests += 1
-                resp = await self.client.get(f"{BASE}/{path}")
-                if resp.status_code == 404:  # OpenF1's "no results"
-                    return []
-                if resp.status_code == 429 and attempt < 3:
-                    await self._sleep(float(resp.headers.get("retry-after", 10)))
-                    continue
-                resp.raise_for_status()  # anything else fails the job visibly
-                data: list[dict[str, Any]] = await asyncio.to_thread(resp.json)
-                return data
+            resp = await self.turns.ask(send)
+            if resp.status_code == 404:  # OpenF1's "no results"
+                return []
+            resp.raise_for_status()  # anything else fails the job visibly
+            data: list[dict[str, Any]] = await asyncio.to_thread(resp.json)
+            return data
         finally:
             self.traffic.seconds += time.monotonic() - started
-        raise RuntimeError("unreachable")
 
     async def _samples(self, kind: str, numbers: list[int], rest: str) -> list[dict[str, Any]]:
         """Several drivers' samples in one answer, or in halves if that is too much for OpenF1."""

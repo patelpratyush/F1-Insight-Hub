@@ -9,6 +9,7 @@ import structlog
 from f1_core.live.events import Kind, LiveEvent
 
 from f1_worker.resilience import CircuitBreaker
+from f1_worker.sources.openf1_turns import Turns
 
 BASE = "https://api.openf1.org/v1"
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)  # ts for records without a date (sorts first)
@@ -103,14 +104,18 @@ def _ts(raw: Any) -> datetime:
 
 class OpenF1Client:
     def __init__(
-        self, client: httpx.AsyncClient | None = None, breaker: CircuitBreaker | None = None
+        self,
+        client: httpx.AsyncClient | None = None,
+        breaker: CircuitBreaker | None = None,
+        turns: Turns | None = None,
     ) -> None:
         self.client = client or httpx.AsyncClient(timeout=5.0)
         self.breaker = breaker or CircuitBreaker(failure_threshold=5, reset_seconds=30)
+        self.turns = turns or Turns()
 
     async def _get(self, url: str) -> list[dict[str, Any]]:
         async def go() -> list[dict[str, Any]]:
-            resp = await self.client.get(url)
+            resp = await self.turns.ask(lambda: self.client.get(url))
             if resp.status_code == 404:  # OpenF1 answers 404 for "no results"
                 return []
             resp.raise_for_status()

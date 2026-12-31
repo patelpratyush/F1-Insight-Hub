@@ -39,6 +39,7 @@ from f1_worker.scheduling import (
 from f1_worker.sources.jolpica import JolpicaClient
 from f1_worker.sources.openf1 import OpenF1Client
 from f1_worker.sources.openf1_telemetry import OpenF1TelemetryLoader
+from f1_worker.sources.openf1_turns import Turns
 from f1_worker.sources.openmeteo import OpenMeteoClient
 from f1_worker.sources.rss import RssClient
 
@@ -206,9 +207,10 @@ async def on_startup(ctx: dict[str, Any]) -> None:
     ctx["engine"] = make_engine(cfg.database_url, pool_size=5, max_overflow=5)
     ctx["session_factory"] = make_session_factory(ctx["engine"])
     ctx["jolpica"] = JolpicaClient()
-    ctx["openf1"] = OpenF1Client()
+    turns = Turns()  # one queue, as the limits are for all requests together
+    ctx["openf1"] = OpenF1Client(turns=turns)
     ctx["openmeteo"] = OpenMeteoClient()
-    ctx["telemetry_loader"] = OpenF1TelemetryLoader()
+    ctx["telemetry_loader"] = OpenF1TelemetryLoader(turns=turns)
     ctx["rss"] = RssClient()
     ctx["email_sender"] = (
         ResendEmailSender(

@@ -4,8 +4,16 @@ import httpx
 import pytest
 import respx
 from f1_worker.sources.openf1 import ENDPOINTS, OpenF1Client, OpenF1Unavailable
+from f1_worker.sources.openf1_turns import Turns
 
 BASE = "https://api.openf1.org/v1"
+
+
+async def at_once(_seconds: float) -> None: ...
+
+
+def client() -> OpenF1Client:
+    return OpenF1Client(turns=Turns(sleep=at_once))
 
 
 def _empty_except(**bodies: list[dict[str, object]]) -> None:
@@ -34,7 +42,7 @@ async def test_normalises_position_and_interval_events() -> None:
             },
         ],
     )
-    events = await OpenF1Client().events_since(9158, None)
+    events = await client().events_since(9158, None)
     assert {e.kind for e in events} == {"position", "interval"}
     lapped = next(e for e in events if e.driver_number == 4)
     assert lapped.data == {"gap_to_leader": "+1 LAP", "interval": None}
@@ -92,7 +100,7 @@ async def test_normalises_laps_stints_pit_flags_and_weather() -> None:
             }
         ],
     )
-    by_kind = {e.kind: e for e in await OpenF1Client().events_since(9158, None)}
+    by_kind = {e.kind: e for e in await client().events_since(9158, None)}
     assert set(by_kind) == {"lap", "stint", "pit", "flag", "weather"}
     assert by_kind["lap"].data == {
         "lap_number": 3,
@@ -110,7 +118,7 @@ async def test_normalises_laps_stints_pit_flags_and_weather() -> None:
 async def test_after_cursor_is_sent_per_endpoint() -> None:
     _empty_except()
     after = {"position": datetime(2025, 3, 16, 4, 5, tzinfo=UTC)}
-    await OpenF1Client().events_since(9158, after)
+    await client().events_since(9158, after)
     sent = {c.request.url.path.rsplit("/", 1)[1]: str(c.request.url) for c in respx.calls}
     assert (
         "date%3E=2025-03-16T04:05:00" in sent["position"]
@@ -122,7 +130,7 @@ async def test_after_cursor_is_sent_per_endpoint() -> None:
 @respx.mock
 async def test_empty_feed_returns_no_events() -> None:
     _empty_except()
-    assert await OpenF1Client().events_since(9158, None) == []
+    assert await client().events_since(9158, None) == []
 
 
 @respx.mock
@@ -130,14 +138,14 @@ async def test_http_404_for_unknown_session_returns_empty_and_no_crash() -> None
     respx.get(url__startswith=BASE).mock(
         return_value=httpx.Response(404, json={"detail": "No results found."})
     )
-    assert await OpenF1Client().events_since(1, None) == []
+    assert await client().events_since(1, None) == []
 
 
 @respx.mock
 async def test_one_failing_endpoint_is_skipped() -> None:
     _empty_except(position=[{"driver_number": 1, "position": 1, "date": "2025-03-16T04:05:00Z"}])
     respx.get(url__startswith=f"{BASE}/laps?").mock(return_value=httpx.Response(500))
-    events = await OpenF1Client().events_since(9158, None)
+    events = await client().events_since(9158, None)
     assert [e.kind for e in events] == ["position"]
 
 
@@ -145,4 +153,4 @@ async def test_one_failing_endpoint_is_skipped() -> None:
 async def test_all_endpoints_failing_raises_unavailable() -> None:
     respx.get(url__startswith=BASE).mock(side_effect=httpx.ConnectError("down"))
     with pytest.raises(OpenF1Unavailable):
-        await OpenF1Client().events_since(9158, None)
+        await client().events_since(9158, None)
