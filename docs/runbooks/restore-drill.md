@@ -28,6 +28,14 @@ Record each drill in the log at the bottom.
 2. Railway → Worker → Variables: `BACKUP_ENABLED=true`. Redeploy.
 3. After the next 02:15 UTC run, check the worker logs for `backup_uploaded key=backups/... size_bytes=...` and the object in R2.
 
+## The quick way: on GitHub
+
+Actions > restore-drill > Run workflow, on `main`. It takes the newest backup from R2, restores it into an empty Postgres 18 on GitHub's
+machine, compares every table with the backup and the main tables with production, and throws the copy away. Production is only read. The logs are public,
+so they name tables and verdicts, not row counts. "Differs" on a table that changed since the backup is normal; a table that came back empty fails the run.
+
+The way below does the same on your own computer.
+
 ## Restore drill against production (repeat at least every 7 days before launch)
 
 Never restore into the production database: `--clean` drops every object the dump contains.
