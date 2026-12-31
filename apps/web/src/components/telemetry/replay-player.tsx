@@ -9,12 +9,14 @@ import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 import type { LapRef } from "@/lib/compare-url";
 import type { GridDriver } from "@/lib/grid";
+import { LAPS_WAITING } from "@/lib/laps-waiting";
 
 const NOBODY: GridDriver[] = [];
 
 const COPY = {
   loading: ["Loading laps", "Fetching this session's telemetry."],
   processing: ["Telemetry is processing", "This session's telemetry isn't ready yet. This page retries on its own."],
+  waiting: LAPS_WAITING,
   disabled: ["Telemetry isn't enabled yet", "Lap telemetry isn't switched on for this site yet. Race results still work."],
   none: ["No laps to replay", "None of this session's laps has complete telemetry."],
   error: ["Couldn't load the replay", ""],

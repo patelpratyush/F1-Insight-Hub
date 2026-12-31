@@ -18,7 +18,7 @@ export interface Place {
 }
 
 export type ReplayLoad =
-  | { kind: "loading" | "processing" | "disabled" | "none" }
+  | { kind: "loading" | "processing" | "waiting" | "disabled" | "none" }
   | { kind: "error"; message: string }
   | {
       kind: "ready";
@@ -73,7 +73,8 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
     const show = (next: ReplayLoad) => {
       if (!cancelled) setLoad(next);
     };
-    const again = () => {
+    const again = (answer: unknown) => {
+      if ((answer as { status?: string } | undefined)?.status === "waiting") return show({ kind: "waiting" }); // for hours
       show({ kind: "processing" });
       if (!cancelled) timer = setTimeout(() => void run(), RETRY_MS);
     };
@@ -101,7 +102,7 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
         } else {
           const r = await list;
           if (!r) throw new Error("unreachable");
-          if (r.response.status === 202) return again();
+          if (r.response.status === 202) return again(r.data);
           if (r.response.status === 503) return show({ kind: "disabled" });
           if (!r.data || !("laps" in r.data)) return show({ kind: "error", message: isOutage(r.response) ? NOT_SAVED : (problem(r.error) ?? "Couldn't load this session's laps.") });
           offer(r.data.laps, r.response);
@@ -115,7 +116,7 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
           api.GET("/v1/telemetry/{season}/{rnd}/{session}/compare", { params: { path, query: { a: ref(first), b: ref(second ?? first) } } }),
           api.GET("/v1/telemetry/{season}/{rnd}/{session}/track", { params: { path, query: { driver: first.driver, lap: first.lap } } }),
         ]);
-        if (c.response.status === 202 || tr.response.status === 202) return again();
+        if (c.response.status === 202 || tr.response.status === 202) return again(c.response.status === 202 ? c.data : tr.data);
         if (c.response.status === 503 || tr.response.status === 503) return show({ kind: "disabled" });
         if (!(c.data && tr.data && "distance_m" in c.data && "x" in tr.data)) {
           return show({ kind: "error", message: isOutage(c.response) || isOutage(tr.response) ? LAPS_NOT_SAVED : (problem(c.error ?? tr.error) ?? "Couldn't load these laps.") });

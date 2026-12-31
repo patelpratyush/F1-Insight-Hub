@@ -55,11 +55,29 @@ Actions > scheduled-jobs > Run workflow, or from your computer with `DATABASE_UR
 | Certain jobs, due or not | Jobs: `standings,results` | `--only standings,results` |
 | A whole past season: calendar, results, standings, predictions | `season`, 2025 | `--reprocess season --season 2025` |
 | Its laps, tyres and stops | `laps`, 2025 | `--reprocess laps --season 2025` |
+| Results of certain rounds again, for penalties that came more than two weeks later | `results`, 2026, rounds `6,9` | `--reprocess results --season 2026 --rounds 6,9` |
 | Lap traces of certain rounds first | `missing`, 2026, rounds `6,23` | `--reprocess missing --season 2026 --rounds 6,23` |
 | Sessions that failed | `failed`, 2026 | `--reprocess failed --season 2026` |
 | Files from older code | `outdated`, 2025 | `--reprocess outdated --season 2025` |
 
 `--max-minutes` (5 to 110 in the workflow, 25 if left alone) stops it starting new work after that long. The rest waits for the next run.
+
+## When a session has no laps
+
+`telemetry_status` says why, and so do `/telemetry` and `/replay`:
+
+| Status | Meaning | Tried again |
+|---|---|---|
+| `pending`, `processing` | Its turn hasn't come, or it is being worked on | Next run; after 3 hours if cut off |
+| `waiting` | OpenF1 can't be reached, or hasn't published all of it yet | After 3 hours |
+| `missing` | More than a week old, and OpenF1 gave the same incomplete answer twice, over 3 hours apart | Once a month, until a year after the session |
+| `failed` | A mistake on our side. The reason is in the `error` column | Only by hand: `failed` |
+| `ready` | Its laps can be opened | |
+
+A run doesn't fail over sessions that OpenF1 hasn't got: the summary lists them as "not available". It does fail on anything
+else, and when three or more are missing and none worked, as then OpenF1 has probably changed.
+
+Known: Azerbaijan 2025, qualifying. OpenF1 has its tyres and car data but no laps.
 
 ## Repairing 2025
 

@@ -18,6 +18,7 @@ from f1_db.models import (
     TelemetryStatus,
 )
 from f1_worker import run_once, settings
+from f1_worker.jobs.session_rows import IncompleteAnswerError
 from f1_worker.run_once import JOBS, Job, NoQueue, Outcome, attempt, run_due
 from f1_worker.sources.jolpica import ParsedRace, ParsedResult
 from sqlalchemy import select, text
@@ -392,6 +393,41 @@ async def test_a_session_that_cant_be_processed_doesnt_stop_the_rest(
     with pytest.raises(httpx.ConnectError):
         await run_once.run_telemetry(ctx)
     assert tried == [1, 2]
+
+    # What OpenF1 hasn't got is said, and only that.
+    tried.clear()
+    bad = {2: IncompleteAnswerError("2025/17/Q: no laps")}
+    telemetry = next(j for j in run_once.JOBS if j.name == "telemetry")
+    out = await attempt(telemetry, ctx)
+    assert (out.status, out.detail) == ("ok", "4; not available: 2025/17/Q: no laps")
+    assert tried == [1, 2, 3, 4, 5]
+
+    # Next to a real failure it hides nothing.
+    bad[4] = ValueError("ours")
+    out = await attempt(telemetry, ctx)
+    assert (out.status, out.detail) == ("failed", "ValueError: ours")
+
+    # And all of them missing isn't taken at its word.
+    bad = {n: IncompleteAnswerError("no laps") for n in range(1, 6)}
+    assert (await attempt(telemetry, ctx)).status == "failed"
+
+
+async def test_results_of_certain_rounds_are_fetched_again(
+    monkeypatch: pytest.MonkeyPatch, ctx: dict[str, Any], seed_races: Any
+) -> None:
+    f = ctx["session_factory"]
+    await seed_races({(2025, 6): {}, (2025, 9): {}, (2025, 10): {}})
+    asked: list[tuple[int, int]] = []
+
+    async def ingest(_f: object, _source: object, season: int, rnd: int) -> int:
+        asked.append((season, rnd))
+        return 1
+
+    monkeypatch.setattr(settings, "ingest_results", ingest)
+    ctx |= {"jolpica": None, "rounds": await run_once.raced_rounds(f, 2025, [6, 9, 30])}
+    assert await settings.results_task(ctx) == 2 and asked == [(2025, 6), (2025, 9)]
+    ctx["rounds"] = []  # none of those asked for: not the usual ones instead
+    assert await settings.results_task(ctx) == 0
 
 
 async def test_no_session_is_started_that_the_run_cant_finish(

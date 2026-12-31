@@ -177,4 +177,14 @@ describe("useReplayData", () => {
     const { result } = renderHook(() => useReplayData(source, ...pair));
     await waitFor(() => expect(result.current.load.kind).toBe(kind));
   });
+  it("says that a session has to wait for OpenF1, and doesn't keep asking", async () => {
+    answer({ laps: [202, { status: "waiting" }] });
+    const { result } = renderHook(() => useReplayData(source, null, null));
+    await waitFor(() => expect(result.current.load.kind).toBe("waiting"));
+  });
+  it("passes on why a session has no laps", async () => {
+    answer({ laps: [404, { title: "No lap data for this session", detail: "OpenF1 has none" }] });
+    const { result } = renderHook(() => useReplayData(source, null, null));
+    await waitFor(() => expect(result.current.load).toEqual({ kind: "error", message: "OpenF1 has none" }));
+  });
 });

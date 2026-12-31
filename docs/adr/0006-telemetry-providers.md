@@ -65,6 +65,20 @@ The rest needs a session loaded from Formula 1: lap validity, driver ahead, trac
 
 `SessionData` is what the telemetry job needs from a source, and `RawLap` is one lap of samples. From there on everything reads the stored laps: the API, the 3D replay, the corner analysis and the strategy model never see OpenF1. Lap, stop, tyre and result rows name their source. A second source would be one more class, and must not be mixed into a session that another one supplied: the clocks and coordinates differ.
 
+## Sessions OpenF1 hasn't got
+
+Azerbaijan 2025, qualifying, for example: OpenF1 has the entry list, tyres, race control, car data and positions, and no laps (404, tried 2026-12-31). Other free places to get them:
+
+| Source | Has it? | Usable? |
+|---|---|---|
+| Jolpica | Each driver's best time in Q1, Q2 and Q3 | Already shown as the result. No lap numbers or sectors, so no traces |
+| Formula 1's archive, FastF1 | Probably | No: 401 without an F1 TV subscription |
+| FIA timing documents (PDF) | Lap times | For people to read. No terms for reuse found |
+| [TracingInsights](https://github.com/TracingInsights/2026) | Not checked | Not for now. A volunteer's copy, described as coming from Formula 1's feeds through FastF1, under Apache 2.0. Whether they can license it is unclear, and its clock would have to be matched to OpenF1's |
+| Working the laps out from OpenF1's positions | Possible | Not done: times would be estimates next to measured ones |
+
+So such a session is shown as having no lap data, and OpenF1 is asked again once a month for a year.
+
 ## When to look again
 
 OpenF1 ends its free tier or stops, FastF1 works without a subscription, or live timing gets a budget.

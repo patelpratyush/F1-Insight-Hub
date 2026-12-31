@@ -26,7 +26,7 @@ from f1_db.models import (
 from f1_db.session import make_engine, make_session_factory
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
+from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 YEAR = 2024
@@ -183,6 +183,31 @@ async def test_laps_202_while_processing(client: AsyncClient, seeded: None) -> N
     r = await client.get(f"/v1/telemetry/{YEAR}/1/Q/laps")
     assert r.status_code == 202 and r.headers["retry-after"] == "15"
     assert r.json() == {"status": "processing"}
+
+
+@pytest.mark.parametrize(
+    ("state", "code", "says"),
+    [
+        ("waiting", 202, '{"status":"waiting"}'),
+        ("missing", 404, "has no complete lap data for this session"),
+        ("failed", 404, "Something went wrong on our side"),
+    ],
+)
+async def test_says_why_a_session_has_no_laps(
+    client: AsyncClient, pg_url: str, seeded: None, state: str, code: int, says: str
+) -> None:
+    engine = make_engine(pg_url)
+    async with engine.begin() as c:
+        await c.execute(
+            update(TelemetryStatus)
+            .where(TelemetryStatus.status == "processing")
+            .values(status=state, error="cars [1, 4] at line 12")
+        )
+    await engine.dispose()
+    r = await client.get(f"/v1/telemetry/{YEAR}/1/Q/laps")
+    assert r.status_code == code and says in r.text and "line 12" not in r.text
+    rows = (await client.get("/v1/telemetry/sessions", params={"season": YEAR})).json()
+    assert {r["type"]: r["telemetry_status"] for r in rows}["Q"] == state
 
 
 async def test_unknown_session_is_404(client: AsyncClient, seeded: None) -> None:

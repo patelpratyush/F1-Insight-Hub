@@ -2568,7 +2568,8 @@
           "status": {
             "enum": [
               "pending",
-              "processing"
+              "processing",
+              "waiting"
             ],
             "title": "Status",
             "type": "string"
@@ -3694,6 +3695,14 @@
             "type": "string"
           },
           "telemetry_status": {
+            "enum": [
+              "pending",
+              "processing",
+              "ready",
+              "waiting",
+              "missing",
+              "failed"
+            ],
             "title": "Telemetry Status",
             "type": "string"
           },

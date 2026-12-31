@@ -6,6 +6,7 @@ import { SavedNotice } from "@/components/saved-notice";
 import { isOutage, NOT_SAVED, openableLaps } from "@/lib/saved-data";
 import { CompareCharts, CompareState, ProcessingState } from "@/components/telemetry/compare-state";
 import { FIRST_TELEMETRY_SEASON } from "@/lib/lap-sessions";
+import { LAPS_WAITING } from "@/lib/laps-waiting";
 import { SESSION_LABELS, TelemetryUnavailable } from "@/components/telemetry/session-picker";
 import { getApi, PUBLIC } from "@/lib/api";
 import { buildCompare, parseCompare, type LapRef } from "@/lib/compare-url";
@@ -97,9 +98,9 @@ export default async function TelemetrySessionPage({ params, searchParams }: { p
   } else if (response.status === 503) {
     body = <TelemetryUnavailable title="Telemetry isn't enabled yet" detail="Lap telemetry will appear here once processing is switched on." />;
   } else if (response.status === 202) {
-    body = <ProcessingState />;
+    body = data?.status === "waiting" ? <TelemetryUnavailable title={LAPS_WAITING[0]} detail={LAPS_WAITING[1]} /> : <ProcessingState />;
   } else if (response.status === 404) {
-    body = <TelemetryUnavailable title="Telemetry unavailable" detail={problemDetail(error) ?? "No telemetry for this session."} />;
+    body = <TelemetryUnavailable title={(error as { title?: string } | undefined)?.title ?? "Telemetry unavailable"} detail={problemDetail(error) ?? "No telemetry for this session."} />;
   } else if (!data || data.status !== "ready") {
     throw new Error(`telemetry laps ${season}/${round}/${session}: HTTP ${response.status}`);
   } else {

@@ -624,7 +624,7 @@ async def test_a_contradictory_answer_changes_nothing(
     with pytest.raises(IncompleteAnswerError):
         await process_session_telemetry(session_factory, MemoryStore(), FakeLoader(cut), two_cars)
     nothing = await held(session_factory)
-    assert nothing["LapRecord"] == 0 and nothing["status"] == "failed"
+    assert nothing["LapRecord"] == 0 and nothing["status"] == "waiting"
 
     store = MemoryStore()
     await process_session_telemetry(
@@ -644,7 +644,7 @@ async def test_a_session_without_most_of_its_car_data_isnt_ready(
     with pytest.raises(IncompleteAnswerError, match="7 of its laps"):
         await process_session_telemetry(session_factory, MemoryStore(), FakeLoader(data), two_cars)
     now = await held(session_factory)
-    assert now["status"] == "failed" and now["TelemetryIndex"] == 0
+    assert now["status"] == "waiting" and now["TelemetryIndex"] == 0
 
 
 @pytest.mark.parametrize("cut_off", [False, True])
@@ -667,7 +667,8 @@ async def test_an_interrupted_upload_is_taken_up_again(
     now = await held(session_factory)
     assert len(broken.objects) == 5
     # Not ready, nothing listed, and due again by itself.
-    assert (now["status"], now["LapRecord"], now["TelemetryIndex"]) == ("processing", 0, 0)
+    state = "processing" if cut_off else "waiting"
+    assert (now["status"], now["LapRecord"], now["TelemetryIndex"]) == (state, 0, 0)
 
     store = MemoryStore()
     store.objects = dict(broken.objects)
@@ -680,6 +681,86 @@ async def test_an_interrupted_upload_is_taken_up_again(
     assert listed == set(store.objects)
 
 
+NOTHING = answer({}, stints=answer({1: 6, 4: 6}).records["stints"])  # as Azerbaijan 2025, Q
+
+
+async def look(f: async_sessionmaker[AsyncSession], sid: uuid.UUID, data: Any) -> TelemetryStatus:
+    with pytest.raises((IncompleteAnswerError, httpx.ConnectError)):
+        await process_session_telemetry(f, MemoryStore(), FakeLoader(data), sid)
+    return await _status(f, sid)
+
+
+async def later(f: async_sessionmaker[AsyncSession], sid: uuid.UUID, **ago: int) -> bool:
+    """So long after the last look, is it due?"""
+    async with f() as s, s.begin():
+        row = await s.get_one(TelemetryStatus, sid)
+        row.updated_at = datetime.now(UTC) - timedelta(**ago)
+    return await sessions_needing_telemetry(f) == [sid]
+
+
+async def begins(f: async_sessionmaker[AsyncSession], sid: uuid.UUID, days_ago: int) -> None:
+    async with f() as s, s.begin():
+        started = datetime.now(UTC) - timedelta(days=days_ago)
+        (await s.get_one(RaceSession, sid)).starts_at = started
+
+
+async def test_what_openf1_hasnt_got_is_missing_once_seen_twice(
+    session_factory: async_sessionmaker[AsyncSession], two_cars: uuid.UUID
+) -> None:
+    f = session_factory
+    await begins(f, two_cars, days_ago=100)
+    first = await look(f, two_cars, NOTHING)
+    assert (first.status, first.error) == ("waiting", "OpenF1 has no laps for this session")
+    assert not await later(f, two_cars, hours=2)
+    assert (await look(f, two_cars, NOTHING)).status == "waiting"  # too soon to tell them apart
+    assert await later(f, two_cars, hours=4)
+    assert (await look(f, two_cars, NOTHING)).status == "missing"
+
+    # Looked for once a month, and not after a year.
+    assert not await later(f, two_cars, days=29)
+    assert await later(f, two_cars, days=31)
+    assert (await look(f, two_cars, NOTHING)).status == "missing"
+    await begins(f, two_cars, days_ago=366)
+    assert not await later(f, two_cars, days=31)
+
+    # OpenF1 has added it.
+    done = FakeLoader(answer({1: 6, 4: 6}))
+    assert await process_session_telemetry(f, MemoryStore(), done, two_cars) == 12
+    assert (await _status(f, two_cars)).status == "ready"
+
+
+async def test_an_outage_or_a_new_session_is_never_missing(
+    session_factory: async_sessionmaker[AsyncSession], two_cars: uuid.UUID
+) -> None:
+    f = session_factory
+    await begins(f, two_cars, days_ago=100)
+    for _ in range(3):
+        assert (await look(f, two_cars, httpx.ConnectError("away"))).status == "waiting"
+        assert await later(f, two_cars, hours=4)
+    # The outage says nothing about the session, so this is the first look at it.
+    assert (await look(f, two_cars, NOTHING)).status == "waiting"
+
+    await begins(f, two_cars, days_ago=2)
+    for _ in range(3):
+        assert await later(f, two_cars, hours=4)
+        assert (await look(f, two_cars, NOTHING)).status == "waiting"
+
+
+async def test_our_own_mistakes_still_fail(
+    session_factory: async_sessionmaker[AsyncSession], two_cars: uuid.UUID
+) -> None:
+    for _ in range(2):
+        with pytest.raises(ValueError, match="ours"):
+            await process_session_telemetry(
+                session_factory, MemoryStore(), FakeLoader(ValueError("ours")), two_cars
+            )
+        assert (await _status(session_factory, two_cars)).status == "failed"
+        assert not await later(session_factory, two_cars, days=40)
+    empty = answer({1: 6})
+    empty.records["stints"], empty.records["laps"], empty._laps = [], [], []
+    assert (await look(session_factory, two_cars, empty)).status == "waiting"  # not "ready", empty
+
+
 async def test_an_incomplete_answer_is_tried_again_while_the_session_is_new(
     session_factory: async_sessionmaker[AsyncSession], two_cars: uuid.UUID
 ) -> None:
@@ -688,4 +769,4 @@ async def test_an_incomplete_answer_is_tried_again_while_the_session_is_new(
     cut = answer({1: 3}, stints=answer({1: 6}).records["stints"])
     with pytest.raises(IncompleteAnswerError):
         await process_session_telemetry(session_factory, MemoryStore(), FakeLoader(cut), two_cars)
-    assert (await held(session_factory))["status"] == "processing"
+    assert (await held(session_factory))["status"] == "waiting"

@@ -6,12 +6,13 @@ export const SESSION_LABELS: Record<string, string> = {
   R: "Race", Q: "Qualifying", SPRINT: "Sprint", SQ: "Sprint Qualifying",
 };
 const STATUS_LABELS: Record<string, string> = {
-  ready: "Ready", processing: "Processing", pending: "Not processed yet", failed: "Unavailable",
+  ready: "Ready", processing: "Processing", pending: "Not processed yet",
+  waiting: "Temporarily unavailable", missing: "No lap data", failed: "Unavailable",
 };
 
 const sessionBtn = "inline-flex min-h-11 items-center gap-2 rounded-lg px-3.5 text-[15px]";
 
-/** Seasons along the top, then one compact row per race with its sessions as buttons; failed sessions aren't linked. */
+/** Seasons along the top, then one compact row per race with its sessions as buttons; sessions without laps to come aren't linked. */
 export function SessionPicker({
   sessions, season, seasons, opens = "telemetry",
 }: { sessions: TelemetrySession[]; season: number; seasons: number[]; opens?: "telemetry" | "replay" }) {
@@ -42,6 +43,11 @@ export function SessionPicker({
           Sessions marked Processing or Not processed yet are still being prepared. Open one and it fills in once the laps are ready.
         </p>
       ) : null}
+      {sessions.some((s) => s.telemetry_status === "missing") ? (
+        <p className="text-[15px] text-carbon-200">
+          No lap data: OpenF1, where our laps come from, doesn&apos;t have that session in full. We check again once a month, until a year after it.
+        </p>
+      ) : null}
       {races.length === 0 ? (
         <p className="rounded-[14px] bg-carbon-800 p-6 text-carbon-200">No finished sessions in {season} yet.</p>
       ) : (
@@ -57,7 +63,7 @@ export function SessionPicker({
                   const label = SESSION_LABELS[s.type] ?? s.type;
                   const status = STATUS_LABELS[s.telemetry_status] ?? s.telemetry_status;
                   const name = `${label}, ${status.toLowerCase()}`;
-                  if (s.telemetry_status === "failed") {
+                  if (s.telemetry_status === "failed" || s.telemetry_status === "missing") {
                     return (
                       <li key={s.type}>
                         <span aria-label={name} className={cn(sessionBtn, "border border-dashed border-carbon-700 text-carbon-500")}>

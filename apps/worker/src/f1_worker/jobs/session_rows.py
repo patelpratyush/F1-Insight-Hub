@@ -74,7 +74,11 @@ def stint_rows(records: Rows, drivers: Drivers) -> Rows:
 
 
 class IncompleteAnswerError(Exception):
-    """OpenF1's lists of one session contradict each other, so at least one is cut short."""
+    """OpenF1 hasn't got all of a session: a list is empty or cut short. Not a mistake of ours, and
+    it says nothing about other sessions."""
+
+
+NO_LAPS = "OpenF1 has no laps for this session"
 
 
 def check_complete(laps: Rows, stints: Rows) -> None:
@@ -88,6 +92,8 @@ def check_complete(laps: Rows, stints: Rows) -> None:
     done, on_tyres = ends
     if not on_tyres:  # published later than the laps
         return
+    if not done:
+        raise IncompleteAnswerError(NO_LAPS)
     short = sorted(
         n
         for n in {*done, *on_tyres}

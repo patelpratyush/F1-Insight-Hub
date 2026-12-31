@@ -4,8 +4,10 @@ import asyncio
 import re
 import uuid
 from dataclasses import asdict, dataclass
+from typing import cast
 
 import numpy as np
+import structlog
 from f1_core.circuits import circuit_setting
 from f1_core.telemetry.circuit import MAX_LAPS, MIN_LAPS, Circuit, build_circuit, place_lap
 from f1_core.telemetry.corners import CornerLap, compare_corners
@@ -45,6 +47,7 @@ from f1_api.schemas.telemetry import (
     LapOut,
     PathOut,
     TelemetrySessionOut,
+    TelemetryStatusName,
     TrackCornerOut,
     TrackLineOut,
     TrackOut,
@@ -53,6 +56,13 @@ from f1_api.schemas.telemetry import (
 
 LAP_REF = re.compile(r"^([a-z0-9_]{2,40}):([1-9][0-9]{0,2})$")
 TELEMETRY_TYPES = ("R", "Q", "SPRINT", "SQ")
+MISSING = (
+    "OpenF1, where our lap data comes from, has no complete lap data for this session. "
+    "We check again once a month, until a year after the session."
+)
+FAILED = "Something went wrong on our side while preparing this session's laps."
+
+log = structlog.get_logger()
 
 
 def parse_lap_ref(raw: str, name: str) -> tuple[str, int]:
@@ -105,7 +115,7 @@ class TelemetryService:
                 race_name=name,
                 type=rs.type,
                 starts_at=rs.starts_at,
-                telemetry_status=status or "pending",
+                telemetry_status=cast(TelemetryStatusName, status or "pending"),
             )
             for rs, rnd, name, status in rows.all()
         ]
@@ -124,7 +134,10 @@ class TelemetryService:
             raise ProblemError(404, "Not found", f"No {stype} session for {year} round {rnd}")
         sid, status, error = row
         if status == "failed":
-            raise ProblemError(404, "Telemetry unavailable", error or "Processing failed")
+            log.warning("telemetry_failed_session_asked_for", session=str(sid), error=error)
+            raise ProblemError(404, "Telemetry unavailable", FAILED)
+        if status == "missing":
+            raise ProblemError(404, "No lap data for this session", MISSING)
         return SessionRef(id=sid, status=status or "pending")
 
     async def laps(self, sid: uuid.UUID) -> list[LapOut]:
