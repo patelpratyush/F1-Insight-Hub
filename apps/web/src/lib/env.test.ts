@@ -16,3 +16,7 @@ it("refuses accounts without their own secret", () => {
   expect(() => readEnv(db)).toThrow("BETTER_AUTH_SECRET");
   expect(readEnv({ ...db, BETTER_AUTH_SECRET: "s".repeat(32) }).BETTER_AUTH_SECRET).toBe("s".repeat(32));
 });
+
+it("takes the api's address with or without a slash at the end", () => {
+  for (const url of ["https://api.test", "https://api.test/"]) expect(readEnv({ API_BASE_URL: url }).API_BASE_URL).toBe("https://api.test");
+});

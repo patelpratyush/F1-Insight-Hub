@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { startTransition, useEffect, useMemo, useOptimistic, useState } from "react";
 import type { TelemetryCompare, TelemetryLap, TelemetryTrack } from "@f1/contract";
 import { buildCompare, nextSelection, type Selection } from "@/lib/compare-url";
 import { resample } from "@/lib/track-geometry";
@@ -43,6 +43,8 @@ export function CompareCharts({
 export function CompareState({ laps, selected, openable = null }: { laps: TelemetryLap[]; selected: Selection; openable?: string[] | null }) {
   const router = useRouter();
   const pathname = usePathname();
+  // Ahead of the address while the page loads, so that a second lap picked meanwhile adds to the first.
+  const [pick, setPick] = useOptimistic(selected);
   const drivers = [...new Map(laps.map((l) => [l.driver.ref, l.driver])).values()];
   const canOpen = (ref: string) => !openable || openable.some((l) => l.startsWith(`${ref}:`));
   const [driver, setDriver] = useState(selected.a?.driver ?? drivers.find((d) => canOpen(d.ref))?.ref ?? drivers[0]?.ref ?? "");
@@ -66,12 +68,15 @@ export function CompareState({ laps, selected, openable = null }: { laps: Teleme
       <div className="max-h-[28rem] overflow-y-auto">
         <LapTable
           laps={laps.filter((l) => l.driver.ref === driver)}
-          selected={selected}
+          selected={pick}
           openable={openable}
           onSelect={(ref) => {
-            const next = nextSelection(selected, ref);
+            const next = nextSelection(pick, ref);
             const q = buildCompare(next.a, next.b);
-            router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
+            startTransition(() => {
+              setPick(next);
+              router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
+            });
           }}
         />
       </div>

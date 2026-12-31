@@ -4,7 +4,8 @@ import { z } from "zod";
 const noAccounts = (url: string | undefined) => ({ BETTER_AUTH_SECRET: crypto.randomUUID() + crypto.randomUUID(), BETTER_AUTH_URL: url || "http://localhost:3000" });
 
 const schema = z.object({
-  API_BASE_URL: z.string().url().default("http://localhost:8000"),
+  // Paths are added to it, so it goes without the slash that addresses are often copied with.
+  API_BASE_URL: z.string().url().default("http://localhost:8000").transform((url) => url.replace(/\/+$/, "")),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.string().url(),
   // Empty = no accounts: the site shows its public pages and says sign-in is unavailable.
