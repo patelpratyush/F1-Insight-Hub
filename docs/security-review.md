@@ -30,6 +30,8 @@ and the fix or evidence. "Open" items need a decision or a later phase.
 | 22 | Dependencies, 2026-12-31 | Pass | `pnpm audit --prod`: none. With developer tools 29 reports, 2 critical, both from the abandoned `@better-auth/cli`; its successor `auth` leaves 10, none critical, all in tools that aren't deployed (Storybook 8, ESLint, openapi-typescript) and waiting for their makers or for Storybook's next major version. The site runs `better-auth` 1.7.30. `pip-audit`: the same one for `bleach` |
 | 23 | Production, checked from outside, 2026-12-31 | Pass | Sign-in refuses the fourth wrong password within 10 s from one address, foreign origins, and forged tokens. HTTPS only. The headers of item 8 are there. Private routes answer 401 |
 | 24 | Restore drill in a public log | Pass | Fixed phrases only, no rows, counts or error texts; production is asked in read-only transactions. Actions next to production secrets are pinned to a commit |
+| 25 | Old API keys in the history | Closed at the provider | A Google Gemini and an OpenWeather key were committed in July 2025 and quoted in an old plan. The owner revoked both (confirmed 2027-01-01) and the plan no longer shows them. They stay in the Git history, where they open nothing. A search of the whole history found no other credential |
+| 26 | Keeping credentials out | Pass | `scripts/check_secrets.py` checks every file and every commit of a pull request (CI job `secrets`) and, after `make hooks`, each commit before it is made. It prints the place and the kind, never the value |
 
 GDPR export and deletion shipped in PR #17 (web page `/settings/account`); deletion needs a
 fresh password check and a dedicated 5-minute token.

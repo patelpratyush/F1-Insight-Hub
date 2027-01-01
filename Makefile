@@ -1,4 +1,4 @@
-.PHONY: up down migrate api worker web test
+.PHONY: up down migrate api worker web test hooks
 up:
 	docker compose up -d --wait postgres redis s3
 down:
@@ -13,3 +13,5 @@ web:
 	pnpm --filter @f1/web dev
 test:
 	uv run pytest && pnpm test
+hooks: # once per clone: refuse to commit credentials
+	git config core.hooksPath .githooks

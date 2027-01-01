@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import timer, { startRun, tick, type Env, type Tools } from "./index";
 
 const NOW = Date.parse("2026-12-31T12:23:00Z");
-const TOKEN = "github_pat_11TESTONLY0123456789_abcdefghij";
+const TOKEN = "github_pat_11TESTONLY0123456789_abcdefghij"; // not-a-secret
 const env: Env = { GITHUB_TOKEN: TOKEN, REPOSITORY: "o/r" };
 const MONITOR = "https://monitor.test/secret-path";
 const run = (minutesAgo: number, status = "completed", conclusion: string | null = "success") => ({ status, conclusion, created_at: new Date(NOW - minutesAgo * 60_000).toISOString() });
