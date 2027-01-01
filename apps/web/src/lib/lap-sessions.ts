@@ -1,4 +1,5 @@
 import { getApi, PUBLIC } from "@/lib/api";
+import { isSwitchedOff } from "@/lib/saved-data";
 
 /** OpenF1 has car data from this season on. */
 export const FIRST_TELEMETRY_SEASON = 2023;
@@ -13,9 +14,10 @@ export async function lapSessions(asked: string | undefined, now: Date) {
   const chosen = seasons.find((s) => s === Number(asked));
   let season = chosen ?? thisYear;
   let answer = await get(season);
-  if (chosen === undefined && !answer.data?.length && answer.response?.status !== 503) {
+  const off = () => answer.response !== null && isSwitchedOff(answer.response);
+  if (chosen === undefined && !answer.data?.length && !off()) {
     const before = await get(thisYear - 1);
     if (before.data?.length) [season, answer] = [thisYear - 1, before];
   }
-  return { season, seasons, data: answer.data, disabled: answer.response?.status === 503 };
+  return { season, seasons, data: answer.data, disabled: off() };
 }

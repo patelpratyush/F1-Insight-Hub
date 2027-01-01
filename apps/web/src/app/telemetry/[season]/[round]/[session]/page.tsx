@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { TelemetryLap } from "@f1/contract";
 import { SavedNotice } from "@/components/saved-notice";
-import { isOutage, NOT_SAVED, openableLaps } from "@/lib/saved-data";
+import { SavedBanner } from "@/components/saved-banner";
+import { isOutage, isSwitchedOff, NOT_SAVED, openableLaps, SAVED_AT } from "@/lib/saved-data";
 import { CompareCharts, CompareState, ProcessingState } from "@/components/telemetry/compare-state";
 import { FIRST_TELEMETRY_SEASON } from "@/lib/lap-sessions";
 import { LAPS_WAITING } from "@/lib/laps-waiting";
@@ -55,7 +56,13 @@ async function Comparison({ path, a, b }: { path: Path; a: TelemetryLap; b: Tele
   if (!res.data || !("distance_m" in res.data)) {
     return <TelemetryUnavailable title="Comparison unavailable" detail={isOutage(res.response) ? `${NOT_SAVED} The session's quickest laps are saved: try two of those.` : (problemDetail(res.error) ?? "These laps can't be compared.")} />;
   }
-  return <CompareCharts data={res.data} a={a} b={b} colors={colors} track={track} />;
+  const saved = res.response.headers.get(SAVED_AT);
+  return (
+    <>
+      {saved ? <SavedBanner at={saved} from="part" /> : null}
+      <CompareCharts data={res.data} a={a} b={b} colors={colors} track={track} />
+    </>
+  );
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
@@ -93,9 +100,9 @@ export default async function TelemetrySessionPage({ params, searchParams }: { p
     params: { path }, cache: "no-store",
   }).catch(() => ({ data: undefined, error: undefined, response: null }));
   let body;
-  if (response === null || (response.status >= 500 && response.status !== 503)) {
+  if (response === null || (isOutage(response) && !isSwitchedOff(response))) {
     body = <TelemetryUnavailable title="Telemetry can't be reached right now" detail={NOT_SAVED} />;
-  } else if (response.status === 503) {
+  } else if (isSwitchedOff(response)) {
     body = <TelemetryUnavailable title="Telemetry isn't enabled yet" detail="Lap telemetry will appear here once processing is switched on." />;
   } else if (response.status === 202) {
     body = data?.status === "waiting" ? <TelemetryUnavailable title={LAPS_WAITING[0]} detail={LAPS_WAITING[1]} /> : <ProcessingState />;

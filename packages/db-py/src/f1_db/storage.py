@@ -8,10 +8,25 @@ from typing import Any
 _MISSING = {"NoSuchKey", "404", "NotFound"}
 
 
+class StoreUnavailableError(OSError):
+    """The storage didn't answer, or answered that it can't right now. Trying later may work."""
+
+
 class ObjectStore:
-    def __init__(self, endpoint: str | None, access_key: str, secret_key: str, bucket: str) -> None:
+    def __init__(
+        self,
+        endpoint: str | None,
+        access_key: str,
+        secret_key: str,
+        bucket: str,
+        *,
+        connect_timeout: float = 5,
+        read_timeout: float = 30,
+        attempts: int = 4,
+    ) -> None:
         self.bucket = bucket
         self._access = (endpoint, access_key, secret_key)
+        self._patience = (connect_timeout, read_timeout, attempts)
 
     @cached_property
     def _s3(self) -> Any:
@@ -20,6 +35,7 @@ class ObjectStore:
         from botocore.client import Config
 
         endpoint, access_key, secret_key = self._access
+        connect_timeout, read_timeout, attempts = self._patience
         return boto3.client(
             "s3",
             endpoint_url=endpoint,
@@ -28,9 +44,9 @@ class ObjectStore:
             region_name="auto",
             config=Config(
                 signature_version="s3v4",
-                retries={"max_attempts": 3},
-                connect_timeout=5,
-                read_timeout=30,
+                retries={"total_max_attempts": attempts},
+                connect_timeout=connect_timeout,
+                read_timeout=read_timeout,
             ),
         )
 
@@ -48,12 +64,19 @@ class ObjectStore:
         self._s3.delete_object(Bucket=self.bucket, Key=key)
 
     def get_bytes(self, key: str) -> bytes:
+        from botocore.exceptions import BotoCoreError, ClientError
+
         try:
             return bytes(self._s3.get_object(Bucket=self.bucket, Key=key)["Body"].read())
-        except self._s3.exceptions.ClientError as exc:
+        except ClientError as exc:
             if exc.response["Error"]["Code"] in _MISSING:
                 raise KeyError(key) from exc
+            status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode", 0)
+            if status >= 500 or status == 429:
+                raise StoreUnavailableError(f"storage answered {status}") from exc
             raise
+        except BotoCoreError as exc:  # no connection, a timeout, or a file cut off midway
+            raise StoreUnavailableError(type(exc).__name__) from exc
 
     def exists(self, key: str) -> bool:
         try:

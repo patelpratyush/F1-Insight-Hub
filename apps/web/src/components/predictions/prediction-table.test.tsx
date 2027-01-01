@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { forgetAnswers } from "@/lib/browser-api";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { components } from "@f1/contract";
 import { PredictionTable, PredictionView } from "./prediction-table";
@@ -48,7 +49,7 @@ describe("PredictionTable", () => {
 });
 
 describe("PredictionView", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => void (vi.unstubAllGlobals(), forgetAnswers()));
 
   it("says so when the prediction was worked out after the race", async () => {
     const run = { id: "r", season: 2026, round: 5, model_version: "1.2.0", created_at: "2026-05-04T10:00:00Z", grid_source: "official", drivers: [] };

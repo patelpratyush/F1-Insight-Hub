@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { forgetAnswers } from "@/lib/browser-api";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GridDriver } from "@/lib/grid";
 import type { Simulation } from "@/lib/prediction-order";
@@ -14,7 +15,7 @@ const sim: Simulation = {
 const setup = (over: Partial<Simulation> = {}, actual: number | null = null) =>
   render(<SimulationPanel apiBaseUrl="http://api.test" published={{ ...sim, ...over }} cars={cars} selected="ann" onSelect={() => undefined} actual={actual} />);
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => void (vi.unstubAllGlobals(), forgetAnswers()));
 
 describe("SimulationPanel", () => {
   it("says the published run was reproduced and shows its final numbers", () => {
@@ -43,7 +44,7 @@ describe("SimulationPanel", () => {
     expect(new URL(fetch.mock.calls[0]![0].url).searchParams.get("rain")).toBe("0.1");
   });
   it("explains a rate limit", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 429, headers: { "Content-Type": "application/json" } })));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 429, headers: { "Content-Type": "application/problem+json" } })));
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Simulate 1,000 races" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/lot of simulations/));

@@ -1,5 +1,5 @@
 "use client";
-import { browserApi } from "@/lib/browser-api";
+import { browserApi, useApiReturned } from "@/lib/browser-api";
 import { isOutage, NOT_SAVED } from "@/lib/saved-data";
 import { type components } from "@f1/contract";
 import Link from "next/link";
@@ -91,6 +91,8 @@ export function PredictionView({ apiBaseUrl, season, round, raceStart = null }: 
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [history, setHistory] = useState<RunSummary[]>([]);
   const [colors, setColors] = useState<Record<string, string>>({});
+  const [returns, setReturns] = useState(0);
+  useApiReturned(() => setReturns((n) => n + 1));
 
   useEffect(() => {
     const api = browserApi(apiBaseUrl);
@@ -122,7 +124,7 @@ export function PredictionView({ apiBaseUrl, season, round, raceStart = null }: 
     return () => {
       cancelled = true;
     };
-  }, [apiBaseUrl, season, round]);
+  }, [apiBaseUrl, season, round, returns]);
 
   if (load.kind !== "ready") {
     const copy = {

@@ -22,7 +22,14 @@ export interface FallbackOptions {
   read: ReadSaved;
   /** How long the API gets before the saved copy is used. */
   timeoutMs: number;
-  onSaved?: (savedAt: string) => void;
+  /** An answer came from a copy: when that copy was taken, and for which request. */
+  onSaved?: (savedAt: string, url: string) => void;
+  /** A public answer came from the API: when it was written, which for one out of a cache is earlier than now. */
+  onAnswer?: (writtenAt: string, key: string) => void;
+  /** The API couldn't answer and there was no copy either. */
+  onMissing?: (url: string) => void;
+  /** Answers of this visit (or this server), newer than the copies that ship with the site. */
+  memory?: Memory;
   /** Injected in tests. */
   fetch?: typeof fetch;
   now?: () => number;
@@ -31,7 +38,8 @@ export interface FallbackOptions {
 /** For a request that has no saved copy, while the API is down. */
 export const NOT_SAVED = "The live data service can't be reached, and there is no saved copy of this.";
 
-const REST_MS = 30_000;
+/** Requests that change something or are personal have no copy to turn to, so they get longer. */
+const PERSONAL_TIMEOUT_MS = 30_000;
 
 /** How requests are named in the index: parameters sorted, so their order never matters. */
 export function savedKey(url: string, base: string): string {
@@ -41,10 +49,10 @@ export function savedKey(url: string, base: string): string {
   return u.pathname.slice(root.length) + (query ? `?${query}` : "");
 }
 
-/** The laps of a session that can be opened from the saved copies. `key` is the session's list of laps. */
-function savedLaps(index: SavedIndex, key: string): string[] {
+/** The laps of a session that can be opened from copies. `key` is the session's list of laps. */
+function savedLaps(copies: string[], key: string): string[] {
   const track = `${key.slice(0, -"laps".length)}track?`;
-  return Object.keys(index.files).filter((k) => k.startsWith(track)).map((k) => {
+  return [...new Set(copies)].filter((k) => k.startsWith(track)).map((k) => {
     const q = new URLSearchParams(k.slice(track.length));
     return `${q.get("driver")}:${q.get("lap")}`;
   });
@@ -55,39 +63,145 @@ export function openableLaps(response: Response): string[] | null {
   return response.headers.get(SAVED_LAPS)?.split(",") ?? null;
 }
 
-/** A 5xx, or an answer our API didn't write: a host whose service is gone answers 404 itself. */
-export function isOutage(response: Response): boolean {
-  if (response.status >= 500) return true;
-  return response.status === 404 && !(response.headers.get("content-type") ?? "").includes("application/problem+json");
+/**
+ * Whether our API wrote this answer. It always sends JSON, and errors as problem+json. Anything else comes from
+ * something in front of it: a host whose service is gone, an error page, or a check that wants to see a browser.
+ * Such a check is never answered or worked around; the API is left alone for a while.
+ */
+function isOurs(response: Response): boolean {
+  if (response.headers.has("x-vercel-mitigated")) return false;
+  const type = response.headers.get("content-type") ?? "";
+  return response.status >= 400 ? type.includes("application/problem+json") : !type.includes("text/html");
 }
 
-/** Remembers for a while that the API didn't answer, so a page with ten requests waits once and not ten times. */
-export function createBreaker() {
-  let until = 0;
+/** A 5xx, or an answer our API didn't write. Its own refusals (not signed in, not allowed, not found) are answers. */
+export function isOutage(response: Response): boolean {
+  return response.status >= 500 || !isOurs(response);
+}
+
+/** The API answered that this feature is switched off. An outage that will pass carries Retry-After. */
+export function isSwitchedOff(response: Response): boolean {
+  return response.status === 503 && isOurs(response) && !response.headers.has("retry-after");
+}
+
+const REST_MS = { first: 30_000, longest: 240_000 };
+const LONGEST_ASKED_MS = 600_000;
+/** While the API rests, this many requests without a copy may still try it. */
+const SPARE = 6;
+
+/** Retry-After in milliseconds: seconds or a date, within reason. Null when there is none. */
+export function retryAfterMs(response: Response, now: number): number | null {
+  const raw = response.headers.get("retry-after")?.trim();
+  if (!raw) return null;
+  const ms = /^\d+$/.test(raw) ? Number(raw) * 1000 : Date.parse(raw) - now;
+  return Number.isFinite(ms) ? Math.min(Math.max(ms, 1_000), LONGEST_ASKED_MS) : null;
+}
+
+/** Every request, as opposed to a single one. */
+const ALL = "";
+interface Rest {
+  until: number;
+  failures: number;
+  /** How long to wait came from the API itself, so nothing is asked before then. */
+  asked: boolean;
+  status: number;
+  spare: number;
+  trying: boolean;
+}
+
+/**
+ * Remembers what didn't answer, so a page with ten requests waits once and not ten times, and so an API that is
+ * struggling isn't asked over and over. Each failure in a row doubles the wait, a little different for every
+ * visitor. When the wait is over one request tries; the others keep to the copies until it has an answer.
+ */
+export function createBreaker(random: () => number = Math.random) {
+  const rests = new Map<string, Rest>();
+  const resting = (key: string, now: number, tryMs: number): Rest | null => {
+    const rest = rests.get(key);
+    if (!rest) return null;
+    if (now < rest.until) return rest;
+    Object.assign(rest, { until: now + tryMs, trying: true, asked: false, spare: SPARE });
+    return null;
+  };
   return {
-    open: (now: number) => now < until,
-    trip: (now: number) => void (until = now + REST_MS),
-    reset: () => void (until = 0),
+    /** What keeps this request from the API now, or null when it may go. */
+    check: (key: string, now: number, tryMs: number) => resting(ALL, now, tryMs) ?? resting(key, now, tryMs),
+    trip(key: string | null, now: number, asked: number | null, status: number) {
+      const name = key ?? ALL;
+      const old = rests.get(name);
+      // Requests that were under way together fail together; that is one failure.
+      const again = old !== undefined && now < old.until && !old.trying;
+      const failures = (old?.failures ?? 0) + (again ? 0 : 1);
+      const wait = asked ?? Math.min(REST_MS.first * 2 ** (failures - 1), REST_MS.longest) * (0.8 + 0.2 * random());
+      if (again && now + wait <= old.until) return;
+      if (rests.size > 200) for (const [k, r] of rests) if (r.until < now) rests.delete(k);
+      rests.set(name, { until: now + wait, failures, asked: asked !== null, status, spare: again ? old.spare : SPARE, trying: false });
+    },
+    /** The API answered this request; or, without a key, it wrote an answer of some kind, so it is there. */
+    reset(key?: string) {
+      rests.delete(ALL);
+      if (key !== undefined) rests.delete(key);
+    },
   };
 }
 export type Breaker = ReturnType<typeof createBreaker>;
+
+/** The latest good public answers. Held in memory only, within a limit, and never anything personal or live. */
+export function createMemory(maxItems = 60, maxChars = 4_000_000) {
+  const items = new Map<string, { body: string; at: string }>();
+  let chars = 0;
+  const drop = (key: string) => {
+    chars -= items.get(key)?.body.length ?? 0;
+    items.delete(key);
+  };
+  return {
+    get: (key: string) => items.get(key) ?? null,
+    keys: () => [...items.keys()],
+    put(key: string, body: string, at: string) {
+      drop(key);
+      if (body.length > maxChars / 4) return;
+      items.set(key, { body, at });
+      chars += body.length;
+      for (const oldest of items.keys()) {
+        if (items.size <= maxItems && chars <= maxChars) break;
+        drop(oldest);
+      }
+    },
+  };
+}
+export type Memory = ReturnType<typeof createMemory>;
+
+const mayKeep = (key: string, response: Response, request: Request) =>
+  !key.startsWith("/v1/live") && request.cache !== "no-store" && !/no-store|private/.test(response.headers.get("cache-control") ?? "");
+
+/** When an answer was written, which for a cached one is earlier than now. Browsers don't show us that. */
+const writtenAt = (response: Response, now: number) => {
+  const date = Date.parse(response.headers.get("date") ?? "");
+  return new Date(Number.isFinite(date) && date < now ? date : now).toISOString();
+};
+
+/** In place of an answer while the API rests and there is no copy. */
+const unanswered = (status: number) =>
+  status === 429
+    ? Response.json({ title: "Too many requests", status, detail: "Too many requests in a short time. Please wait a minute and try again." }, { status, headers: { "content-type": "application/problem+json" } })
+    : new Response(null, { status: 502 });
 
 export function withSavedData(base: string, breaker: Breaker, options: FallbackOptions): typeof fetch {
   const now = options.now ?? Date.now;
   const ask = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
 
-  const saved = async (url: string): Promise<Response | null> => {
+  const saved = async (url: string, key: string): Promise<Response | null> => {
     try {
-      const raw = await options.read("index.json");
-      if (!raw) return null;
-      const index = JSON.parse(raw) as SavedIndex;
-      const key = savedKey(url, base);
-      const file = index.files[key];
-      const body = file ? await options.read(`d/${file}.json`) : null;
-      if (body === null) return null;
-      options.onSaved?.(index.taken_at);
-      const headers = new Headers({ "content-type": "application/json", [SAVED_AT]: index.taken_at });
-      if (/^\/v1\/telemetry\/.*\/laps$/.test(key)) headers.set(SAVED_LAPS, savedLaps(index, key).join(","));
+      const raw = await options.read("index.json").catch(() => null);
+      const index = raw ? (JSON.parse(raw) as SavedIndex) : null;
+      const recent = options.memory?.get(key);
+      const file = index?.files[key];
+      const body = recent?.body ?? (file ? await options.read(`d/${file}.json`) : null);
+      const at = recent?.at ?? index?.taken_at;
+      if (body === null || !at) return null;
+      options.onSaved?.(at, url);
+      const headers = new Headers({ "content-type": "application/json", [SAVED_AT]: at });
+      if (/^\/v1\/telemetry\/.*\/laps$/.test(key)) headers.set(SAVED_LAPS, savedLaps([...Object.keys(index?.files ?? {}), ...(options.memory?.keys() ?? [])], key).join(","));
       return new Response(body, { status: 200, headers });
     } catch {
       return null; // a broken copy must not hide the real error
@@ -96,31 +210,53 @@ export function withSavedData(base: string, breaker: Breaker, options: FallbackO
 
   return async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
-    // Anything personal or that changes something is never answered from a copy.
-    if (request.method !== "GET" || request.headers.has("authorization")) return ask(input, init);
-    if (breaker.open(now())) {
-      const copy = await saved(request.url);
+    // Anything personal or that changes something is never answered from a copy, nor kept as one.
+    if (request.method !== "GET" || request.headers.has("authorization")) {
+      return ask(input, { ...init, signal: AbortSignal.any([request.signal, AbortSignal.timeout(PERSONAL_TIMEOUT_MS)]) });
+    }
+    const key = savedKey(request.url, base);
+    const rest = breaker.check(key, now(), options.timeoutMs);
+    if (rest) {
+      const copy = await saved(request.url, key);
       if (copy) return copy;
+      if (rest.asked || rest.spare-- <= 0) {
+        options.onMissing?.(request.url);
+        return unanswered(rest.status);
+      }
     }
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(options.timeoutMs)]);
     let response: Response | undefined;
     let failure: unknown;
     try {
       response = await ask(input, { ...init, signal });
-      if (!isOutage(response)) {
-        breaker.reset();
+      if (!isOutage(response) && response.status !== 429) {
+        if (response.status === 200) {
+          // Read here, so an answer that stops halfway or isn't what it says counts as an outage too.
+          const body = await response.text();
+          JSON.parse(body);
+          const at = writtenAt(response, now());
+          if (mayKeep(key, response, request)) options.memory?.put(key, body, at);
+          options.onAnswer?.(at, key);
+          response = new Response(body, { status: 200, headers: response.headers });
+        }
+        breaker.reset(key);
         return response;
       }
     } catch (e) {
       if (request.signal.aborted) throw e; // the page moved on; nothing is wrong with the API
+      response = undefined;
       failure = e;
     }
-    // 503 can mean one feature is switched off, so it says nothing about the rest of the API.
-    if (response?.status !== 503) breaker.trip(now());
-    const copy = await saved(request.url);
+    // An error the API wrote itself is about this request. Anything else is about all of them.
+    const own = response !== undefined && isOurs(response);
+    const off = response !== undefined && isSwitchedOff(response);
+    if (own) breaker.reset();
+    if (!off) breaker.trip(own ? key : null, now(), response ? retryAfterMs(response, now()) : null, own ? response!.status : 502);
+    const copy = await saved(request.url, key);
     if (copy) return copy;
-    // A dead host's own 404 must not read as "no such race".
-    if (response) return response.status === 404 ? new Response(null, { status: 502 }) : response;
+    if (!off) options.onMissing?.(request.url);
+    // Somebody else's 404 must not read as "no such race", nor their 403 as "not allowed".
+    if (response) return own ? response : unanswered(502);
     throw failure;
   };
 }
