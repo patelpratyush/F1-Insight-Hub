@@ -87,6 +87,9 @@ def repo(tmp_path: Path) -> Repo:
 def test_builds_only_what_changed(repo: Repo, changed: str, web: bool, api: bool) -> None:
     repo.write(changed, (repo.path / "scripts/vercel-skip.sh").read_text() + "\n# 2\n")
     repo.commit()
+    repo.git("branch", "work")
+    repo.git("checkout", "-q", "work")
+    repo.git("branch", "-q", "-f", "main", repo.first)  # main doesn't have it yet
     for env in ("production", "preview"):
         before = {"VERCEL_ENV": env, "VERCEL_GIT_PREVIOUS_SHA": repo.first}
         assert (repo.skips("web", **before), repo.skips("api", **before)) == (web, api)
@@ -108,6 +111,23 @@ def test_a_new_branch_is_compared_with_main(repo: Repo) -> None:
     repo.commit()
     assert not repo.skips("web", VERCEL_ENV="preview")
     assert repo.skips("api", VERCEL_ENV="preview")
+
+
+def test_bringing_main_into_a_branch_is_no_change_of_its_own(repo: Repo) -> None:
+    repo.git("checkout", "-q", "-b", "words")
+    repo.write("docs/a.md", "2")
+    deployed = repo.commit()
+    repo.git("checkout", "-q", "main")
+    repo.write("apps/web/src/a.ts", "2")
+    repo.write("apps/api/src/a.py", "2")
+    repo.commit()
+    repo.git("checkout", "-q", "words")
+    repo.git("merge", "-q", "--no-edit", "main")
+    env = {"VERCEL_ENV": "preview", "VERCEL_GIT_PREVIOUS_SHA": deployed}
+    assert repo.skips("web", **env) and repo.skips("api", **env)
+    repo.write("apps/api/src/a.py", "3")
+    repo.commit()
+    assert repo.skips("web", **env) and not repo.skips("api", **env)
 
 
 def test_builds_when_in_doubt(repo: Repo) -> None:
