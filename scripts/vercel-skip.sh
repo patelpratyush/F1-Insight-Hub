@@ -19,17 +19,18 @@ remote="https://github.com/${VERCEL_GIT_REPO_OWNER:-}/${VERCEL_GIT_REPO_SLUG:-}.
 remote="${SKIP_TEST_REMOTE:-$remote}"
 last="${VERCEL_GIT_PREVIOUS_SHA:-}" # the last commit of this branch that was deployed
 
-if [ -n "$last" ]; then
-  # The same commit again means somebody pressed Redeploy, for a new setting perhaps.
-  [ "$last" = "$(git rev-parse HEAD)" ] && { echo "Asked for again: building."; exit 1; }
-  git cat-file -e "$last^{commit}" 2>/dev/null || git fetch -q --depth=1 "$remote" "$last" || exit 1
-elif [ "${VERCEL_ENV:-}" = preview ]; then
-  # A new branch: is it any different from what is live?
+# The same commit again means somebody pressed Redeploy, for a new setting perhaps.
+[ "$last" = "$(git rev-parse HEAD)" ] && { echo "Asked for again: building."; exit 1; }
+
+if [ "${VERCEL_ENV:-}" = preview ]; then
+  # Would it look any different from main? Merging main into a branch brings in changes, but none of its own.
   git fetch -q --depth=1 "$remote" main || exit 1
-  last=$(git rev-parse FETCH_HEAD)
-else
-  exit 1
+  main=$(git rev-parse FETCH_HEAD)
+  git diff --quiet "$main" HEAD -- "${paths[@]}" && { echo "The same as main: skipped."; exit 0; }
+  last="${last:-$main}"
 fi
+[ -n "$last" ] || exit 1
+git cat-file -e "$last^{commit}" 2>/dev/null || git fetch -q --depth=1 "$remote" "$last" || exit 1
 
 if git diff --quiet "$last" HEAD -- "${paths[@]}"; then
   echo "Nothing in this deployment changed since ${last:0:7}: skipped."

@@ -20,12 +20,16 @@ was about 31 copies of each, some 7 GB uncompressed. Of the six pull requests #4
 
 ## What the repository does about it
 
-- **Builds only what changed.** `scripts/vercel-skip.sh` compares a push with the last deployment of that project, and a new
-  branch with `main`. Documentation, tests, worker and timer changes store nothing. In any doubt it builds. A skipped push shows
+- **Builds only what changed.** `scripts/vercel-skip.sh` compares a push with the last deployment of that project. A branch
+  that wouldn't look any different from `main` isn't built either. Documentation, tests, worker and timer changes store
+  nothing. In any doubt it builds. A skipped push shows
   as *Canceled* in Vercel, and the live version stays live.
 - **"Redeploy" still works**, for instance after changing a variable: the same commit again is always built.
 - **Leaves out 25 MB** of files the API never opens (`apps/api/scripts/trim_install.py`), then starts the API from what is left
   before it is deployed.
+
+Replayed over the 113 deployments of the 30 days to 2027-01-01, 66 would have needed the site and 46 the API. That is about
+10 GB instead of 26 GB a month uncompressed, 60% less (an estimate: with a copy of both projects for each push before).
 
 Going back gets better too: the free plan
 [goes back one deployment](https://vercel.com/docs/instant-rollback), and that is now the last version that really differed.
