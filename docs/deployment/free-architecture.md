@@ -109,8 +109,26 @@ Runner-up for the API: Cloud Run. Technically better (containers, streaming), bu
 ## The saved data
 
 `apps/web/public/saved/` holds 356 untouched answers of the public API (3.6 MB). The web app asks the API first. If that fails or takes
-too long, it uses the saved answer, shows a yellow line with the date, and tries the API again half a minute later. Nothing
-saved is ever shown as live, and what isn't saved says so.
+too long, it uses the last good answer it still has in memory, or else the saved one, and shows a yellow line with the date and
+time. Nothing saved is ever shown as live, and what isn't saved says so.
+
+What counts as a failure, and what happens then (`apps/web/src/lib/saved-data.ts`):
+
+| The API | Saved data for | Asked again |
+|---|---|---|
+| Can't be reached, is too slow (8 s on the server, 12 s in the browser), or its answer stops halfway | Everything | After about 30 s, then 1, 2 and at most 4 minutes |
+| Is hidden behind a host's page: a browser check, a sign-in page, any HTML | Everything. The check is never answered or worked around | The same |
+| Answers 429, or 503 with `Retry-After` (database or telemetry files out of reach) | That request only | When `Retry-After` says, not before |
+| Answers 500 | That request only | After about 30 s, then less and less often |
+| Answers 401, 403, 404 or 422 itself | Nothing: that is an answer | |
+| 503 without `Retry-After` | That request only: the feature is switched off | |
+
+- When the wait is over one request tries, and the others wait for its result. Waits differ a little per visitor.
+- A page that shows saved data looks by itself whether the API is back, at most ten times and only while it is being looked at.
+  A replay that is playing isn't interrupted.
+- Requests with a sign-in, and requests that change something, never use or leave a copy. Nor does live timing.
+- A page from the site's own cache that is over 20 minutes old asks the API once. If the API is there the page is renewed,
+  otherwise it says how old it is.
 
 Refresh it now and then, against a running API with the data you want: `pnpm saved-data`, look at the diff, commit. It is not
 automatic on purpose: it goes into a public repository.

@@ -1,0 +1,46 @@
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+
+// The API is there, but not well. One fake API serves these tests, so they run one after the other.
+test.describe.configure({ mode: "serial" });
+test.use({ baseURL: "http://localhost:3102" });
+
+const API = "http://localhost:9100";
+const mode = (request: APIRequestContext, name: string) => request.post(`${API}/mode/${name}`);
+const asked = async (request: APIRequestContext) => Number(await (await request.get(`${API}/asked`)).text());
+const notice = (page: Page) => page.getByText(/Showing saved data from \d+ \w+ \d{4}, \d\d:\d\d UTC/).filter({ visible: true });
+
+test("a page made while the API hides behind a browser check shows saved data, then live data by itself", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  await mode(request, "challenge");
+  await page.goto("/standings?season=2026");
+  await expect(page.locator("main").getByText("Norris").first()).toBeVisible();
+  await expect(notice(page)).toHaveCount(1);
+  for (const path of ["/calendar?season=2026", "/drivers/leclerc", "/teams/ferrari", "/races/2026/23"]) {
+    await page.goto(path);
+    await expect(notice(page)).toHaveCount(1);
+  }
+  // Five pages and a dozen kinds of data: the API was left alone after the first refusals.
+  expect(await asked(request)).toBeLessThanOrEqual(8);
+
+  await page.evaluate(() => Object.assign(window, { sameVisit: true }));
+  await mode(request, "ok");
+  await expect(notice(page)).toHaveCount(0, { timeout: 90_000 });
+  await expect(page.locator("main").getByText("Yas Marina").first()).toBeVisible();
+  expect(await page.evaluate(() => "sameVisit" in window)).toBe(true); // nobody had to reload
+});
+
+for (const name of ["challenge", "html", "busy", "broken", "database", "cut", "silent"]) {
+  test(`data the browser loads survives an API that is: ${name}`, async ({ page, request }) => {
+    await mode(request, name);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/replay/2026/23?session=Q");
+    await expect(page.getByRole("slider", { name: "Replay position" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-saved-notice=part]")).toHaveCount(1); // the browser's own, shown unless the page has one
+    await expect(notice(page)).toHaveCount(1);
+    await expect(page.getByText("isn't enabled")).toHaveCount(0);
+    expect(errors).toEqual([]);
+    expect(await asked(request)).toBeLessThanOrEqual(30);
+    await mode(request, "ok");
+  });
+}

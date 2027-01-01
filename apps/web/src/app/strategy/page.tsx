@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getApi, PUBLIC } from "@/lib/api";
+import { SavedNotice } from "@/components/saved-notice";
 import { StrategyBuilder } from "@/components/strategy/strategy-builder";
 
 export const metadata: Metadata = { title: "Strategy simulator" };
@@ -24,6 +25,7 @@ export default async function StrategyPage() {
           How it works: <Link href="/methodology#strategy" className="underline underline-offset-4 hover:text-carbon-50">methodology</Link>.
         </p>
       </header>
+      <SavedNotice />
       <StrategyBuilder apiBaseUrl={api} races={races} />
     </section>
   );

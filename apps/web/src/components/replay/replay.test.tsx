@@ -2,6 +2,7 @@ import type { TelemetryCorner, TelemetryLap } from "@f1/contract";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { forgetAnswers } from "@/lib/browser-api";
 import type { GridDriver } from "@/lib/grid";
 import { ReplayClock } from "@/lib/replay-clock";
 import { CircuitLine } from "@/three/circuit/circuit-line";
@@ -146,7 +147,7 @@ describe("CornerPanel", () => {
 });
 
 describe("useReplayData", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => void (vi.unstubAllGlobals(), forgetAnswers()));
   const source = { apiBaseUrl: "http://api.test", season: 2024, round: 5, session: "Q" };
   const { channels, path } = steadyLap(80);
   const compare = { distance_m: channels.time_s, a: channels, b: channels, delta_s: channels.time_s.map(() => 0), truncated: false, quality: "good" };
@@ -181,6 +182,19 @@ describe("useReplayData", () => {
     answer({ laps: [202, { status: "waiting" }] });
     const { result } = renderHook(() => useReplayData(source, null, null));
     await waitFor(() => expect(result.current.load.kind).toBe("waiting"));
+  });
+  it("loads by itself when the API is back", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      answer({ laps: [500, { title: "x" }], compare: [500, { title: "x" }], track: [500, { title: "x" }] });
+      const { result } = renderHook(() => useReplayData(source, ...pair));
+      await waitFor(() => expect(result.current.load.kind).toBe("error"));
+      answer({ laps: [200, { laps: [] }], compare: [200, compare], track: [200, { x: [0, 1], y: [0, 1] }] });
+      await act(() => vi.advanceTimersByTimeAsync(45_000));
+      await waitFor(() => expect(result.current.load.kind).toBe("ready"));
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("passes on why a session has no laps", async () => {
     answer({ laps: [404, { title: "No lap data for this session", detail: "OpenF1 has none" }] });

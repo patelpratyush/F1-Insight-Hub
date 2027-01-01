@@ -1,7 +1,7 @@
 "use client";
 
-import { browserApi } from "@/lib/browser-api";
-import { isOutage, NOT_SAVED, openableLaps } from "@/lib/saved-data";
+import { browserApi, useApiReturned } from "@/lib/browser-api";
+import { isOutage, isSwitchedOff, NOT_SAVED, openableLaps } from "@/lib/saved-data";
 import { type TelemetryCircuit, type TelemetryCompare, type TelemetryCorner, type TelemetryLap, type TelemetryPath, type TelemetryTrack } from "@f1/contract";
 import { useCallback, useEffect, useState } from "react";
 import { formatRef, type LapRef } from "@/lib/compare-url";
@@ -103,7 +103,7 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
           const r = await list;
           if (!r) throw new Error("unreachable");
           if (r.response.status === 202) return again(r.data);
-          if (r.response.status === 503) return show({ kind: "disabled" });
+          if (isSwitchedOff(r.response)) return show({ kind: "disabled" });
           if (!r.data || !("laps" in r.data)) return show({ kind: "error", message: isOutage(r.response) ? NOT_SAVED : (problem(r.error) ?? "Couldn't load this session's laps.") });
           offer(r.data.laps, r.response);
           const best = quickestPair(r.data.laps);
@@ -117,7 +117,7 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
           api.GET("/v1/telemetry/{season}/{rnd}/{session}/track", { params: { path, query: { driver: first.driver, lap: first.lap } } }),
         ]);
         if (c.response.status === 202 || tr.response.status === 202) return again(c.response.status === 202 ? c.data : tr.data);
-        if (c.response.status === 503 || tr.response.status === 503) return show({ kind: "disabled" });
+        if (isSwitchedOff(c.response) || isSwitchedOff(tr.response)) return show({ kind: "disabled" });
         if (!(c.data && tr.data && "distance_m" in c.data && "x" in tr.data)) {
           return show({ kind: "error", message: isOutage(c.response) || isOutage(tr.response) ? LAPS_NOT_SAVED : (problem(c.error ?? tr.error) ?? "Couldn't load these laps.") });
         }
@@ -159,6 +159,17 @@ export function useReplayData({ apiBaseUrl, season, round, session }: ReplaySour
       clearTimeout(timer);
     };
   }, [apiBaseUrl, season, round, session, aKey, bKey, attempt]);
+
+  useApiReturned(() => {
+    if (load.kind === "error") return retry();
+    if (!limited) return;
+    // Laps on show never change, so a replay goes on undisturbed; only the choice of laps grows.
+    void browserApi(apiBaseUrl).GET("/v1/telemetry/{season}/{rnd}/{session}/laps", { params: { path: { season, rnd: round, session } } }).then((r) => {
+      if (!r.data || !("laps" in r.data) || openableLaps(r.response)) return;
+      setLimited(false);
+      setLaps(r.data.laps);
+    }).catch(() => undefined);
+  });
 
   return { laps, limited, load, retry };
 }

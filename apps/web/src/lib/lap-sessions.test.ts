@@ -7,7 +7,7 @@ const January = new Date("2027-01-04T10:00:00Z");
 const asked = () => GET.mock.calls.map((c) => c[1].params.query.season);
 const answers = (by: Record<number, unknown[]>, status = 200) =>
   GET.mockImplementation(async (_: string, { params }: { params: { query: { season: number } } }) => ({
-    data: by[params.query.season], response: { status },
+    data: by[params.query.season], response: new Response(null, { status, headers: { "content-type": status < 400 ? "application/json" : "application/problem+json" } }),
   }));
 beforeEach(() => { GET.mockReset(); }); // a returned mock would be called as a clean-up
 

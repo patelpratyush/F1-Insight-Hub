@@ -1,7 +1,8 @@
 import base from "./playwright.config";
 
 /**
- * The site with nothing behind it: no API and no database, once unreachable and once never configured. Uses the ordinary build.
+ * The site with nothing behind it: no API and no database, once unreachable and once never configured; and once
+ * with an API that breaks in every way we know of (fake-api.mjs). Uses the ordinary build.
  *   pnpm build && pnpm e2e:outage
  * E2E_BROWSER=firefox or webkit runs it in another engine (nightly.yml does).
  */
@@ -28,5 +29,7 @@ export default {
     }),
     // It was never set up: not one credential.
     server(3101, { AUTH_DATABASE_URL: "", BETTER_AUTH_URL: "", BETTER_AUTH_SECRET: "", INTERNAL_PROXY_SECRET: "" }),
+    { command: "node e2e-outage/fake-api.mjs", url: "http://localhost:9100/healthz", reuseExistingServer: false },
+    server(3102, { API_BASE_URL: "http://localhost:9100", AUTH_DATABASE_URL: "", BETTER_AUTH_URL: "", BETTER_AUTH_SECRET: "", INTERNAL_PROXY_SECRET: "" }),
   ],
 };

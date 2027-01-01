@@ -28,6 +28,8 @@ After an Instant Rollback Vercel stops putting new merges live by itself. Merge 
 | You see | Usually |
 |---|---|
 | Yellow "Showing saved data" line | API down, paused or asleep for long. Check `/healthz`, then Vercel > Usage |
+| The same, but `/healthz` is good | Open an API address in a private window. "Verifying your browser" means Vercel's bot protection: see the API project's Firewall page. Don't switch it off; find what sends so many requests |
+| API answers 503 "Temporarily unavailable" | The database or the telemetry files don't answer. `/readyz` tells which: only the database makes it 503 |
 | `/healthz` good, `/readyz` 503 | Database asleep for good (free hours used up) or wrong address |
 | `No module named 'f1_api'`, every address 500 | The API was built without Python packages. Vercel sees `turbo.json` and runs `pnpm install` unless `apps/api/vercel.json` names the install command. Check that it does, then redeploy without the build cache |
 | 402 or "deployment paused" | A Vercel limit was reached. It comes back by itself, within 30 days |

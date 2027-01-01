@@ -67,7 +67,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.verifier = JwtVerifier(cfg.auth_jwks_url, cfg.auth_issuer)
         app.state.store = (
             ObjectStore(
-                cfg.s3_endpoint or None, cfg.s3_access_key, cfg.s3_secret_key, cfg.s3_bucket
+                cfg.s3_endpoint or None,
+                cfg.s3_access_key,
+                cfg.s3_secret_key,
+                cfg.s3_bucket,
+                # A reader is waiting: give up before the site does (8 s) and use its saved copy.
+                connect_timeout=2,
+                read_timeout=3,
+                attempts=2,
             )
             if cfg.s3_bucket
             else None
@@ -92,6 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["*"],
+        expose_headers=["Retry-After"],
     )
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
     app.add_middleware(RequestIdMiddleware)
