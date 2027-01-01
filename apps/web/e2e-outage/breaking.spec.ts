@@ -34,11 +34,11 @@ for (const name of ["challenge", "html", "busy", "broken", "database", "cut", "s
     await mode(request, name);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto("/replay/2026/23?session=Q");
-    await expect(page.getByRole("slider", { name: "Replay position" })).toBeVisible({ timeout: 30_000 });
+    // A page without 3D: other tests measure memory and timing at the same moment.
+    await page.goto("/predictions/2026/23");
+    await expect(page.getByText("Expected position").first()).toBeVisible({ timeout: 30_000 });
     await expect(page.locator("[data-saved-notice=part]")).toHaveCount(1); // the browser's own, shown unless the page has one
     await expect(notice(page)).toHaveCount(1);
-    await expect(page.getByText("isn't enabled")).toHaveCount(0);
     expect(errors).toEqual([]);
     expect(await asked(request)).toBeLessThanOrEqual(30);
     await mode(request, "ok");
