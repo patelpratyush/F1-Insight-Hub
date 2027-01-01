@@ -14,6 +14,9 @@ rarely a rush.
 | Data damaged, noticed later | Restore a daily backup into a **new** Neon project with `move_database.py --backup backups/…`, then change the address | 15 minutes |
 | New database is no good at all | Put the old addresses back ([database-migration.md](database-migration.md#going-back)) | Minutes |
 
+A merge only makes a new deployment of the project it changed ([why](vercel-storage.md)). So look at the commit next to each
+deployment first, and roll back only the project that has one from the bad merge.
+
 After an Instant Rollback Vercel stops putting new merges live by itself. Merge the fix, then use Promote on that deployment.
 
 ## Rules

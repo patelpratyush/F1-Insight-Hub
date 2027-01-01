@@ -33,6 +33,8 @@ It has a card on file and no hard limit, so:
 - **Non-commercial only**: no ads, sales or client work. That is a condition of Vercel Hobby and of the race data.
 - No keep-alive pings. An uptime checker counts as one if it calls the API all day; once an hour on the **home page** is plenty.
 
+- Vercel keeps at most 10 GB of deployments: [vercel-storage.md](vercel-storage.md) has the settings that keep it well below.
+
 ## If something runs out mid-month
 
 The site carries on with saved data and says so. Wait for the new month, or move that one part
