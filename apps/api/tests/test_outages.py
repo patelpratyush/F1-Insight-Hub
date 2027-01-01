@@ -49,7 +49,7 @@ async def no_database() -> AsyncIterator[AsyncClient]:
 
 
 @pytest.mark.parametrize(
-    "path", ["/v1/calendar?season=2026", "/v1/telemetry/sessions", "/v1/predictions/2026/1"]
+    "path", ["/v1/calendar?season=2026", "/v1/standings/drivers", "/v1/predictions/2026/1"]
 )
 async def test_without_a_database_reads_say_try_again(no_database: AsyncClient, path: str) -> None:
     started = time.monotonic()
