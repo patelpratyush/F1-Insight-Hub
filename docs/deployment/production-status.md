@@ -55,8 +55,9 @@ and private pages lead to the sign-in page. Not checked: making an account and s
 ## Still to do by the owner
 
 **Security**
-- [ ] GitHub > Settings > Advanced Security: secret scanning and push protection on
-- [ ] GitHub > Settings > Rules > Rulesets: `main` only through a pull request, with `py`, `js`, `contract-drift`, `e2e` and `lighthouse` green
+- [x] The two API keys from 2025 are revoked, 2027-01-01
+- [ ] GitHub > Settings > Advanced Security: secret scanning and push protection on. Our own check in CI sees a credential only after it was pushed; this stops the push
+- [ ] GitHub > Settings > Rules > Rulesets: `main` only through a pull request, with `secrets`, `py`, `js`, `contract-drift`, `e2e` and `lighthouse` green
 
 **Data**
 - [x] First backup of the new database and a restore test, 2026-12-31: all 46 tables, columns, constraints and indexes as in production ([runbook](../runbooks/restore-drill.md))

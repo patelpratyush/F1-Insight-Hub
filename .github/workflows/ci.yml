@@ -13,6 +13,17 @@ env:
   AUTH_JWKS_URL: http://localhost:3000/api/auth/jwks
   API_BASE_URL: http://localhost:8000
 jobs:
+  secrets: # names the place and the kind, never the value: this log is public
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: python3 scripts/check_secrets.py
+      # A credential taken out by a later commit is still in the history for everyone to read.
+      - if: github.event_name == 'pull_request'
+        env: { BASE: "${{ github.event.pull_request.base.sha }}" }
+        run: python3 scripts/check_secrets.py --since "$BASE"
   js:
     runs-on: ubuntu-latest
     steps:

@@ -59,17 +59,20 @@ git commit -m "security: untrack backend/.env and ensure gitignore covers all .e
 
 ### Task 2: Rotate the exposed API keys
 
+> **Done.** The owner confirmed on 2027-01-01 that both keys are revoked at Google and OpenWeather. Their values were taken out of
+> this document on the same day. Neither service is used any more.
+
 > This must happen **after** Task 1 so the new keys never appear in tracked files.
 
 - [ ] **Step 1: Rotate OpenWeatherMap key**
   - Go to https://home.openweathermap.org/api_keys
-  - Delete the key `2b36c333fce580db70db43cf9726157d`
+  - Delete the key that is in `OPENWEATHER_API_KEY`
   - Generate a new key
   - Update `backend/.env`: `OPENWEATHER_API_KEY=<new_key>`
 
 - [ ] **Step 2: Rotate Gemini key**
   - Go to https://aistudio.google.com/app/apikey
-  - Delete `AIzaSyBv5zPsetAFjf_f_iGTs9EEtjhSSiwKAho`
+  - Delete the key that is in `GEMINI_API_KEY`
   - Generate a new key
   - Update `backend/.env`: `GEMINI_API_KEY=<new_key>`
 
