@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Garage } from "@/components/garage/garage";
+import { SavedNotice } from "@/components/saved-notice";
 import { getApi, PUBLIC } from "@/lib/api";
 import { gridDriver } from "@/lib/grid";
 import { teamColors } from "@/lib/team-colors";
@@ -15,5 +16,10 @@ export default async function GaragePage({ searchParams }: { searchParams: Promi
   const { data } = await getApi().GET("/v1/standings/drivers", { params: { query: {} }, ...PUBLIC }).catch(() => ({ data: undefined }));
   const rows = data ?? [];
   const colors = await teamColors(rows.map((r) => r.team.ref));
-  return <Garage drivers={rows.map((r) => gridDriver(r, colors))} season={rows[0]?.season ?? null} initial={driver ?? null} />;
+  return (
+    <div className="space-y-6">
+      <SavedNotice />
+      <Garage drivers={rows.map((r) => gridDriver(r, colors))} season={rows[0]?.season ?? null} initial={driver ?? null} />
+    </div>
+  );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NeedsLiveService } from "@/components/live-only";
+import { SavedNotice } from "@/components/saved-notice";
 import { NewsCard } from "@/components/news-card";
 import { getApi, PUBLIC } from "@/lib/api";
 import { tagLabel } from "@/lib/format";
@@ -31,6 +32,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Search 
           </p>
         ) : null}
       </header>
+      <SavedNotice />
       {lead ? (
         <>
           <NewsCard item={lead} lead />

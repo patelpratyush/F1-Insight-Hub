@@ -2,7 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "fastapi",
   "installCommand": "uv sync --frozen --no-dev --no-editable --package f1-api",
-  "buildCommand": "python scripts/check_install.py",
+  "buildCommand": "python scripts/trim_install.py && python scripts/check_install.py",
+  "ignoreCommand": "bash ../../scripts/vercel-skip.sh api",
   "regions": ["iad1"],
   "functions": {
     "app.py": {

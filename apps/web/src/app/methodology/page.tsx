@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { DataTable } from "@f1/ui";
+import { SavedNotice } from "@/components/saved-notice";
 import { getApi, PUBLIC, savedAt } from "@/lib/api";
 import { keepLastGood } from "@/lib/last-good";
 
@@ -29,6 +30,7 @@ async function Backtests() {
   }
   return (
     <>
+      <SavedNotice />
       <p className="text-sm text-carbon-500">
         Model {data.model_version}, published {data.created_at.slice(0, 10)}. Lower Brier is better; rank correlation is the mean Spearman
         correlation of predicted and actual finishing order (1 is perfect).

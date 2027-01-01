@@ -25,13 +25,16 @@ def main() -> None:
 
     try:
         from app import app  # type: ignore[import-not-found]
+        from f1_db.storage import ObjectStore
         from fastapi.testclient import TestClient
 
         with TestClient(app) as client:
             status = client.get("/healthz").status_code
+            # Loads boto3 and its description of S3, and reads the address. Sends nothing.
+            _ = ObjectStore("https://storage.invalid", "k", "s", "b")._s3
             if app.state.store is not None:
                 try:
-                    _ = app.state.store._s3  # loads boto3 and reads the address, sends nothing
+                    _ = app.state.store._s3
                 except ValueError:
                     raise SystemExit("S3_ENDPOINT must be a full https:// address") from None
     # Settings can hold passwords: name the setting, never print its value.

@@ -105,10 +105,10 @@ describe("useLiveSession", () => {
     expect(spy).toHaveBeenCalledTimes(4);
   });
 
-  it("caps the backoff at 15s", async () => {
+  it("caps the backoff at a minute", async () => {
     const spy = vi.fn(factory);
     renderHook(() => useLiveSession(9158, { eventSourceFactory: spy }));
-    for (const delay of [1_000, 2_000, 4_000, 8_000, 15_000, 15_000]) {
+    for (const delay of [1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000]) {
       act(() => FakeEventSource.instances.at(-1)!.emit("error"));
       const before = spy.mock.calls.length;
       act(() => vi.advanceTimersByTime(delay - 1));

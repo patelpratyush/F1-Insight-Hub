@@ -14,7 +14,7 @@ export type LiveConnection = "connecting" | "live" | "reconnecting" | "stale";
 
 const CLOSED = 2; // EventSource.CLOSED
 const STALE_MS = 20_000;
-const MAX_BACKOFF_MS = 15_000;
+const MAX_BACKOFF_MS = 60_000; // reached only after a minute without one event
 
 const browserEventSource = (url: string): EventSourceLike => new EventSource(url);
 
