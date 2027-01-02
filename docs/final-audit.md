@@ -19,7 +19,7 @@ Everything that runs or is stored, looked at once more before calling F1 Insight
 | **Medium** | 3D | Never measured on a real phone or computer | **Owner** ([how](3d-experience/performance-benchmark.md#on-your-own-devices)) |
 | Low | Search engines | No sitemap, no robots file, no picture for shared links; six pages without a title | Fixed here |
 | Low | Errors | Unknown addresses got the framework's bare page | Fixed here |
-| Low | Speed check | Lighthouse in CI fails now and then by chance | Less often with #51 ([why](performance.md#why-lighthouse-says-25-s)) |
+| Low | Speed check | Lighthouse in CI fails now and then by chance | About one in four ([why](performance.md#why-lighthouse-says-25-s)) |
 | Low | Unfinished | Three notification topics say "Coming soon": fantasy lock, fantasy scores, new predictions | Built in #56 |
 | Low | Speed | Team colours come one by one, 11 requests when a page is renewed | Fixed in #55: no request at all |
 | Low | Database | Ten indexes are covered by another one. They cost a little space and nothing else | Open: not worth a migration |
