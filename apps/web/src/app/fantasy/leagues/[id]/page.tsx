@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { Button } from "@f1/ui";
@@ -9,6 +10,8 @@ import { currentSession } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { removeMember } from "../actions";
+
+export const metadata: Metadata = { title: "Fantasy league" };
 
 export default async function LeaguePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

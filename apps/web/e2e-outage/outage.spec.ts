@@ -109,3 +109,28 @@ test("the notice is accessible", async ({ page }) => {
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations).toEqual([]);
 });
+
+test("search engines and shared links get what they need", async ({ page, request, baseURL }) => {
+  const robots = await (await request.get("/robots.txt")).text();
+  expect(robots).toContain("Disallow: /*?");
+  expect(robots).toMatch(/Sitemap: http\S+\/sitemap\.xml/);
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  for (const path of ["/standings", "/races/2026/23", "/predictions/2025/1"]) expect(sitemap).toContain(`${path}</loc>`);
+  expect(sitemap).not.toMatch(/<loc>[^<]*\?/);
+
+  await page.goto("/standings");
+  await expect(page).toHaveTitle("Standings · F1 Insight Hub");
+  const image = new URL((await page.locator('meta[property="og:image"]').getAttribute("content"))!);
+  const picture = await request.get(new URL(image.pathname, baseURL).href);
+  expect(picture.headers()["content-type"]).toBe("image/png");
+});
+
+test("an address that leads nowhere says so, and leads on", async ({ page }) => {
+  const response = await page.goto("/no/such/page");
+  expect(response!.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+  await page.getByRole("link", { name: "See the calendar" }).click();
+  await expect(page).toHaveURL(/\/calendar$/);
+});

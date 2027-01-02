@@ -1,5 +1,7 @@
 # Launch checklist
 
+> Written for the first launch on Railway and kept for reference. What counts now: [production-status.md](deployment/production-status.md) and [final-audit.md](final-audit.md).
+
 > Going live on the free set-up: follow [production-deployment.md](deployment/production-deployment.md). The Railway lines below then don't apply.
 
 Every gate must be ticked before the production cutover. The owner executes and ticks each

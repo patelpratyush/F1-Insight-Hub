@@ -63,6 +63,28 @@ jobs:
             echo "::error::The timer has stopped. See docs/deployment/reliable-schedule.md, 'If it stops'."
             exit 1
           fi
+  # Two requests, with each start that isn't by hand. When the site or the API is down this is red, and GitHub
+  # sends an email. Otherwise nobody would know: see 2027-01-01 in docs/deployment/production-status.md.
+  site-up:
+    if: ${{ vars.SCHEDULED_JOBS == 'on' && (github.event_name == 'schedule' || inputs.timer) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: |
+          for url in https://f1-insight-hub.vercel.app/about https://f1-insight-api.vercel.app/healthz; do
+            for try in 1 2 3; do
+              code=$(curl -s -o /dev/null -m 30 -w '%{http_code}' "$url" || true)
+              [ "$code" = 200 ] && break
+              sleep 20
+            done
+            echo "$url answered $code"
+            if [ "$code" != 200 ]; then
+              echo "::error::$url answered $code. See docs/deployment/rollback.md, 'Tell-tale signs'."
+              down=1
+            fi
+          done
+          exit "${down:-0}"
   run:
     if: ${{ vars.SCHEDULED_JOBS == 'on' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     runs-on: ubuntu-latest

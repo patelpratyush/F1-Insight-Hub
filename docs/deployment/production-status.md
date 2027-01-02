@@ -44,6 +44,15 @@ Nearly all of it is waiting for OpenF1, which allows 30 requests a minute. It ne
 Checked from outside: the sign-in service reaches its database, a wrong password and a foreign origin are refused, the API refuses forged tokens,
 and private pages lead to the sign-in page. Not checked: making an account and signing in with an old one.
 
+## 2027-01-01: down for up to 41 minutes
+
+From about 6:49 PM EST Vercel answered `402 DEPLOYMENT_DISABLED` for the site and the API alike; at 7:30 PM both were back. That is a pause of the
+account, not a fault in the code. Which limit it was can only be seen in the owner's [Usage page](https://vercel.com/dashboard/usage). It began within about a
+minute of a merge that deployed both projects, and storage had been full the day before, so storage is the first suspect.
+
+Since then: that kind of merge no longer deploys anything, pages ask the server far less ([performance.md](../performance.md)), and every scheduled start checks that
+both are up and sends an email if not (`site-up` in `scheduled-jobs.yml`).
+
 ## Known limits
 
 - **GitHub starts few of the hourly runs.** Of about 15 due in the night of 2026-12-31 it started 2, hours late. In a race weekend, results can be some
