@@ -56,6 +56,20 @@ Both ways on six of GitHub's machines, 30 runs each, 2027-01-01. The page as it 
 
 ¹ Largest paint, best of three runs. Calculated against the old limit of 2.5 s, slowed down against the new one of 2.0 s.
 
+**How small a slowdown does it notice?** The same again with smaller steps, 18 runs each:
+
+| | Calculated, median | Really slowed down: median (lowest to highest) |
+|---|---|---|
+| As it is | 2.82 s | 1.58 s (1.54 to 1.63) |
+| 20, 40, 80 KB more styles | 2.89, 2.79, 2.98 s | 1.63, 1.74, 1.95 s |
+| Server 0.3, 0.6, 1.0 s slower | 2.65, 2.76, 2.58 s | 1.59, 1.64, 2.03 s (2.00 to 2.08) |
+
+The new way puts them in the right order, the old one doesn't. The limit of 2.0 s is passed from about 90 KB more styles or one second more at the server; more than 30 KB of
+anything is noticed by size. **Not noticed by either: a server 0.3 to 0.6 s slower.** The delay of the slow connection, 0.56 s, covers it. CI couldn't tell anyway, as it has no
+database or API behind the page: how fast production answers is looked at in production.
+
+The first of the three runs is often slower (2.15 s once), because the server has just started. That is why the best of three counts, as before.
+
 **Limits:** largest paint 2.0 s (was 2.5 s, which the steady value would reach only after getting much worse), performance 0.9 and accessibility 0.95 as before. New: at most 170 KB of script (now 151) and 350 KB in
 all (now 319), because script that nothing waits for doesn't show in the times.
 
