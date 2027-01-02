@@ -92,9 +92,9 @@ describe("NotificationSettings", () => {
     expect(screen.getByText("Saved")).toBeInTheDocument();
   });
 
-  it("marks fantasy and prediction topics as coming soon", () => {
+  it("offers every topic that the jobs send", () => {
     render(<NotificationSettings initial={prefs()} vapidKey={null} />);
-    expect(screen.getByLabelText(/Fantasy lock reminder/)).toBeDisabled();
-    expect(screen.getAllByText("Coming soon").length).toBeGreaterThanOrEqual(3);
+    for (const topic of ["Session starting", "Race results", "News about favorite drivers", "Fantasy lock reminder", "Fantasy scores", "New predictions"]) expect(screen.getByLabelText(topic)).toBeEnabled();
+    expect(screen.queryByText("Coming soon")).toBeNull();
   });
 });

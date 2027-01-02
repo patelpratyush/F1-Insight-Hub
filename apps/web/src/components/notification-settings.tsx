@@ -7,13 +7,13 @@ import { subscribeToPush } from "@/lib/push";
 
 type Prefs = components["schemas"]["NotificationPrefsOut"];
 
-const TOPICS: { key: string; label: string; soon?: true }[] = [
+const TOPICS: { key: string; label: string }[] = [
   { key: "session_starting", label: "Session starting" },
   { key: "race_results", label: "Race results" },
   { key: "favorite_driver_news", label: "News about favorite drivers" },
-  { key: "fantasy_lock_reminder", label: "Fantasy lock reminder", soon: true },
-  { key: "fantasy_scored", label: "Fantasy scores", soon: true },
-  { key: "prediction_published", label: "New predictions", soon: true },
+  { key: "fantasy_lock_reminder", label: "Fantasy lock reminder" },
+  { key: "fantasy_scored", label: "Fantasy scores" },
+  { key: "prediction_published", label: "New predictions" },
 ];
 
 const PUSH_MESSAGES = {
@@ -112,11 +112,9 @@ export function NotificationSettings({ initial, vapidKey }: { initial: Prefs; va
               <input
                 type="checkbox"
                 checked={topics[t.key] ?? false}
-                disabled={t.soon}
                 onChange={(e) => setTopics({ ...topics, [t.key]: e.target.checked })}
               />
               {t.label}
-              {t.soon ? <span className="text-xs text-carbon-500">Coming soon</span> : null}
             </label>
           ))}
         </fieldset>
