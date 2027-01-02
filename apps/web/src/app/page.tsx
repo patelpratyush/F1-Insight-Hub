@@ -8,7 +8,7 @@ import type { Featured } from "@/components/home/home-sections";
 import { getApi, PUBLIC, savedAt } from "@/lib/api";
 import { seasonStats, towerRows } from "@/lib/home";
 import { keepLastGood } from "@/lib/last-good";
-import { isAhead, notStarted, pickNextRace } from "@/lib/next-race";
+import { notStarted, pickNextRace, seasonOver } from "@/lib/next-race";
 import { TEAM_COLORS } from "@/lib/team-colors";
 
 /** Said here too: a page built while the API is down makes no cached request to take it from, and would never refresh. */
@@ -41,8 +41,8 @@ export default async function Home() {
   const constructors = (teams.data ?? []).slice(0, 5);
   const now = new Date();
   const next = pickNextRace(races, now);
-  const complete = races.length > 0 && !races.some((r) => r.sessions.some((s) => s.status === "live" || isAhead(s, now)));
   const [leader, second] = standings;
+  const complete = seasonOver(races, leader?.season === races[0]?.season ? leader?.round : undefined, now);
   // Until the first race of a new season the table, and the last race to look back at, are the old season's.
   const waiting = leader !== undefined && races[0] !== undefined && races[0].season > leader.season && notStarted(races, now);
   const over = complete || waiting;
