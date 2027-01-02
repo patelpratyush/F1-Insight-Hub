@@ -49,8 +49,8 @@ F1 Insight Hub counts as finished when all of this is true:
 - [x] #51, #52 and #53 are merged, and production is healthy afterwards
 - [x] The limit behind the pause is known
 - [x] #54 to #57 are merged, and `/healthz` shows starts well below 3 s: 1.8 s
-- [ ] #58 (race weekends) is merged before the first race of 2027
-- [ ] The [seven days of watching](deployment/stability-week.md) are passed: until January 8, 2027, 11 PM EST
+- [x] #58 (race weekends, and who is called champion) is merged
+- [ ] The [seven days of watching](deployment/stability-week.md) are passed: until January 8, 2027, 11:38 PM EST
 - [ ] Vercel: spending cap, build machine and retention are set
 - [ ] Secret scanning, push protection and the rules for `main` are on
 - [ ] The timer has started runs on time for 24 hours
