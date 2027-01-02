@@ -46,12 +46,28 @@ and private pages lead to the sign-in page. Not checked: making an account and s
 
 ## 2027-01-01: down for up to 41 minutes
 
-From about 6:49 PM EST Vercel answered `402 DEPLOYMENT_DISABLED` for the site and the API alike; at 7:30 PM both were back. That is a pause of the
-account, not a fault in the code. Which limit it was can only be seen in the owner's [Usage page](https://vercel.com/dashboard/usage). It began within about a
-minute of a merge that deployed both projects, and storage had been full the day before, so storage is the first suspect.
+From about 6:49 PM EST Vercel answered `402 DEPLOYMENT_DISABLED` for the site and the API alike. At 7:30 PM both were back.
 
-Since then: that kind of merge no longer deploys anything, pages ask the server far less ([performance.md](../performance.md)), and every scheduled start checks that
-both are up and sends an email if not (`site-up` in `scheduled-jobs.yml`).
+**Cause: the processor time of the whole Vercel account was used up.** The free plan has 4 hours a month for all projects together.
+
+| Confirmed, from the owner's Vercel dashboard | |
+|---|---|
+| Reason Vercel gives for the pause | Fluid Active CPU usage |
+| Used by two other projects of the same account | 3 h 17 min |
+| Used by the site, `f1-insight-hub` | 24 min 39 s |
+| Used by the API, `f1-insight-api` | 17 min 39 s |
+| Together | 3 h 59 min. This project's part is 18% |
+
+| Likely, not proven | Why |
+|---|---|
+| The account's change to Pro ended the pause | Pro has no such limit, and the dashboard shows Pro since. Nobody noted the minute |
+| This project's own part came mostly from loading pages ahead, API starts and our tests | Measured afterwards: [cpu-audit.md](cpu-audit.md). Vercel's split by page was not looked at |
+| The merge a minute before, which deployed both projects, was not the cause | Builds are not counted as this kind of processor time. New instances that start afterwards are, by seconds |
+
+**Ruled out:** storage. The day before, storage had been full, and this page first named it as the main suspect. That was a separate problem.
+
+Since then pages load nothing ahead, and every scheduled start checks that both are up and sends an email if not (`site-up` in `scheduled-jobs.yml`).
+With GitHub's irregular starts that can take hours. With the [timer](reliable-schedule.md) it takes at most one.
 
 ## Known limits
 

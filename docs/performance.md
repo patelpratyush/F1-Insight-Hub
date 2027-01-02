@@ -44,5 +44,6 @@ Tried and dropped: styles inside the page. It saves a round trip but makes the p
 Lighthouse loads the page without slowing it down and then calculates a slow phone. It counts every file that had arrived before the first paint, needed or
 not. Here everything arrives within 0.2 s, so a few milliseconds decide whether pictures and fonts count, and the result jumps between 2.0 and 3.4 s. CI takes the
 best of three against 2.5 s. In these runs all three would have been over in 51% of cases before and 6% now. The limit is unchanged.
+The first three checks on GitHub with this change passed; too few to prove it. If one fails, compare its three values before looking for a cause: far apart means chance.
 
 What is left is mostly React and Next.js, about 130 of 151 KB of script.
