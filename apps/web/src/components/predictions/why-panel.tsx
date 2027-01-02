@@ -1,7 +1,7 @@
 "use client";
 
 import type { components } from "@f1/contract";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { GridDriver } from "@/lib/grid";
 import { formatPct } from "./probability-bars";
 

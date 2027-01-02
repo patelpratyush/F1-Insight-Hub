@@ -34,4 +34,5 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+// Not for plain files: a policy means nothing on them, and each request here is work for the server.
+export const config = { matcher: ["/((?!_next/static|_next/image|images/|icons/|models/|saved/|favicon.ico|manifest.webmanifest|sw.js|sw-utils.js).*)"] };

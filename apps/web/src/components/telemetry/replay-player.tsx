@@ -4,7 +4,7 @@ import { ReplayStudio } from "@/components/replay/replay-studio";
 import { LapPickers } from "@/components/replay/lap-pickers";
 import { entries } from "@/components/replay/model";
 import { useReplayData, type ReplaySource } from "@/components/replay/use-replay-data";
-import Link from "next/link";
+import Link from "@/components/link";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 import type { LapRef } from "@/lib/compare-url";

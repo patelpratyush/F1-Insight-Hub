@@ -65,3 +65,9 @@ describe("proxy", () => {
     expect(new RegExp(`^${matcher}$`).test("/_next/static/chunk.js")).toBe(false);
   });
 });
+
+it("sees every page, and none of the plain files", () => {
+  const runsFor = (path: string) => config.matcher.some((m) => new RegExp(`^${m}$`).test(path));
+  for (const page of ["/", "/standings", "/favorites", "/settings/account", "/api/auth/get-session", "/savedish", "/modelsx"]) expect([page, runsFor(page)]).toEqual([page, true]);
+  for (const file of ["/_next/static/chunks/a.js", "/images/car/ferrari.webp", "/models/car/car-low.glb", "/saved/index.json", "/saved/d/a.json", "/icons/icon-192.png", "/manifest.webmanifest", "/sw.js", "/favicon.ico"]) expect([file, runsFor(file)]).toEqual([file, false]);
+});

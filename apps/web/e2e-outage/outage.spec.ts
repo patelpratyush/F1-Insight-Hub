@@ -134,3 +134,14 @@ test("an address that leads nowhere says so, and leads on", async ({ page }) => 
   await page.getByRole("link", { name: "See the calendar" }).click();
   await expect(page).toHaveURL(/\/calendar$/);
 });
+
+test("the home page loads nothing ahead until a link is pointed at", async ({ page }) => {
+  const ahead: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("_rsc=")) ahead.push(new URL(r.url()).pathname); });
+  await page.goto("/");
+  await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 300) { scrollTo(0, y); await new Promise((next) => setTimeout(next, 60)); } });
+  await page.waitForTimeout(500);
+  expect(ahead).toEqual([]);
+  await page.getByRole("link", { name: "About" }).hover();
+  await expect.poll(() => new Set(ahead)).toEqual(new Set(["/about"]));
+});
