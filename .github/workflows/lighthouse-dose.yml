@@ -1,0 +1,26 @@
+# Temporary, never merged: how small a slowdown does each way of measuring notice?
+name: lighthouse-dose
+on: { push: { branches: [bench/lighthouse-dose] } }
+permissions: { contents: read }
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { machine: [1, 2, 3, 4, 5, 6] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @f1/web build
+      - run: |
+          mkdir /tmp/lh && (cd /tmp/lh && npm init -y >/dev/null && npm i --ignore-scripts --no-audit --no-fund lighthouse@12.6.1 >/dev/null)
+          (pnpm --filter @f1/web exec next start -p 3200 > /tmp/site.log 2>&1 &)
+          p=3201; L=""; for v in "same 0" "css 20" "css 40" "css 80" "slow 300" "slow 600" "slow 1000"; do (node .github/bench/worse.cjs $p $v &) ; L="$L $p:${v/ /-}"; p=$((p+1)); done
+          sleep 5; curl -sf -o /dev/null --compressed localhost:3201/
+          export CHROME_PATH=$(which google-chrome)
+          for r in 1 2 3; do for x in $L; do for m in simulate devtools; do
+            (cd /tmp/lh && timeout 90 node node_modules/lighthouse/cli/index.js "http://localhost:${x%%:*}" --quiet --only-categories=performance --throttling-method=$m --chrome-flags="--headless=new --no-sandbox" --output=json 2>/dev/null) > /tmp/r.json || true
+            node -e 'try{const j=JSON.parse(require("fs").readFileSync("/tmp/r.json","utf8")),a=j.audits,k=x=>Math.round(a[x].numericValue);console.log(["ROW",...process.argv.slice(1),k("largest-contentful-paint"),k("first-contentful-paint"),k("total-blocking-time"),Math.round(j.categories.performance.score*100)].join("\t"))}catch(e){console.log("ROW\tfailed\t"+process.argv.slice(1).join("\t"))}' ${{ matrix.machine }} $r ${x#*:} $m
+          done; done; done
