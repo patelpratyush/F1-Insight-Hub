@@ -161,14 +161,15 @@ async def test_quiet_hours_at_send_time_defer(sf: async_sessionmaker[AsyncSessio
     assert len(email.sent) == 1
 
 
-async def test_a_lock_reminder_is_not_sent_after_the_lock(
-    sf: async_sessionmaker[AsyncSession],
+@pytest.mark.parametrize("topic", ["fantasy_lock_reminder", "session_starting"])
+async def test_nothing_is_announced_after_it_happened(
+    sf: async_sessionmaker[AsyncSession], topic: str
 ) -> None:
-    await setup_user(sf, topics={"fantasy_lock_reminder": True})
+    await setup_user(sf, topics={topic: True})
     for event, minutes in (("early", 5), ("late", -5)):
         async with sf() as s:
             at = (NOW + timedelta(minutes=minutes)).isoformat()
-            payload = {"type": "fantasy_lock_reminder", "data": {"expires_at": at}}
+            payload = {"type": topic, "data": {"expires_at": at}}
             s.add(
                 NotificationOutbox(
                     user_id="u1",

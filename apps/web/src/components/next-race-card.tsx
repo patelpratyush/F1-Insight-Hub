@@ -3,7 +3,7 @@ import Link from "@/components/link";
 import { useEffect, useState } from "react";
 import type { RaceSummary } from "@f1/contract";
 import { Card } from "@f1/ui";
-import { isAhead as ahead } from "@/lib/next-race";
+import { isAhead as ahead, isOn } from "@/lib/next-race";
 import { LocalTime } from "./local-time";
 
 function countdown(ms: number): string {
@@ -25,13 +25,15 @@ export function NextRaceCard({ race, now: initialNow }: { race: RaceSummary | nu
 
   if (!race) return <Card><p className="text-carbon-500">No races scheduled yet.</p></Card>;
   const live = race.sessions.find((s) => s.status === "live");
+  const on = live ?? race.sessions.find((s) => isOn(s, now));
+  const waiting = race.sessions.some((s) => s.status === "scheduled"); // run, but no job has seen it yet
   const next = race.sessions
     .filter((s) => ahead(s, now))
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
   return (
     <Card className="space-y-2 border-l-4 border-l-team">
       <p className="text-xs uppercase tracking-widest text-carbon-500">
-        {live || next ? `Round ${race.round}` : "Season complete"}
+        {on || next || waiting ? `Round ${race.round}` : "Season complete"}
       </p>
       <h2 className="font-[var(--font-display)] text-3xl font-bold">
         <Link href={`/races/${race.season}/${race.round}`} className="hover:underline">{race.name}</Link>
@@ -47,10 +49,14 @@ export function NextRaceCard({ race, now: initialNow }: { race: RaceSummary | nu
             </>
           ) : null}
         </p>
+      ) : on ? (
+        <p className="tabular">{on.type} under way since <LocalTime iso={on.starts_at} />. Results follow here within a few hours.</p>
       ) : next ? (
         <p className="tabular">
           {next.type} · <LocalTime iso={next.starts_at} /> · Starts in {countdown(new Date(next.starts_at).getTime() - now.getTime())}
         </p>
+      ) : waiting ? (
+        <p className="text-carbon-200">Results follow here within a few hours.</p>
       ) : (
         <p className="text-carbon-200">Last race {race.race_date}</p>
       )}

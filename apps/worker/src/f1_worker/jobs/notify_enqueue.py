@@ -115,6 +115,7 @@ async def _session_starting(
                 "season": year,
                 "round": rnd,
                 "minutes": math.ceil((starts_at - now).total_seconds() / 60),
+                "expires_at": starts_at.isoformat(),
             },
         )
         for stype, starts_at, name, rnd, year in rows

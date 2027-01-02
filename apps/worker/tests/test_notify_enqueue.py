@@ -239,6 +239,7 @@ async def test_tick_triggers_session_results_and_news(
         "season": 2025,
         "round": 8,
         "minutes": 14,
+        "expires_at": "2025-06-01T12:14:00+00:00",
     }
     news = next(r for k, r in rows.items() if k.startswith("favorite_driver_news"))
     assert news.payload_json["data"]["driver_name"] == "Lando Norris"

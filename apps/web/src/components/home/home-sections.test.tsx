@@ -10,7 +10,7 @@ const leader = {
 
 describe("ChampionHero", () => {
   it("names the champion once the season is over", () => {
-    render(<ChampionHero leader={leader} gap={101} rival="Verstappen" complete color="#27F4D2" />);
+    render(<ChampionHero leader={leader} gap={101} rival="Verstappen" standing="champion" color="#27F4D2" />);
     expect(screen.getByText("2026 world champion")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Andrea Kimi\s*Antonelli/ })).toHaveAttribute("href", "/drivers/antonelli");
     expect(screen.getByText("+101")).toBeInTheDocument();
@@ -18,7 +18,7 @@ describe("ChampionHero", () => {
   });
 
   it("calls them the leader mid-season", () => {
-    render(<ChampionHero leader={leader} gap={0} rival={null} complete={false} color="#27F4D2" />);
+    render(<ChampionHero leader={leader} gap={0} rival={null} standing="leading" color="#27F4D2" />);
     expect(screen.getByText("Leading the 2026 championship")).toBeInTheDocument();
     expect(screen.queryByText(/Ahead of/)).toBeNull();
   });
