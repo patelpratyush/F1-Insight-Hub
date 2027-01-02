@@ -7,7 +7,10 @@ router = APIRouter(tags=["health"])
 
 
 @router.get("/healthz")
-async def healthz() -> dict[str, str]:
+async def healthz(request: Request, response: Response) -> dict[str, str]:
+    # What starting this process cost: the only way to see it in production.
+    if (cost := getattr(request.app.state, "start_cpu_ms", None)) is not None:
+        response.headers["Server-Timing"] = f"start;dur={cost}"
     return {"status": "ok"}
 
 
