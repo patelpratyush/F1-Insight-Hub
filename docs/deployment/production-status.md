@@ -61,7 +61,8 @@ and private pages lead to the sign-in page. Not checked: making an account and s
 
 **Data**
 - [x] First backup of the new database and a restore test, 2026-12-31: all 46 tables, columns, constraints and indexes as in production ([runbook](../runbooks/restore-drill.md))
-- [ ] Copy the Railway backups (`backups/2026/12/`) somewhere else before 2027-01-13. After that the daily backup removes them, as they are older than 30 days
+- [x] The Railway backups (`backups/2026/`) are no longer removed after 30 days ([runbook](../runbooks/restore-drill.md#the-originals-from-2026))
+- [ ] Lock them in Cloudflare and keep one copy elsewhere (same page)
 - [ ] Optional: read-only credentials for the restore test ([runbook](../runbooks/restore-drill.md))
 
 **Accounts**
