@@ -26,7 +26,8 @@ The home page shows pictures of the car, not the 3D scene. To redraw them:
 
 1. Copy `stills/page.tsx` to `apps/web/src/app/still/page.tsx` and run `make web`.
 2. `node tools/car/stills/stills.cjs OUT_DIR mclaren:FF8000 ferrari:E8002D generic` with Playwright installed.
-3. Crop to a shared box, save as WebP in `apps/web/public/images/car`, then delete the page again.
+3. Crop to a shared box, save as WebP 884 wide in `apps/web/public/images/car`, and again 560 wide as `<team>-560.webp` for
+   phones. Then delete the page again.
 
 A new team needs its reference added to `STILLS` in `components/home/home-sections.tsx`; until then it gets the plain car.
 Its livery works without any change, from the team colour in the API.

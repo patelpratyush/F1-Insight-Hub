@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { RaceSummary } from "@f1/contract";
 import { cn } from "@f1/ui";
 import { raceDay } from "@/lib/format";

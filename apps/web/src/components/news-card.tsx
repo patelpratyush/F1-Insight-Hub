@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { components } from "@f1/contract";
 import { cn } from "@f1/ui";
 import { formatRelativeTime, tagLabel } from "@/lib/format";

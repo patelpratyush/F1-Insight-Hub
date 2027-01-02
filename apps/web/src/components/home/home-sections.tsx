@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { components } from "@f1/contract";
 import { formatRelativeTime } from "@/lib/format";
 import { barWidth, type DriverStanding, NEUTRAL, type TowerRow } from "@/lib/home";
@@ -56,10 +56,12 @@ const STILLS = new Set(["mclaren", "red_bull", "ferrari", "mercedes", "aston_mar
 
 /** A picture of the garage's car in a team's colours: the 3D look without the download. Lazy, or every page that prefetches Home would fetch it too. */
 export function CarStill({ team, className }: { team: string | null; className?: string }) {
+  const file = `/images/car/${team && STILLS.has(team) ? team : "generic"}`;
   return (
     // eslint-disable-next-line @next/next/no-img-element -- already sized and compressed; a resize step would only add a request
     <img
-      src={`/images/car/${team && STILLS.has(team) ? team : "generic"}.webp`} alt="" width={884} height={342} decoding="async"
+      src={`${file}.webp`} srcSet={`${file}-560.webp 560w, ${file}.webp 884w`} sizes="(max-width: 767px) 84vw, 560px"
+      alt="" width={884} height={342} decoding="async"
       loading="lazy" className={`h-auto ${className ?? ""}`}
     />
   );

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { DriverStanding } from "@f1/contract";
 import { gapToLeader, NEUTRAL } from "@/lib/home";
 import { h2, panel } from "./home/home-sections";

@@ -1,6 +1,7 @@
 "use client";
 
-import { browserApi, useApiReturned } from "@/lib/browser-api";
+import { browserApi } from "@/lib/browser-api";
+import { useApiReturned } from "@/lib/saved-state";
 import { isOutage, isSwitchedOff, NOT_SAVED, openableLaps } from "@/lib/saved-data";
 import { type TelemetryCircuit, type TelemetryCompare, type TelemetryCorner, type TelemetryLap, type TelemetryPath, type TelemetryTrack } from "@f1/contract";
 import { useCallback, useEffect, useState } from "react";

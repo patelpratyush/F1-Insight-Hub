@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useState } from "react";
 import type { RaceSummary } from "@f1/contract";
 import { Card } from "@f1/ui";
