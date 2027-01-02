@@ -45,4 +45,10 @@ Lighthouse loads the page without slowing it down and then calculates a slow pho
 not. Here everything arrives within 0.2 s, so a few milliseconds decide whether pictures and fonts count, and the result jumps between 2.0 and 3.4 s. CI takes the
 best of three against 2.5 s. In these runs all three would have been over in 51% of cases before and 6% now. The limit is unchanged.
 
+**On GitHub's machines it is closer.** The 21 values of the seven checks since then: 2.12 to 2.88 s, median 2.58 s, 8 of them under the limit. So about one check in four fails
+by chance, and one of the seven did. The page was really there after 0.07 to 0.54 s each time. If a check fails, compare its three values before looking for a cause in the change.
+
+A steadier way would be to let Lighthouse really slow the connection down instead of calculating it: 1.7 to 1.9 s here, with the same limit. That changes how CI measures,
+so it is for the owner to decide.
+
 What is left is mostly React and Next.js, about 130 of 151 KB of script.

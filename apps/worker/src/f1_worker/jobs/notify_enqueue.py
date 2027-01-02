@@ -12,23 +12,30 @@ from f1_db.models import (
     Article,
     ArticleTag,
     Driver,
+    FantasyScore,
+    FantasyTeam,
     Favorite,
     NotificationOutbox,
     NotificationPrefs,
+    PredictionRun,
     Race,
     RaceSession,
+    ScoringRule,
     Season,
     SessionResult,
 )
-from sqlalchemy import exists, select, tuple_
+from sqlalchemy import exists, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import aliased
 
 from f1_worker.jobs.notify_deliver import prefs_of
 
 STARTING_LEAD = timedelta(minutes=15)
 RESULTS_WINDOW = timedelta(days=2)
 NEWS_WINDOW = timedelta(minutes=10)
+LOCK_LEAD = timedelta(hours=24)  # long enough for late or missed runs
+PREDICTION_WINDOW = timedelta(days=2)
 SESSION_NAMES = {
     "FP1": "Practice 1",
     "FP2": "Practice 2",
@@ -166,10 +173,87 @@ async def _favorite_driver_news(
     ]
 
 
+async def _fantasy_locks(s: AsyncSession, now: datetime) -> list[NotificationEvent]:
+    """Teams lock when qualifying starts, as in the api's fantasy_teams service."""
+    q, r = aliased(RaceSession), aliased(RaceSession)
+    locks_at = func.coalesce(q.starts_at, r.starts_at)
+    rows = (
+        await s.execute(
+            select(locks_at, Race.name, Race.round, Season.year, Season.id)
+            .join(Season, Season.id == Race.season_id)
+            .join(r, (r.race_id == Race.id) & (r.type == "R"))
+            .outerjoin(q, (q.race_id == Race.id) & (q.type == "Q"))
+            .where(locks_at > now, locks_at <= now + LOCK_LEAD, r.status != "cancelled")
+        )
+    ).all()
+    events = []
+    for at, name, rnd, year, season_id in rows:
+        owners = (
+            await s.execute(select(FantasyTeam.user_id).where(FantasyTeam.season_id == season_id))
+        ).scalars()
+        if users := tuple(owners):  # an empty audience would mean everybody
+            events.append(
+                NotificationEvent(
+                    id=event_id("fantasy_lock_reminder", year, rnd),
+                    type="fantasy_lock_reminder",
+                    audience=Audience(user_ids=users),
+                    data={"race_name": name, "expires_at": at.isoformat()},
+                )
+            )
+    return events
+
+
+async def _fantasy_scores(s: AsyncSession, now: datetime) -> list[NotificationEvent]:
+    """One event per team owner who wants them: everybody has their own points."""
+    wanted = NotificationPrefs.topics["fantasy_scored"].as_boolean().is_(True)
+    rows = await s.execute(
+        select(FantasyTeam.user_id, FantasyScore.total, Race.name, Race.round, Season.year)
+        .join(FantasyTeam, FantasyTeam.id == FantasyScore.team_id)
+        .join(ScoringRule, ScoringRule.version == FantasyScore.rules_version)
+        .join(NotificationPrefs, NotificationPrefs.user_id == FantasyTeam.user_id)
+        .join(Race, Race.id == FantasyScore.race_id)
+        .join(Season, Season.id == Race.season_id)
+        .join(RaceSession, (RaceSession.race_id == Race.id) & (RaceSession.type == "R"))
+        .where(ScoringRule.active, wanted, RaceSession.starts_at >= now - RESULTS_WINDOW)
+    )
+    return [
+        NotificationEvent(
+            id=event_id("fantasy_scored", year, rnd),
+            type="fantasy_scored",
+            audience=Audience(user_ids=(user_id,)),
+            data={"race_name": name, "points": total},
+        )
+        for user_id, total, name, rnd, year in rows
+    ]
+
+
+async def _predictions(s: AsyncSession, now: datetime) -> list[NotificationEvent]:
+    """The first prediction for a race to come. Later ones, after each session, say nothing."""
+    rows = await s.execute(
+        select(Race.name, Race.round, Season.year)
+        .join(Season, Season.id == Race.season_id)
+        .where(
+            Race.race_date >= now.date(),
+            exists().where(
+                PredictionRun.race_id == Race.id,
+                PredictionRun.created_at >= now - PREDICTION_WINDOW,
+            ),
+        )
+    )
+    return [
+        NotificationEvent(
+            id=event_id("prediction_published", year, rnd),
+            type="prediction_published",
+            audience=Audience(),
+            data={"race_name": name, "season": year, "round": rnd},
+        )
+        for name, rnd, year in rows
+    ]
+
+
 async def tick_notifications(ctx: dict[str, Any], now: datetime | None = None) -> int:
-    """Every minute: detect trigger events and enqueue them; delivery starts right away so a
-    notification lands within a minute of its trigger. Fantasy and prediction triggers need
-    Phases 3/4 and stay off until their settings flags are enabled."""
+    """Detects trigger events and enqueues them; delivery starts right away. Runs every minute in
+    the always-on worker and with each scheduled run otherwise."""
     now = now or utcnow()
     session_factory: async_sessionmaker[AsyncSession] = ctx["session_factory"]
     async with session_factory() as s:
@@ -177,9 +261,10 @@ async def tick_notifications(ctx: dict[str, Any], now: datetime | None = None) -
             *await _session_starting(s, now, ctx.get("notify_starting_lead", STARTING_LEAD)),
             *await _race_results(s, now),
             *await _favorite_driver_news(s, now, ctx.get("notify_news_window", NEWS_WINDOW)),
+            *await _fantasy_locks(s, now),
+            *await _fantasy_scores(s, now),
+            *await _predictions(s, now),
         ]
-    if ctx.get("notify_fantasy_enabled") or ctx.get("notify_predictions_enabled"):
-        log.warning("notification_triggers_unavailable", reason="fantasy/prediction tables absent")
     total = 0
     for event in events:
         total += await enqueue_event(session_factory, event, now)

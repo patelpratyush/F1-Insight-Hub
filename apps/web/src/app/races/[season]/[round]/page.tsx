@@ -9,7 +9,7 @@ import { FavoriteToggle } from "@/components/favorite-toggle";
 import { RaceResults } from "@/components/race-results";
 import { getApi, PUBLIC } from "@/lib/api";
 import { raceDay } from "@/lib/format";
-import { teamColors } from "@/lib/team-colors";
+import { TEAM_COLORS } from "@/lib/team-colors";
 
 type Params = Promise<{ season: string; round: string }>;
 
@@ -41,7 +41,6 @@ export default async function RacePage({ params }: { params: Params }) {
     { key: "Q", label: "Qualifying" },
     { key: "SPRINT", label: "Sprint" },
   ].filter((t) => t.key !== "SPRINT" || (race.results.SPRINT ?? []).length > 0);
-  const colors = await teamColors(Object.values(race.results).flat().map((r) => r.team.ref));
   const weather = race.weather.at(-1);
   return (
     <section className="flex flex-col gap-6 md:gap-8">
@@ -66,7 +65,7 @@ export default async function RacePage({ params }: { params: Params }) {
           </TabsList>
           {tabs.map((t) => (
             <TabsContent key={t.key} value={t.key} className="overflow-x-auto">
-              <RaceResults rows={race.results[t.key] ?? []} showTime={t.key === "Q"} colors={colors} />
+              <RaceResults rows={race.results[t.key] ?? []} showTime={t.key === "Q"} colors={TEAM_COLORS} />
             </TabsContent>
           ))}
         </Tabs>

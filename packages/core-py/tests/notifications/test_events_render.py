@@ -54,3 +54,14 @@ def test_missing_data_does_not_crash_and_refs_are_url_quoted() -> None:
     )
     msg = render(event, "push")
     assert msg.url == "/news?driver=a%20b%2F..%2Fc"
+
+
+def test_a_lock_reminder_names_the_time_so_it_may_arrive_late() -> None:
+    def body(**data: str) -> str:
+        event = NotificationEvent("x", "fantasy_lock_reminder", Audience(), data)
+        return render(event, "push").body_text
+
+    assert body(race_name="Monaco GP", expires_at="2025-05-24T16:00:00+02:00") == (
+        "You can change your fantasy team for Monaco GP until 24 May, 14:00 UTC."
+    )
+    assert body() == "You can change your fantasy team for the race until qualifying starts."

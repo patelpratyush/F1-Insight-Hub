@@ -8,18 +8,22 @@ from f1_db.models import (
     Article,
     ArticleTag,
     Driver,
+    FantasyScore,
+    FantasyTeam,
     Favorite,
     NewsSource,
     NotificationOutbox,
     NotificationPrefs,
+    PredictionRun,
     Race,
     RaceSession,
+    ScoringRule,
     Season,
     SessionResult,
     Team,
 )
 from f1_worker.jobs.notify_enqueue import enqueue_event, tick_notifications
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 NOW = datetime(2025, 6, 1, 12, 0, tzinfo=UTC)
@@ -239,3 +243,63 @@ async def test_tick_triggers_session_results_and_news(
     news = next(r for k, r in rows.items() if k.startswith("favorite_driver_news"))
     assert news.payload_json["data"]["driver_name"] == "Lando Norris"
     assert news.payload_json["data"]["title"] == "Norris story 0"
+
+
+NEW_TOPICS = {"fantasy_lock_reminder": True, "fantasy_scored": True, "prediction_published": True}
+
+
+async def add_run(s: AsyncSession, race: Race, age: timedelta) -> None:
+    run: dict[str, Any] = {"model_version": "m", "seed": 1, "inputs_json": {}, "output_json": {}}
+    s.add(PredictionRun(race_id=race.id, created_at=NOW - age, **run))
+
+
+async def test_tick_triggers_fantasy_and_predictions(
+    sf: async_sessionmaker[AsyncSession], calendar: None
+) -> None:
+    await add_prefs(sf, "owner", push_enabled=False, topics=NEW_TOPICS)
+    await add_prefs(sf, "other", push_enabled=False, topics=NEW_TOPICS)  # has no team
+    await add_prefs(sf, "quiet", push_enabled=False, topics={})  # has one, wants nothing
+    async with sf() as s:
+        await s.execute(update(ScoringRule).values(active=False))
+        new, old = (ScoringRule(version=v, rules_json={}, active=v == 902) for v in (902, 901))
+        s.add_all([new, old])
+        races = {r.round: r for r in (await s.execute(select(Race))).scalars()}
+        for user, points in (("owner", 42), ("quiet", 7)):
+            team = FantasyTeam(
+                user_id=user, season_id=races[8].season_id, name=user, captain_ref="norris"
+            )
+            s.add(team)
+            await s.flush()
+            # Scored again under new rules, and a race from a month ago.
+            for race, version, total in ((8, 902, points), (8, 901, 1), (7, 902, 2)):
+                score: dict[str, Any] = {
+                    "rules_version": version,
+                    "total": total,
+                    "breakdown_json": {},
+                }
+                s.add(FantasyScore(team_id=team.id, race_id=races[race].id, **score))
+        await add_run(s, races[8], timedelta(hours=3))
+        await add_run(s, races[8], timedelta(hours=1))
+        await add_run(s, races[7], timedelta(hours=1))  # worked out afterwards
+        await s.commit()
+    ctx: dict[str, Any] = {"session_factory": sf, "redis": FakeArq()}
+    assert await tick_notifications(ctx, now=NOW) == 4
+    sent = {(r.user_id, r.event_id): r.payload_json["data"] for r in await outbox(sf)}
+    named = {"race_name": "Monaco GP"}
+    assert sent == {
+        ("owner", "fantasy_lock_reminder:2025:8"): {
+            **named,
+            "expires_at": "2025-06-01T12:14:00+00:00",
+        },
+        ("owner", "fantasy_scored:2025:8"): {**named, "points": 42},
+        ("owner", "prediction_published:2025:8"): {**named, "season": 2025, "round": 8},
+        ("other", "prediction_published:2025:8"): {**named, "season": 2025, "round": 8},
+    }
+    assert await tick_notifications(ctx, now=NOW + timedelta(minutes=5)) == 0
+
+
+async def test_nobody_is_reminded_of_a_lock_when_nobody_has_a_team(
+    sf: async_sessionmaker[AsyncSession], calendar: None
+) -> None:
+    await add_prefs(sf, "u1", topics={"fantasy_lock_reminder": True})
+    assert await tick_notifications({"session_factory": sf, "redis": FakeArq()}, now=NOW) == 0

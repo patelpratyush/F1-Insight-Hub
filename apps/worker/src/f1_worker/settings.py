@@ -71,8 +71,6 @@ class Config(BaseSettings):
     web_base_url: str = "http://localhost:3000"
     api_base_url: str = "http://localhost:8000"
     # Phase 3/4 triggers; their tables are not on this branch yet.
-    notify_fantasy_enabled: bool = False
-    notify_predictions_enabled: bool = False
     # Daily pg_dump to object storage; also needs the S3 settings above (cost-free default: off).
     backup_enabled: bool = False
 
@@ -233,8 +231,6 @@ async def on_startup(ctx: dict[str, Any]) -> None:
         if cfg.vapid_private_key and cfg.vapid_subject
         else None
     )
-    ctx["notify_fantasy_enabled"] = cfg.notify_fantasy_enabled
-    ctx["notify_predictions_enabled"] = cfg.notify_predictions_enabled
     ctx["backup_enabled"] = cfg.backup_enabled
     ctx["database_url"] = cfg.database_url
     ctx["store"] = (
