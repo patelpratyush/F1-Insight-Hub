@@ -9,7 +9,7 @@ import { getApi, PUBLIC, savedAt } from "@/lib/api";
 import { seasonStats, towerRows } from "@/lib/home";
 import { keepLastGood } from "@/lib/last-good";
 import { isAhead, notStarted, pickNextRace } from "@/lib/next-race";
-import { teamColors } from "@/lib/team-colors";
+import { TEAM_COLORS } from "@/lib/team-colors";
 
 /** Said here too: a page built while the API is down makes no cached request to take it from, and would never refresh. */
 export const revalidate = 60;
@@ -39,7 +39,6 @@ export default async function Home() {
   const races = calendar.data ?? [];
   const standings = drivers.data ?? [];
   const constructors = (teams.data ?? []).slice(0, 5);
-  const colors = await teamColors([...standings.slice(0, 10), ...constructors].map((r) => r.team.ref));
   const now = new Date();
   const next = pickNextRace(races, now);
   const complete = races.length > 0 && !races.some((r) => r.sessions.some((s) => s.status === "live" || isAhead(s, now)));
@@ -63,9 +62,9 @@ export default async function Home() {
             gap={leader.points - (second?.points ?? leader.points)}
             rival={second ? second.driver.family_name : null}
             complete={over}
-            color={colors[leader.team.ref] ?? "#8B909C"}
+            color={TEAM_COLORS[leader.team.ref] ?? "#8B909C"}
           />
-          <TimingTower rows={towerRows(standings, colors, 10)} title={over ? "Final drivers' standings" : "Drivers' standings"} total={standings.length} />
+          <TimingTower rows={towerRows(standings, TEAM_COLORS, 10)} title={over ? "Final drivers' standings" : "Drivers' standings"} total={standings.length} />
         </section>
       ) : (
         <h1 className="display text-6xl md:text-8xl">Insight Hub</h1>
@@ -73,7 +72,7 @@ export default async function Home() {
       {down ? <ServiceDown /> : null}
       <Explore latest={latest} team={constructors[1]?.team.ref ?? leader?.team.ref ?? null} />
       {down ? null : <section aria-label="Around the season" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-6 md:gap-8">
-        {constructors.length ? <ConstructorBars rows={constructors} colors={colors} /> : null}
+        {constructors.length ? <ConstructorBars rows={constructors} colors={TEAM_COLORS} /> : null}
         {complete && leader ? (
           <OffSeason stats={seasonStats(races, standings, now)} season={leader.season} />
         ) : (

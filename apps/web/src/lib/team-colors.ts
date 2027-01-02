@@ -1,16 +1,15 @@
-import { getApi, PUBLIC } from "./api";
-import { NEUTRAL } from "./home";
-
-/** Team colours live on /v1/teams/{ref}; one cached read per team (shortcut: move colour onto TeamRef if this grows). */
-export async function teamColors(refs: string[]): Promise<Record<string, string>> {
-  const unique = [...new Set(refs)];
-  const pairs = await Promise.all(
-    unique.map(async (ref) => {
-      const { data } = await getApi()
-        .GET("/v1/teams/{ref}", { params: { path: { ref } }, ...PUBLIC })
-        .catch(() => ({ data: undefined }));
-      return [ref, data?.color ?? NEUTRAL] as const;
-    }),
-  );
-  return Object.fromEntries(pairs);
-}
+/** By team reference. The same list as the API's (f1_core/teams.py, whose test compares them), so no page has to ask for it. */
+export const TEAM_COLORS: Record<string, string> = {
+  mclaren: "#FF8000",
+  red_bull: "#3671C6",
+  ferrari: "#E8002D",
+  mercedes: "#27F4D2",
+  aston_martin: "#229971",
+  alpine: "#0093CC",
+  williams: "#64C4FF",
+  rb: "#6692FF",
+  sauber: "#52E252",
+  haas: "#B6BABD",
+  audi: "#F50537",
+  cadillac: "#C8A45D",
+};

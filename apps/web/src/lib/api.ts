@@ -45,5 +45,5 @@ export function getApi(token?: string, incoming?: Headers) {
   return createApiClient(env.API_BASE_URL, { fetch, ...(Object.keys(headers).length ? { headers } : {}) });
 }
 
-/** Public data: Next caches the response and revalidates it every 60 s. */
-export const PUBLIC = { next: { revalidate: 60 } };
+/** Public data: kept for 5 minutes, as long as the API lets a CDN keep it. The jobs that change it run hourly. */
+export const PUBLIC = { next: { revalidate: 300 } };

@@ -47,6 +47,14 @@ def main() -> None:
         raise SystemExit(f"/healthz answered {status}")
     print("The API starts from the installed packages.")
 
+    # Everything the API needs is loaded now. See f1_api/fast_start.py.
+    import f1_api
+    from f1_api import fast_start
+
+    packed = Path(__file__).resolve().parents[1] / "compiled.bin"
+    count = fast_start.pack(Path(f1_api.__file__).resolve().parents[1], packed)
+    print(f"Packed {count} translated modules, {packed.stat().st_size / 1e6:.0f} MB.")
+
 
 if __name__ == "__main__":
     main()
