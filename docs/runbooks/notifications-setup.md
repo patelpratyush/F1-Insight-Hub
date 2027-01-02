@@ -33,8 +33,6 @@ One random value, **the same on api and worker** (it signs one-click unsubscribe
 | `EMAIL_FROM` | e.g. `F1 Insight Hub <notify@<domain>>` (verified domain) |
 | `WEB_BASE_URL` | `https://<domain>` (links in emails) |
 | `API_BASE_URL` | public api URL (one-click unsubscribe endpoint) |
-| `NOTIFY_FANTASY_ENABLED` | `true` to send fantasy notifications |
-| `NOTIFY_PREDICTIONS_ENABLED` | `true` to send prediction notifications |
 | `PUSH_EXTRA_HOSTS` | e2e only; never set in production |
 
 **api** (Railway > api > Variables)

@@ -3,6 +3,7 @@ paths (the service worker refuses anything else)."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from html import escape
 from typing import Any
 from urllib.parse import quote
@@ -47,11 +48,15 @@ def _content(event: NotificationEvent) -> tuple[str, str, str]:
                 f"/news?driver={_q(d, 'driver_ref')}",
             )
         case "fantasy_lock_reminder":
-            minutes = _s(d, "minutes", "60")
+            # A time and not "in 60 minutes": the message may wait for quiet hours to end.
+            when = "qualifying starts"
+            if "expires_at" in d:
+                at = datetime.fromisoformat(_s(d, "expires_at")).astimezone(UTC)
+                when = f"{at.day} {at:%B, %H:%M} UTC"
             return (
-                f"Fantasy teams lock in {minutes} min",
-                f"Your fantasy team for {race} locks in {minutes} minutes.",
-                "/fantasy",
+                f"Fantasy teams lock soon: {race}",
+                f"You can change your fantasy team for {race} until {when}.",
+                "/fantasy/team",
             )
         case "fantasy_scored":
             return (
@@ -60,7 +65,11 @@ def _content(event: NotificationEvent) -> tuple[str, str, str]:
                 "/fantasy",
             )
         case "prediction_published":
-            return f"Prediction: {race}", f"The prediction for {race} is out.", "/predictions"
+            return (
+                f"Prediction: {race}",
+                f"The prediction for {race} is out.",
+                f"/predictions/{_q(d, 'season')}/{_q(d, 'round')}",
+            )
 
 
 def render(event: NotificationEvent, channel: str, locale: str = "en") -> RenderedMessage:

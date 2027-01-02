@@ -161,6 +161,31 @@ async def test_quiet_hours_at_send_time_defer(sf: async_sessionmaker[AsyncSessio
     assert len(email.sent) == 1
 
 
+async def test_a_lock_reminder_is_not_sent_after_the_lock(
+    sf: async_sessionmaker[AsyncSession],
+) -> None:
+    await setup_user(sf, topics={"fantasy_lock_reminder": True})
+    for event, minutes in (("early", 5), ("late", -5)):
+        async with sf() as s:
+            at = (NOW + timedelta(minutes=minutes)).isoformat()
+            payload = {"type": "fantasy_lock_reminder", "data": {"expires_at": at}}
+            s.add(
+                NotificationOutbox(
+                    user_id="u1",
+                    event_id=event,
+                    channel="email",
+                    payload_json=payload,
+                    next_attempt_at=NOW,
+                )
+            )
+            await s.commit()
+    await deliver_pending(sf, FakeEmail(), FakePush(), now=NOW)
+    assert {r.event_id: (r.status, r.last_error) for r in await rows(sf)} == {
+        "early": ("sent", None),
+        "late": ("dropped", "too_late"),
+    }
+
+
 async def test_push_410_deletes_subscription_and_other_channel_still_sends(
     sf: async_sessionmaker[AsyncSession],
 ) -> None:

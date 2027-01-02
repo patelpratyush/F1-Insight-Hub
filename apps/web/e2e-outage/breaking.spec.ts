@@ -44,3 +44,15 @@ for (const name of ["challenge", "html", "busy", "broken", "database", "cut", "s
     await mode(request, "ok");
   });
 }
+
+test("answers are kept: the next visitors don't ask the API again", async ({ page, request }) => {
+  await mode(request, "ok");
+  const pages = ["/standings?season=2026", "/calendar?season=2026", "/drivers/leclerc", "/teams/ferrari", "/races/2026/23"];
+  for (const path of pages) await page.goto(path);
+  await mode(request, "ok"); // starts counting again
+  for (const path of pages) {
+    const html = await (await request.get(path)).text();
+    expect(html).not.toContain("Showing saved data from");
+  }
+  expect(await asked(request)).toBe(0);
+});

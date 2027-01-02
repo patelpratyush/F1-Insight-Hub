@@ -31,6 +31,27 @@ describe("saved copies", () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
+  it("don't get in the way of how long Next keeps an answer", async () => {
+    // Given a Request and anything beside it, Next looks for this beside it only.
+    const { ask, get } = setup(async () => Response.json([]));
+    await get(Object.assign(new Request(CALENDAR), { next: { revalidate: 300 } }));
+    expect(ask.mock.calls[0]![1]).toMatchObject({ next: { revalidate: 300 }, signal: expect.any(AbortSignal) });
+    await get(CALENDAR);
+    expect(ask.mock.calls[1]![1]).not.toHaveProperty("next");
+  });
+
+  it("don't ask Next again for an answer it kept although it was no data", async () => {
+    const answers = [page(200), Response.json([])];
+    const { ask, get, clock } = setup(async () => answers.shift()!);
+    const kept = () => Object.assign(new Request(CALENDAR, { headers: { accept: "application/json" } }), { next: { revalidate: 300 } });
+    await get(kept());
+    clock.now = 60_000;
+    expect((await get(kept())).headers.get(SAVED_AT)).toBeNull();
+    const headers = ask.mock.calls.map(([, init]) => new Headers(init?.headers));
+    expect(headers.map((h) => h.get("x-try"))).toEqual([null, "1"]);
+    expect(headers[1]!.get("accept")).toBe("application/json");
+  });
+
   it.each([
     ["can't be reached", down],
     ["fails", async () => problem(500)],

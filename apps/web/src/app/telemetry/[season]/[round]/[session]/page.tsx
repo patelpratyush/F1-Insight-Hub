@@ -10,6 +10,7 @@ import { FIRST_TELEMETRY_SEASON } from "@/lib/lap-sessions";
 import { LAPS_WAITING } from "@/lib/laps-waiting";
 import { SESSION_LABELS, TelemetryUnavailable } from "@/components/telemetry/session-picker";
 import { getApi, PUBLIC } from "@/lib/api";
+import { TEAM_COLORS } from "@/lib/team-colors";
 import { buildCompare, parseCompare, type LapRef } from "@/lib/compare-url";
 
 type Params = Promise<{ season: string; round: string; session: string }>;
@@ -30,13 +31,7 @@ async function teamColors(path: Path, a: TelemetryLap, b: TelemetryLap): Promise
   });
   const rows = Object.values(race?.results ?? {}).flat();
   const team = (l: TelemetryLap) => rows.find((r) => r.driver.ref === l.driver.ref)?.team.ref;
-  return Promise.all(
-    [team(a), team(b)].map(async (ref, i) => {
-      if (!ref) return FALLBACK[i]!;
-      const { data: t } = await getApi().GET("/v1/teams/{ref}", { params: { path: { ref } }, ...PUBLIC });
-      return t?.color ?? FALLBACK[i]!;
-    }),
-  ) as Promise<[string, string]>;
+  return [TEAM_COLORS[team(a) ?? ""] ?? FALLBACK[0], TEAM_COLORS[team(b) ?? ""] ?? FALLBACK[1]];
 }
 
 async function Comparison({ path, a, b }: { path: Path; a: TelemetryLap; b: TelemetryLap }) {

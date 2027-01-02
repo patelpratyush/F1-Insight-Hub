@@ -128,7 +128,10 @@ async def deliver_pending(
                 stats.deferred += 1
                 continue
             msg = render(event, row.channel)
+            expires = event.data.get("expires_at")
             try:
+                if expires and datetime.fromisoformat(expires) <= now:
+                    raise _Dropped("too_late")  # waited through quiet hours or an outage
                 if not decision.send:
                     raise _Dropped(decision.reason or "not_allowed")
                 if row.channel == "email":

@@ -8,7 +8,7 @@ import { h2, panel } from "@/components/home/home-sections";
 import { TeamTheme } from "@/components/team-theme";
 import { getApi, PUBLIC } from "@/lib/api";
 import { NEUTRAL } from "@/lib/home";
-import { teamColors } from "@/lib/team-colors";
+import { TEAM_COLORS } from "@/lib/team-colors";
 
 type Params = Promise<{ ref: string }>;
 
@@ -31,7 +31,7 @@ export default async function DriverPage({ params }: { params: Params }) {
   const driver = await load((await params).ref);
   // The profile has no colour of its own: theme by the team of the latest race.
   const team = driver.recent_results[0]?.team ?? null;
-  const color = team ? (await teamColors([team.ref]))[team.ref] ?? NEUTRAL : NEUTRAL;
+  const color = (team && TEAM_COLORS[team.ref]) ?? NEUTRAL;
   return (
     <TeamTheme color={color}>
       <section className="flex flex-col gap-6 md:gap-8">
