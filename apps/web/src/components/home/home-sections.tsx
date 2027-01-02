@@ -13,8 +13,10 @@ export const h2 = "condensed text-[26px] font-bold leading-tight";
 const moreLink = "text-[15px] text-carbon-200 underline underline-offset-4 hover:text-carbon-50";
 
 /** The season's story in one block: the champion (or leader), their number drawn huge in team colour. */
-export function ChampionHero({ leader, gap, rival, complete, color }: {
-  leader: DriverStanding; gap: number; rival: string | null; complete: boolean; color: string;
+export function ChampionHero({ leader, gap, rival, standing, color }: {
+  leader: DriverStanding; gap: number; rival: string | null; color: string;
+  /** "unknown": the season may be over, but the last result isn't confirmed. */
+  standing: "champion" | "leading" | "unknown";
 }) {
   const style = teamStyle(color);
   return (
@@ -26,7 +28,7 @@ export function ChampionHero({ leader, gap, rival, complete, color }: {
       <Link href={`/garage?driver=${leader.driver.ref}`} className="group absolute inset-x-0 top-0 block" aria-label={`See a car in ${leader.team.name} colours in the garage`}>
         <CarStill team={leader.team.ref} className="ml-auto mr-1 mt-3 w-[88%] transition-transform duration-300 group-hover:-translate-x-1 motion-reduce:transition-none md:mr-3 md:mt-6 md:w-[84%]" />
       </Link>
-      <p className="relative text-lg text-carbon-200">{complete ? `${leader.season} world champion` : `Leading the ${leader.season} championship`}</p>
+      <p className="relative text-lg text-carbon-200">{{ champion: `${leader.season} world champion`, leading: `Leading the ${leader.season} championship`, unknown: `First in the ${leader.season} standings` }[standing]}</p>
       <h1 className="display relative mt-1 text-[64px] leading-[0.86] md:text-[112px]">
         <Link href={`/drivers/${leader.driver.ref}`} className="hover:underline">
           {leader.driver.given_name}<br />{leader.driver.family_name}

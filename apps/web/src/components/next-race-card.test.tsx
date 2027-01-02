@@ -33,6 +33,15 @@ describe("NextRaceCard", () => {
     render(<NextRaceCard race={r} now={NOW} />);
     expect(screen.getByText("Season complete")).toBeInTheDocument();
   });
+  it("doesn't call the season complete while a race is run, or before its result is known", () => {
+    const r = race(1, [{ type: "Q", starts_at: "2025-03-11T04:00:00Z", status: "finished" }, { type: "R", starts_at: "2025-03-12T00:00:00Z", status: "scheduled" }]);
+    const { rerender } = render(<NextRaceCard key="on" race={r} now={new Date("2025-03-12T01:00:00Z")} />);
+    expect(screen.getByText(/R under way since/)).toBeInTheDocument();
+    rerender(<NextRaceCard key="after" race={r} now={new Date("2025-03-12T05:00:00Z")} />);
+    expect(screen.getByText(/Results follow/)).toBeInTheDocument();
+    expect(screen.getByText("Round 1")).toBeInTheDocument();
+    expect(screen.queryByText("Season complete")).toBeNull();
+  });
   it("renders an empty state without a race", () => {
     render(<NextRaceCard race={null} now={NOW} />);
     expect(screen.getByText(/No races scheduled/)).toBeInTheDocument();
