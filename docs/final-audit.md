@@ -1,0 +1,57 @@
+# Final audit, 2027-01-01
+
+Everything that runs or is stored, looked at once more before calling F1 Insight Hub finished. "Fixed" means in a pull request of that day; see it for the tests.
+
+## Findings
+
+| | Area | Finding | State |
+|---|---|---|---|
+| **Critical** | Infrastructure | Vercel paused the site and the API for up to 41 minutes ([what happened](deployment/production-status.md)) | Back up. **Owner:** see which limit it was, set the retention |
+| **High** | Backup | From January 13 the daily backup would have deleted the original 2026 backups, the only copies | Fixed in #52 |
+| **High** | Infrastructure | A home page visit made over 50 requests to load other pages ahead, each costing processor time of the free plan | Fixed in #51 |
+| **High** | Monitoring | Nobody was told that the site was down | Fixed here: checked with every scheduled start, GitHub sends an email. Starts can be hours apart until the timer is on |
+| **Medium** | Speed | Standings was the only public page that asked the API anew for every visitor; 6.5 s once, when the API had to start | Fixed here: kept for 60 s like all others |
+| **Medium** | Deployments | Changing the script that skips builds built both projects | Fixed here |
+| **Medium** | Jobs | GitHub starts only some of the hourly runs: 6 in 24 hours | Ready since #44. **Owner:** switch on the timer |
+| **Medium** | Security | GitHub's push protection and the rules for `main` are off | **Owner** |
+| **Medium** | Backup | One key can both write and delete backups, and all copies are in one account | **Owner:** the lock and the copy in the [runbook](runbooks/restore-drill.md#the-originals-from-2026) |
+| **Medium** | 3D | Never measured on a real phone or computer | **Owner** ([how](3d-experience/performance-benchmark.md#on-your-own-devices)) |
+| Low | Search engines | No sitemap, no robots file, no picture for shared links; six pages without a title | Fixed here |
+| Low | Errors | Unknown addresses got the framework's bare page | Fixed here |
+| Low | Speed check | Lighthouse in CI fails now and then by chance | Less often with #51 ([why](performance.md#why-lighthouse-says-25-s)) |
+| Low | Unfinished | Three notification topics say "Coming soon": fantasy lock, fantasy scores, new predictions | Open, shown honestly |
+| Low | Speed | Team colours come one by one, 11 requests when a page is renewed | Open: kept for 60 s, so few visitors notice |
+| Low | Database | Ten indexes are covered by another one. They cost a little space and nothing else | Open: not worth a migration |
+| Low | API | Without Redis, rate limits count per process | Accepted |
+| Low | Documentation | The launch checklist and the monitoring runbook describe Railway | Marked as such |
+
+## Looked at and found in order
+
+| Area | How |
+|---|---|
+| Frontend speed | Over 70 Lighthouse runs, and 28 on slowed-down connections ([results](performance.md)) |
+| Backend speed | Answers in 0.15 to 0.3 s when awake. Starting costs about 1 s of processor time |
+| Database | The large tables (laps, lap files) are read through an index, a session in under 1 ms. Lookups by driver scan small tables of about 2,000 rows. Lists take one or two queries, never one per row |
+| API reliability | Seven kinds of failure simulated in a browser, 21 more in the API (#46) |
+| Data | On December 31: all 985 race results equal Jolpica; 938 of 947 best race laps equal to the millisecond; 47 of 47 predictions repeat |
+| Sign-in and security | Forged tokens, foreign origins and repeated wrong passwords are refused. Every public route has a rate limit. No known hole in a package that is deployed. Every commit is searched for credentials |
+| Accessibility | Automatic checks (axe) on the main pages in CI, search and navigation by keyboard, reduced motion |
+| Phones | 16 pages at 360 and 768 px without sideways scrolling, on December 31 |
+| Jobs | 7 of 7 automatic runs green since then |
+| Backup | Made on January 1, 3:56 PM EST, restored into an empty database: 46 of 46 tables |
+| Costs | $0 expected. Only Cloudflare R2 could charge, past 10 GB; about 2 GB are used |
+
+## When it is finished
+
+F1 Insight Hub counts as finished when all of this is true:
+
+- [ ] #51, #52 and the pull request with this file are merged, and production is healthy afterwards
+- [ ] The limit behind the pause is known, and the site has been up for 7 days in a row
+- [ ] Vercel's retention is set and storage is below 7 GB
+- [ ] Secret scanning, push protection and the rules for `main` are on
+- [ ] The timer has started runs on time for 24 hours
+- [ ] The 2026 backups are locked, and one copy is outside Cloudflare
+- [ ] One phone and one computer reach 30 and 55 frames a second in the replay, or the quality levels are changed until they do
+- [ ] Somebody has made an account, signed out and signed in again
+
+Nothing on this list needs new features. Everything marked Low and open can stay as it is.

@@ -4,9 +4,15 @@ import { Saira, Saira_Condensed } from "next/font/google";
 import { AppShell } from "@/components/app-shell";
 import { env } from "@/lib/env";
 
+const description = "Replay real Formula 1 laps in 3D, compare telemetry, and see predictions and tyre strategies. Unofficial, not affiliated with Formula 1.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(env.BETTER_AUTH_URL),
   title: { default: "F1 Insight Hub", template: "%s · F1 Insight Hub" },
-  description: "Live F1 data, telemetry, predictions and fantasy. Unofficial, not affiliated with Formula 1.",
+  description,
+  // What a shared link shows.
+  openGraph: { type: "website", siteName: "F1 Insight Hub", description, images: [{ url: "/images/share.png", width: 1200, height: 630, alt: "F1 Insight Hub: a race car in the garage" }] },
+  twitter: { card: "summary_large_image" },
   manifest: "/manifest.webmanifest",
   icons: { apple: "/icons/icon-192.png" },
 };

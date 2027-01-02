@@ -81,7 +81,7 @@ def repo(tmp_path: Path) -> Repo:
         ("packages/core-py/src/x.py", True, False),
         ("packages/db-py/src/x.py", True, False),
         ("uv.lock", True, False),
-        ("scripts/vercel-skip.sh", False, False),
+        ("scripts/vercel-skip.sh", True, True),
     ],
 )
 def test_builds_only_what_changed(repo: Repo, changed: str, web: bool, api: bool) -> None:

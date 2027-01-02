@@ -1,26 +1,27 @@
-import { headers } from "next/headers";
+import type { Metadata } from "next";
 import { SavedNotice } from "@/components/saved-notice";
 import { FreshnessLabel } from "@/components/freshness-label";
 import { ConstructorBars, ServiceDown } from "@/components/home/home-sections";
 import { SeasonNote } from "@/components/season-note";
 import { StandingsTable } from "@/components/standings-table";
-import { getApi } from "@/lib/api";
+import { getApi, PUBLIC } from "@/lib/api";
 import { teamColors } from "@/lib/team-colors";
+
+export const metadata: Metadata = { title: "Standings" };
 
 export default async function StandingsPage({
   searchParams,
 }: {
   searchParams: Promise<{ season?: string }>;
 }) {
-  const h = await headers();
   const { season } = await searchParams;
   const requested = season && /^\d{4}$/.test(season) ? Number(season) : null;
   const query = requested !== null ? { season: requested } : {};
-  const api = getApi(undefined, h);
+  const api = getApi();
   const [standings, constructors, fresh] = await Promise.all([
-    api.GET("/v1/standings/drivers", { params: { query } }).catch(() => ({ data: undefined })),
-    api.GET("/v1/standings/constructors", { params: { query } }).catch(() => ({ data: undefined })),
-    api.GET("/v1/meta/freshness", {}).catch(() => ({ data: undefined })),
+    api.GET("/v1/standings/drivers", { params: { query }, ...PUBLIC }).catch(() => ({ data: undefined })),
+    api.GET("/v1/standings/constructors", { params: { query }, ...PUBLIC }).catch(() => ({ data: undefined })),
+    api.GET("/v1/meta/freshness", PUBLIC).catch(() => ({ data: undefined })),
   ]);
   const rows = standings.data ?? [];
   const teams = constructors.data ?? [];

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NeedsLiveService } from "@/components/live-only";
@@ -8,6 +9,8 @@ import { getApi } from "@/lib/api";
 import { currentSession } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 import { createLeague, joinLeague } from "./actions";
+
+export const metadata: Metadata = { title: "Fantasy leagues" };
 
 export default async function LeaguesPage({
   searchParams,

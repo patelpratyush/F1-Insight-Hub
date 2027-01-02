@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "@/components/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -6,6 +7,8 @@ import { Leaderboard } from "@/components/fantasy/leaderboard";
 import { getApi } from "@/lib/api";
 import { currentSession } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Fantasy" };
 
 export default async function FantasyPage({ searchParams }: { searchParams: Promise<{ season?: string }> }) {
   const h = await headers();

@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LiveView } from "@/components/live/live-view";
+
+export const metadata: Metadata = { title: "Live timing" };
 
 export default async function LivePage({ params }: { params: Promise<{ sessionKey: string }> }) {
   const { sessionKey } = await params;

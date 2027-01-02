@@ -13,7 +13,6 @@ case "${1:-}" in
   api) paths=(apps/api packages/core-py packages/db-py pyproject.toml uv.lock ':!*/tests/*' ':!apps/api/scripts/export_saved_data.py') ;;
   *) exit 1 ;;
 esac
-paths+=(scripts/vercel-skip.sh)
 
 remote="https://github.com/${VERCEL_GIT_REPO_OWNER:-}/${VERCEL_GIT_REPO_SLUG:-}.git"
 remote="${SKIP_TEST_REMOTE:-$remote}"
