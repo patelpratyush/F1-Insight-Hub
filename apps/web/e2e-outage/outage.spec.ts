@@ -115,7 +115,8 @@ test("search engines and shared links get what they need", async ({ page, reques
   expect(robots).toContain("Disallow: /*?");
   expect(robots).toMatch(/Sitemap: http\S+\/sitemap\.xml/);
   const sitemap = await (await request.get("/sitemap.xml")).text();
-  for (const path of ["/standings", "/races/2026/23", "/predictions/2025/1"]) expect(sitemap).toContain(`${path}</loc>`);
+  // Which races there are depends on the data the site was built with.
+  for (const path of ["/standings", "/races/\\d{4}/\\d+", "/predictions/\\d{4}/\\d+"]) expect(sitemap).toMatch(new RegExp(`${path}</loc>`));
   expect(sitemap).not.toMatch(/<loc>[^<]*\?/);
 
   await page.goto("/standings");
