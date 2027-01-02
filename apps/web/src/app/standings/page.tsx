@@ -5,7 +5,7 @@ import { ConstructorBars, ServiceDown } from "@/components/home/home-sections";
 import { SeasonNote } from "@/components/season-note";
 import { StandingsTable } from "@/components/standings-table";
 import { getApi, PUBLIC } from "@/lib/api";
-import { teamColors } from "@/lib/team-colors";
+import { TEAM_COLORS } from "@/lib/team-colors";
 
 export const metadata: Metadata = { title: "Standings" };
 
@@ -25,7 +25,6 @@ export default async function StandingsPage({
   ]);
   const rows = standings.data ?? [];
   const teams = constructors.data ?? [];
-  const colors = await teamColors([...rows, ...teams].map((r) => r.team.ref));
   const last = fresh.data?.find((f) => f.job === "standings")?.last_success_at ?? null;
   const shown = rows[0]?.season ?? null;
   return (
@@ -40,8 +39,8 @@ export default async function StandingsPage({
       </header>
       <SeasonNote shownSeason={shown} requestedSeason={requested} currentYear={new Date().getUTCFullYear()} />
       <div className="grid items-start gap-6 md:gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        {standings.data ? <StandingsTable rows={rows} colors={colors} /> : <ServiceDown />}
-        {teams.length > 0 ? <ConstructorBars rows={teams} colors={colors} /> : null}
+        {standings.data ? <StandingsTable rows={rows} colors={TEAM_COLORS} /> : <ServiceDown />}
+        {teams.length > 0 ? <ConstructorBars rows={teams} colors={TEAM_COLORS} /> : null}
       </div>
     </section>
   );

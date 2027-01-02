@@ -7,7 +7,7 @@ import { SESSION_LABELS } from "@/components/telemetry/session-picker";
 import { getApi, PUBLIC } from "@/lib/api";
 import { parseCompare } from "@/lib/compare-url";
 import { gridDriver, type GridDriver } from "@/lib/grid";
-import { teamColors } from "@/lib/team-colors";
+import { TEAM_COLORS } from "@/lib/team-colors";
 
 export const metadata: Metadata = {
   title: "Lap replay",
@@ -20,8 +20,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 async function grid(season: number, round: number): Promise<{ race: string | null; drivers: GridDriver[] }> {
   const { data } = await getApi().GET("/v1/races/{season}/{round}", { params: { path: { season, round } }, ...PUBLIC }).catch(() => ({ data: undefined }));
   const rows = [...new Map(Object.values(data?.results ?? {}).flat().map((r) => [r.driver.ref, r])).values()];
-  const colors = await teamColors(rows.map((r) => r.team.ref));
-  return { race: data?.name ?? null, drivers: rows.map((r) => gridDriver(r, colors, season)) };
+  return { race: data?.name ?? null, drivers: rows.map((r) => gridDriver(r, TEAM_COLORS, season)) };
 }
 
 export default async function ReplayPage({ params, searchParams }: { params: Promise<{ season: string; round: string }>; searchParams: SearchParams }) {
