@@ -8,7 +8,7 @@ import type { Featured } from "@/components/home/home-sections";
 import { getApi, PUBLIC, savedAt } from "@/lib/api";
 import { seasonStats, towerRows } from "@/lib/home";
 import { keepLastGood } from "@/lib/last-good";
-import { notStarted, pickNextRace, seasonOver } from "@/lib/next-race";
+import { pickNextRace, seasonOver } from "@/lib/next-race";
 import { TEAM_COLORS } from "@/lib/team-colors";
 
 /** Said here too: a page built while the API is down makes no cached request to take it from, and would never refresh. */
@@ -42,11 +42,10 @@ export default async function Home() {
   const now = new Date();
   const next = pickNextRace(races, now);
   const [leader, second] = standings;
-  const complete = seasonOver(races, leader?.season === races[0]?.season ? leader?.round : undefined, now);
-  // Until the first race of a new season the table, and the last race to look back at, are the old season's.
-  const waiting = leader !== undefined && races[0] !== undefined && races[0].season > leader.season && notStarted(races, now);
-  const over = complete || waiting;
-  const raced = waiting ? ((await api.GET("/v1/calendar", { params: { query: { season: leader.season } }, ...PUBLIC }).catch(none)).data ?? []) : races;
+  // Until the first results of a new season the table, and the last race to look back at, are the old season's.
+  const old = leader !== undefined && races[0] !== undefined && races[0].season > leader.season;
+  const raced = old ? ((await api.GET("/v1/calendar", { params: { query: { season: leader.season } }, ...PUBLIC }).catch(none)).data ?? []) : races;
+  const over = seasonOver(raced, leader?.round, now);
   const down = !calendar.data && !drivers.data && !teams.data;
   keepLastGood(down || savedAt() !== null);
   const latest = await latestRace(raced, now);
@@ -61,10 +60,10 @@ export default async function Home() {
             leader={leader}
             gap={leader.points - (second?.points ?? leader.points)}
             rival={second ? second.driver.family_name : null}
-            complete={over}
+            standing={over ? "champion" : old || races.length === 0 ? "unknown" : "leading"}
             color={TEAM_COLORS[leader.team.ref] ?? "#8B909C"}
           />
-          <TimingTower rows={towerRows(standings, TEAM_COLORS, 10)} title={over ? "Final drivers' standings" : "Drivers' standings"} total={standings.length} />
+          <TimingTower rows={towerRows(standings, TEAM_COLORS, 10)} title={over ? "Final drivers' standings" : old ? `Drivers' standings ${leader.season}` : "Drivers' standings"} total={standings.length} />
         </section>
       ) : (
         <h1 className="display text-6xl md:text-8xl">Insight Hub</h1>
@@ -73,7 +72,7 @@ export default async function Home() {
       <Explore latest={latest} team={constructors[1]?.team.ref ?? leader?.team.ref ?? null} />
       {down ? null : <section aria-label="Around the season" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-6 md:gap-8">
         {constructors.length ? <ConstructorBars rows={constructors} colors={TEAM_COLORS} /> : null}
-        {complete && leader ? (
+        {over && !old && leader ? (
           <OffSeason stats={seasonStats(races, standings, now)} season={leader.season} />
         ) : (
           <NextRaceCard race={next} now={now} />

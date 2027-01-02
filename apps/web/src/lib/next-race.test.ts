@@ -38,6 +38,10 @@ describe("seasonOver", () => {
     expect(seasonOver(races, undefined, after)).toBe(false);
     expect(seasonOver([], undefined, after)).toBe(false);
   });
+  it("counts a last race whose sessions aren't known", () => {
+    expect(seasonOver([races[0]!, { ...races[1]!, sessions: [] }], 1, after)).toBe(false);
+    expect(seasonOver([races[0]!, { ...races[1]!, sessions: [] }], 2, after)).toBe(true);
+  });
   it("doesn't wait for a cancelled last race", () => {
     const cancelled = { ...races[1]!, sessions: [{ ...races[1]!.sessions[0]!, status: "cancelled" }] };
     expect(seasonOver([races[0]!, cancelled], 1, after)).toBe(true);

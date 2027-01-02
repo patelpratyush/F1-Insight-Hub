@@ -16,7 +16,8 @@ export const upcomingRace = (races: RaceSummary[], now: Date): RaceSummary | nul
 
 /** Every race has been run and the standings count the last one. Before that nobody is champion yet. */
 export const seasonOver = (races: RaceSummary[], standingsRound: number | undefined, now: Date): boolean => {
-  const last = races.filter((r) => r.sessions.some((s) => s.type === "R" && s.status !== "cancelled")).at(-1);
+  // A race without known sessions still counts: it may be the one that decides.
+  const last = races.filter((r) => !r.sessions.some((s) => s.type === "R" && s.status === "cancelled")).at(-1);
   return last !== undefined && upcomingRace(races, now) === null && standingsRound !== undefined && standingsRound >= last.round;
 };
 
