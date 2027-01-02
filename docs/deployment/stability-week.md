@@ -50,7 +50,7 @@ No uptime service that asks every few minutes. Each request can start a sleeping
 - **What Vercel counts.** All processor times here are our own measurements. Only the Usage page shows the real sum for each project.
 - **Why Vercel keeps some machines ready and others not.** With few visitors both were seen after about half an hour.
 - **Frames a second in 3D on real phones and computers.**
-- **A real race weekend.** Everything about it was tried with a copy of the database and a changed clock. The first one is in March 2027.
+- **A real race weekend.** Everything about it was tried with a copy of the database and a changed clock. The first comes with the 2027 season.
 
 ## Starting values
 
