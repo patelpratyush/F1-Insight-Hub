@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -50,7 +50,7 @@ export function SiteHeader() {
               <Link
                 key={s.href}
                 href={s.href}
-                prefetch={s.prefetch ?? null}
+                {...(s.prefetch === false ? { prefetch: false } : {})}
                 aria-current={current ? "page" : undefined}
                 className={`border-b-[3px] px-2.5 pb-2.5 pt-3 xl:pb-[17px] xl:pt-5 hover:bg-carbon-800 ${current ? "border-timing-yellow text-carbon-50" : "border-transparent text-carbon-200"}`}
               >
@@ -61,7 +61,7 @@ export function SiteHeader() {
         </nav>
         <div className="ml-auto hidden shrink-0 items-center gap-4 text-sm text-carbon-200 md:flex">
           {ACCOUNT.map((a) => (
-            <Link key={a.href} href={a.href} prefetch={a.prefetch ?? null} className="hover:text-carbon-50">
+            <Link key={a.href} href={a.href} {...(a.prefetch === false ? { prefetch: false } : {})} className="hover:text-carbon-50">
               {a.label}
             </Link>
           ))}
@@ -101,7 +101,7 @@ export function MobileTabBar() {
           <Link
             key={s.href}
             href={s.href}
-            prefetch={s.prefetch ?? null}
+            {...(s.prefetch === false ? { prefetch: false } : {})}
             aria-current={current ? "page" : undefined}
             className={`${tab} py-2 ${current ? "text-timing-yellow" : "text-carbon-200"}`}
           >
@@ -117,7 +117,7 @@ export function MobileTabBar() {
         </summary>
         <div className="absolute bottom-full right-2 mb-2 flex w-48 flex-col rounded-xl border border-carbon-700 bg-carbon-900 py-2 shadow-2xl">
           {rest.map((s) => (
-            <Link key={s.href} href={s.href} prefetch={s.prefetch ?? null} className="px-4 py-3 text-sm text-carbon-50 hover:bg-carbon-800">
+            <Link key={s.href} href={s.href} {...(s.prefetch === false ? { prefetch: false } : {})} className="px-4 py-3 text-sm text-carbon-50 hover:bg-carbon-800">
               {s.label}
             </Link>
           ))}

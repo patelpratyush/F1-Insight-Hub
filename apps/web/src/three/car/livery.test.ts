@@ -23,5 +23,5 @@ describe("liveryFor", () => {
     expect(ratio(other.ink, other.primary)).toBeGreaterThan(3);
     expect(other.primary).not.toBe(livery.primary);
   });
-  it.each([...TEAMS, "generic"])("has a still for %s", (team) => expect(existsSync(`public/images/car/${team}.webp`)).toBe(true));
+  it.each([...TEAMS, "generic"])("has a still for %s", (team) => expect([".webp", "-560.webp"].every((end) => existsSync(`public/images/car/${team}${end}`))).toBe(true));
 });

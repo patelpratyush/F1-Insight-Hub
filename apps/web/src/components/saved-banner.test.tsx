@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { browserApi, forgetAnswers, useApiReturned } from "@/lib/browser-api";
+import { browserApi, forgetAnswers } from "@/lib/browser-api";
+import { useApiReturned } from "@/lib/saved-state";
 import { AgeCheck, BrowserSavedBanner, SavedPageBanner } from "./saved-banner";
 
 const refresh = vi.hoisted(() => vi.fn());

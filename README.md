@@ -37,6 +37,7 @@ The 3D garage, lap replay, prediction grid and strategy views are described in `
 See `docs/superpowers/specs` and `docs/superpowers/plans` for design and roadmap.
 
 ## Launch and operations
+- Speed of the home page, and how it was measured: `docs/performance.md`
 - Hosting (`docs/deployment/`): `production-status.md`, `production-deployment.md`, `data-recovery.md`, `scheduled-jobs.md`, `rollback.md`, `cost-monitoring.md`,
   `environment-variables.md`, `free-architecture.md`, `hosting-comparison.md`
 - Launch gates: `docs/launch-checklist.md`

@@ -1,11 +1,10 @@
 "use client";
 
-import { cn } from "@f1/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useSavedAt } from "@/lib/browser-api";
+import { useSavedAt } from "@/lib/saved-state";
 import { recheck } from "@/lib/recheck";
-import { isOutage } from "@/lib/saved-data";
+import { isOutage } from "@/lib/outage";
 
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
@@ -17,7 +16,7 @@ export function SavedBanner({ at, from = "page" }: { at: string; from?: "page" |
     <p
       role="status" data-saved-notice={from}
       // One notice is enough: the page's own wins.
-      className={cn("rounded-[14px] border border-timing-yellow/40 bg-carbon-800 px-5 py-4 text-[17px] text-carbon-200", from === "part" && "mb-6 [main:has([data-saved-notice=page])_&]:hidden")}
+      className={`rounded-[14px] border border-timing-yellow/40 bg-carbon-800 px-5 py-4 text-[17px] text-carbon-200 ${from === "part" ? "mb-6 [main:has([data-saved-notice=page])_&]:hidden" : ""}`}
     >
       <strong className="text-timing-yellow">Showing saved data from <time dateTime={at}>{when(at)}</time>.</strong>{" "}
       The live data service can&apos;t be reached, so anything newer is missing. This updates by itself when it&apos;s back.

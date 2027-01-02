@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect } from "react";
 
 /** One page failing shouldn't take the site with it: the header stays, and this offers another go. */

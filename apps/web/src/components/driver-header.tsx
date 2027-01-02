@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { DriverProfile, ResultRow } from "@f1/contract";
 import { panel, Stat } from "./home/home-sections";
 
