@@ -73,6 +73,11 @@ def run_pg_tool(argv: list[str], database_url: str, timeout: float) -> None:
         )
 
 
+# Backups from before this day are the originals from the time on Railway, which exist nowhere else.
+# They are never removed here. About 6 MB each.
+ARCHIVE_BEFORE = date(2027, 1, 1)
+
+
 def key_date(key: str) -> date | None:
     m = _KEY_DATE.match(key)
     try:
@@ -101,7 +106,7 @@ def run_backup(
     deleted = []
     for old in store.list_prefix(PREFIX):
         d = key_date(old)
-        if d is not None and d < cutoff:
+        if d is not None and ARCHIVE_BEFORE <= d < cutoff:
             store.delete(old)
             deleted.append(old)
     return BackupResult(key, size, round(time.monotonic() - started, 2), deleted)

@@ -12,7 +12,8 @@ Record each drill in the log at the bottom.
   `pg_dump --format=custom --no-owner --no-privileges` of the whole app database, including the
   `auth` schema (Better Auth users, sessions, JWKS), uploaded to
   `backups/YYYY/MM/DD/f1-<UTC timestamp>.dump` in the object storage bucket (R2 `f1-telemetry`
-  in production). It then deletes `backups/` objects whose key date is more than 30 days old.
+  in production). It then deletes `backups/` objects whose key date is more than 30 days old,
+  except those from before 2027: the originals from Railway, which exist nowhere else (`ARCHIVE_BEFORE`).
   Nothing outside `backups/` is touched.
 - Off by default. It runs only when the worker has the S3 settings (`S3_BUCKET` etc., the same
   ones telemetry uses) **and** `BACKUP_ENABLED=true`; otherwise it logs `backup_disabled`.
@@ -27,6 +28,21 @@ Record each drill in the log at the bottom.
 1. Telemetry's R2 variables must already be set on the Worker service (see `telemetry.md`).
 2. Railway → Worker → Variables: `BACKUP_ENABLED=true`. Redeploy.
 3. After the next 02:15 UTC run, check the worker logs for `backup_uploaded key=backups/... size_bytes=...` and the object in R2.
+
+## The originals from 2026
+
+`backups/2026/` is the only copy of the data from the time on Railway. Three layers, each enough by itself:
+
+1. **The code never deletes them** (`ARCHIVE_BEFORE` in `backup.py`, tested). This is what matters before 2027-01-13, when the
+   30 days of the first ones are over.
+2. **A lock in Cloudflare**, free, against a mistake or a stolen key: R2 > `f1-telemetry` > Settings > **Bucket lock rules** > Add
+   rule, name `originals-2026`, prefix `backups/2026/`, **Indefinite**.
+   [Nobody can then delete or overwrite them](https://developers.cloudflare.com/r2/buckets/bucket-locks/) until the rule is removed.
+   Only after layer 1 is live: with the lock alone every daily backup would try to delete them and be marked as failed.
+3. **A copy somewhere else**, against losing the Cloudflare account: R2 > `f1-telemetry` > `backups/2026/12/` > open the newest
+   file before December 20 > Download. It holds email addresses and password hashes, so keep it private.
+
+New backups keep the 30 days. Space: about 6 MB for each file.
 
 ## The quick way: on GitHub
 

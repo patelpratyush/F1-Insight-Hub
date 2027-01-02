@@ -62,18 +62,37 @@ def test_uploads_dump_under_dated_key_with_password_out_of_argv(tmp_path: Path) 
 
 def test_retention_deletes_only_backups_older_than_30_days(tmp_path: Path) -> None:
     store = MemoryStore()
+    now = datetime(2027, 3, 13, 2, 15, 7, tzinfo=UTC)
     keep = [
-        "backups/2026/11/13/f1-20261113T021500Z.dump",  # exactly 30 days: kept
-        "backups/2026/12/12/f1-20261212T021500Z.dump",
+        "backups/2027/02/11/f1-20270211T021500Z.dump",  # exactly 30 days: kept
+        "backups/2027/03/12/f1-20270312T021500Z.dump",
         "backups/README.txt",  # no date in key: never touched
         "telemetry/2020/1/R/1/x.parquet",
     ]
-    old = ["backups/2026/11/12/f1-20261112T021500Z.dump", "backups/2025/01/01/f1-x.dump"]
+    old = ["backups/2027/02/10/f1-20270210T021500Z.dump", "backups/2027/01/01/f1-x.dump"]
     for k in keep + old:
         store.objects[k] = b"x"
-    result = run_backup(store, URL, NOW, pg_dump=fake_pg_dump(tmp_path, OK_DUMP))
+    result = run_backup(store, URL, now, pg_dump=fake_pg_dump(tmp_path, OK_DUMP))
     assert sorted(result.deleted) == sorted(old)
     assert set(store.objects) == {*keep, result.key}
+
+
+def test_the_originals_from_2026_are_never_removed(tmp_path: Path) -> None:
+    store = MemoryStore()
+    originals = [
+        "backups/2026/12/01/f1-20261201T021500Z.dump",
+        "backups/2026/12/19/f1-20261219T021500Z.dump",
+        "backups/2026/12/31/f1-20261231T190011Z.dump",
+    ]
+    old = "backups/2027/01/01/f1-20270101T205605Z.dump"
+    recent = "backups/2027/05/20/f1-20270520T021500Z.dump"
+    for k in [*originals, old, recent]:
+        store.objects[k] = b"x"
+    for now in (datetime(2027, 1, 13, tzinfo=UTC), datetime(2027, 6, 1, tzinfo=UTC)):
+        result = run_backup(store, URL, now, pg_dump=fake_pg_dump(tmp_path, OK_DUMP))
+        assert set(originals) <= set(store.objects)
+    assert result.deleted == [old, "backups/2027/01/13/f1-20270113T000000Z.dump"]
+    assert recent in store.objects
 
 
 def test_pg_dump_failure_raises_with_redacted_message(tmp_path: Path) -> None:
