@@ -1,0 +1,26 @@
+# Temporary: compares two ways to measure. Removed before this branch is reviewed.
+name: lighthouse-bench
+on: { push: { branches: [ci/lighthouse-applied] } }
+permissions: { contents: read }
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { machine: [1, 2, 3, 4, 5, 6] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @f1/web build
+      - run: |
+          mkdir /tmp/lh && (cd /tmp/lh && npm init -y >/dev/null && npm i --ignore-scripts --no-audit --no-fund lighthouse@12.6.1 >/dev/null)
+          (pnpm --filter @f1/web exec next start -p 3200 > /tmp/site.log 2>&1 &)
+          for v in "3201 same" "3202 css" "3203 slow" "3204 js"; do (node .github/bench/worse.cjs $v &) ; done
+          sleep 5; curl -sf -o /dev/null --compressed localhost:3201/
+          export CHROME_PATH=$(which google-chrome); : > /tmp/out.tsv
+          for r in 1 2 3 4 5; do for x in same:3201 css:3202 slow:3203 js:3204; do for m in simulate devtools; do
+            (cd /tmp/lh && timeout 90 node node_modules/lighthouse/cli/index.js "http://localhost:${x#*:}" --quiet --only-categories=performance --throttling-method=$m --chrome-flags="--headless=new --no-sandbox" --output=json 2>/dev/null) > /tmp/r.json || true
+            node -e 'try{const j=JSON.parse(require("fs").readFileSync("/tmp/r.json","utf8")),a=j.audits,k=x=>Math.round(a[x].numericValue);console.log(["ROW",...process.argv.slice(1),k("largest-contentful-paint"),k("first-contentful-paint"),k("total-blocking-time"),Math.round(j.categories.performance.score*100),j.environment.benchmarkIndex].join("\t"))}catch(e){console.log("ROW\tfailed\t"+process.argv.slice(1).join("\t"))}' ${{ matrix.machine }} $r ${x%%:*} $m
+          done; done; done
