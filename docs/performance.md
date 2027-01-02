@@ -39,16 +39,26 @@ Times differ by no more than chance. What clearly changed is how much is loaded,
 
 Tried and dropped: styles inside the page. It saves a round trip but makes the page 44 KB instead of 8.
 
-## Why Lighthouse says 2.5 s
+## How CI measures
 
-Lighthouse loads the page without slowing it down and then calculates a slow phone. It counts every file that had arrived before the first paint, needed or
-not. Here everything arrives within 0.2 s, so a few milliseconds decide whether pictures and fonts count, and the result jumps between 2.0 and 3.4 s. CI takes the
-best of three against 2.5 s. In these runs all three would have been over in 51% of cases before and 6% now. The limit is unchanged.
+Lighthouse really slows the connection and the processor down (`throttlingMethod: devtools` in `lighthouserc.json`). Its usual way is to load the page at full speed and
+calculate the rest. It then counts every file that had arrived before the first paint, needed or not. Here everything arrives within 0.2 s, so a few milliseconds decided
+whether pictures and fonts counted.
 
-**On GitHub's machines it is closer.** The 21 values of the seven checks since then: 2.12 to 2.88 s, median 2.58 s, 8 of them under the limit. So about one check in four fails
-by chance, and one of the seven did. The page was really there after 0.07 to 0.54 s each time. If a check fails, compare its three values before looking for a cause in the change.
+Both ways on six of GitHub's machines, 30 runs each, 2027-01-01. The page as it is, and made worse on purpose:
 
-A steadier way would be to let Lighthouse really slow the connection down instead of calculating it: 1.7 to 1.9 s here, with the same limit. That changes how CI measures,
-so it is for the owner to decide.
+| | Calculated: median (lowest to highest) | Check fails ¹ | Really slowed down | Check fails ¹ |
+|---|---|---|---|---|
+| As it is | 2.84 s (2.13 to 3.61) | 51% | 1.59 s (1.56 to 1.63) | 0% |
+| Server answers 1.5 s later | 2.81 s (1.98 to 2.97) | 51%: not noticed | 2.54 s (2.49 to 2.57) | 100% |
+| 150 KB more styles | 3.54 s (2.17 to 3.69) | 90% | 2.98 s (2.95 to 3.04) | 100% |
+| 300 KB more script, not waited for | 4.29 s (3.91 to 4.44) | 100% | 1.61 s (1.57 to 1.65) | 100%, by size |
+
+¹ Largest paint, best of three runs. Calculated against the old limit of 2.5 s, slowed down against the new one of 2.0 s.
+
+**Limits:** largest paint 2.0 s (was 2.5 s, which the steady value would reach only after getting much worse), performance 0.9 and accessibility 0.95 as before. New: at most 170 KB of script (now 151) and 350 KB in
+all (now 319), because script that nothing waits for doesn't show in the times.
+
+On a slow computer the score can be under 0.9 without anything being wrong, as the processor is slowed down four times from where it is.
 
 What is left is mostly React and Next.js, about 130 of 151 KB of script.
