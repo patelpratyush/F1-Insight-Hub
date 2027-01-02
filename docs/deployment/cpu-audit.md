@@ -7,7 +7,7 @@ Vercel's machines differ, so read the times as sizes, not as a bill.
 
 | | Before | After | Change |
 |---|---|---|---|
-| **API starts** | 3.65 s each | 1.45 s | #54. Vercel leaves out Python's translated files, so each start translated 1,000 files again |
+| **API starts** | 3.65 s each | 1.45 s. In production 1.50 to 1.87 s | #54. Vercel leaves out Python's translated files, so each start translated 1,000 files again |
 | **Site starts** | 0.8 s each | 0.8 s | That is Next.js itself |
 | **Loading pages ahead** | About 0.4 s a visit: 50 requests | None | #51, live |
 | **Requests from the site to the API** | 74 for 15 pages, 19 when opened again | 14, then 0 | #55. Answers were meant to be kept and weren't, since December 30 |
@@ -28,6 +28,20 @@ With few visitors nearly every visit meets sleeping machines. **So starts are th
 | Our tests | Everything heavy runs locally or on GitHub. The check after a merge was 20 requests and is now 8. Until January 1 there was much more, and it is part of the 42 minutes |
 | Previews | Only for branches that change the site or the API (#45, #50, #53). Each new version starts new machines and empties the API's part of the network's memory |
 | Limits for each process | See below |
+
+## How old a page can be
+
+An answer is kept in two places, one behind the other: by Vercel's network and by the site, 5 minutes each. Both hand out the old one once more while they fetch the new one.
+
+| | A changed result shows after |
+|---|---|
+| A visitor every 30 seconds | 9.5 minutes on the race page and in the standings, 10 on the home page |
+| Nobody for 21 minutes | The first visitor sees the old result for 0.9 s, then the page corrects itself |
+| Nobody for 5 to 20 minutes | The first visitor sees the old result, the next one the new |
+| The API is down | The last answer stays. After 20 minutes the page says from when it is |
+
+Measured with the real site, API and database and a stand-in for Vercel's network, by changing a result in the database. The jobs that bring results run once an hour at best, so
+10 minutes more matter little. Accounts, favourites, fantasy teams and live timing are never kept: tried with two accounts and a guest on the same pages.
 
 ## Limits without Redis
 

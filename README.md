@@ -38,7 +38,7 @@ See `docs/superpowers/specs` and `docs/superpowers/plans` for design and roadmap
 
 ## Launch and operations
 - Speed of the home page, and how it was measured: `docs/performance.md`
-- Hosting (`docs/deployment/`): `production-status.md`, `production-deployment.md`, `data-recovery.md`, `scheduled-jobs.md`, `rollback.md`, `cost-monitoring.md`, `cpu-audit.md`,
+- Hosting (`docs/deployment/`): `production-status.md`, `production-deployment.md`, `data-recovery.md`, `scheduled-jobs.md`, `rollback.md`, `cost-monitoring.md`, `cpu-audit.md`, `stability-week.md`,
   `environment-variables.md`, `free-architecture.md`, `hosting-comparison.md`
 - Launch gates: `docs/launch-checklist.md`
 - Runbooks (`docs/runbooks/`): `cutover.md`, `rollback.md`, `incident-response.md`, `monitoring.md`,
