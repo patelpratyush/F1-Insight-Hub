@@ -29,9 +29,25 @@ test("a page made while the API hides behind a browser check shows saved data, t
   expect(await page.evaluate(() => "sameVisit" in window)).toBe(true); // nobody had to reload
 });
 
+/** What the page itself left uncaught, asked inside the page, so every engine is judged alike. */
+const watch = (page: Page) => page.addInitScript(() => {
+  const uncaught: string[] = [];
+  Object.assign(window, { uncaught });
+  addEventListener("error", (e) => { if (e.message) uncaught.push(e.message); });
+  addEventListener("unhandledrejection", (e) => uncaught.push(String(e.reason)));
+});
+const uncaught = (page: Page) => page.evaluate(() => (window as unknown as { uncaught: string[] }).uncaught);
+
+/**
+ * WebKit writes a line to the console for an answer it may not read, although the page caught that. Playwright calls
+ * every such line a page error, cut at its first colon ("Fetch API cannot load http://localhost:9100/…").
+ */
+const BLOCKED = /^\/localhost:9100\/v1\/predictions\/2026\/23(\/history)? due to access control checks\.$/;
+
 for (const name of ["challenge", "html", "busy", "broken", "database", "cut", "silent"]) {
-  test(`data the browser loads survives an API that is: ${name}`, async ({ page, request }) => {
+  test(`data the browser loads survives an API that is: ${name}`, async ({ page, request, browserName }) => {
     await mode(request, name);
+    await watch(page);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     // A page without 3D: other tests measure memory and timing at the same moment.
@@ -39,7 +55,11 @@ for (const name of ["challenge", "html", "busy", "broken", "database", "cut", "s
     await expect(page.getByText("Expected position").first()).toBeVisible({ timeout: 30_000 });
     await expect(page.locator("[data-saved-notice=part]")).toHaveCount(1); // the browser's own, shown unless the page has one
     await expect(notice(page)).toHaveCount(1);
-    expect(errors).toEqual([]);
+    expect(await uncaught(page)).toEqual([]);
+    // Only a browser check has no header that lets us read it, so only there may WebKit say so, once for each request.
+    if (browserName === "webkit" && name === "challenge") {
+      expect(errors).toEqual([expect.stringMatching(BLOCKED), expect.stringMatching(BLOCKED)]);
+    } else expect(errors).toEqual([]);
     expect(await asked(request)).toBeLessThanOrEqual(30);
     await mode(request, "ok");
   });

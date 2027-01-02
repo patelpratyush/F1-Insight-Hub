@@ -176,6 +176,20 @@ const unanswered = (status: number) =>
     ? Response.json({ title: "Too many requests", status, detail: "Too many requests in a short time. Please wait a minute and try again." }, { status, headers: { "content-type": "application/problem+json" } })
     : new Response(null, { status: 502 });
 
+/**
+ * Stops a request after `ms`, or when the page no longer wants it. By hand, because Safari can forget a timer inside
+ * AbortSignal.any while a page is busy: the request then waits for as long as the other side keeps it open.
+ */
+function giveUpAfter(ms: number, unwanted: AbortSignal): AbortSignal {
+  const control = new AbortController();
+  const timer: unknown = setTimeout(() => control.abort(new DOMException("No answer in time", "TimeoutError")), ms);
+  (timer as { unref?: () => void }).unref?.(); // in Node: nobody waits for it to end
+  const stop = () => control.abort(unwanted.reason);
+  if (unwanted.aborted) stop();
+  else unwanted.addEventListener("abort", stop, { once: true });
+  return control.signal;
+}
+
 export function withSavedData(base: string, breaker: Breaker, options: FallbackOptions): typeof fetch {
   const now = options.now ?? Date.now;
   const ask = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
@@ -210,7 +224,7 @@ export function withSavedData(base: string, breaker: Breaker, options: FallbackO
     const request = input instanceof Request ? input : new Request(input, init);
     // Anything personal or that changes something is never answered from a copy, nor kept as one.
     if (request.method !== "GET" || request.headers.has("authorization")) {
-      return ask(input, { ...init, signal: AbortSignal.any([request.signal, AbortSignal.timeout(PERSONAL_TIMEOUT_MS)]) });
+      return ask(input, { ...init, signal: giveUpAfter(PERSONAL_TIMEOUT_MS, request.signal) });
     }
     const key = savedKey(request.url, base);
     const rest = breaker.check(key, now(), options.timeoutMs);
@@ -222,7 +236,7 @@ export function withSavedData(base: string, breaker: Breaker, options: FallbackO
         return unanswered(rest.status);
       }
     }
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(options.timeoutMs)]);
+    const signal = giveUpAfter(options.timeoutMs, request.signal);
     let response: Response | undefined;
     let failure: unknown;
     let claimedOk = false;

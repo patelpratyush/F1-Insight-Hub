@@ -85,6 +85,14 @@ describe("saved copies", () => {
     expect((await get(`${BASE}/v1/calendar?season=2026`)).status).toBe(200);
   });
 
+  it("answer when the API is silent, also where the browser forgets combined timers", async () => {
+    // Safari can drop a timer inside AbortSignal.any: it then never goes off.
+    const any = vi.spyOn(AbortSignal, "any").mockReturnValue(new AbortController().signal);
+    const silent = withSavedData(BASE, createBreaker(), { read: async (name) => FILES[name] ?? null, timeoutMs: 50, fetch: (_, init) => new Promise((_ok, no) => init!.signal!.addEventListener("abort", () => no(init!.signal!.reason))) });
+    expect(await (await silent(CALENDAR)).json()).toEqual([{ round: 1 }]);
+    any.mockRestore();
+  });
+
   it("never replace a real 'not found' or a refusal", async () => {
     for (const status of [401, 403, 404, 422]) {
       const { get, read, ask } = setup(async () => problem(status));
