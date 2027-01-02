@@ -7,6 +7,7 @@ import Link from "@/components/link";
 import { teamStyle } from "@/components/team-theme";
 import { useEffect, useMemo, useState } from "react";
 import { NEUTRAL } from "@/lib/home";
+import { TEAM_COLORS } from "@/lib/team-colors";
 import { LocalTime } from "@/components/local-time";
 import { GridSourceBadge } from "./grid-source-badge";
 import { PredictionDetail } from "./prediction-detail";
@@ -91,7 +92,6 @@ type Load = { kind: "loading" } | { kind: "none" } | { kind: "error"; message: s
 export function PredictionView({ apiBaseUrl, season, round, raceStart = null }: { apiBaseUrl: string; season: number; round: number; raceStart?: string | null }) {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [history, setHistory] = useState<RunSummary[]>([]);
-  const [colors, setColors] = useState<Record<string, string>>({});
   const [returns, setReturns] = useState(0);
   useApiReturned(() => setReturns((n) => n + 1));
 
@@ -113,11 +113,6 @@ export function PredictionView({ apiBaseUrl, season, round, raceStart = null }: 
         }
         setLoad({ kind: "ready", run: res.data });
         setHistory(hist?.data ?? []);
-        // Colours are decoration: a team that fails to load keeps the default accent.
-        const refs = [...new Set(res.data.drivers.map((d) => d.team_ref))];
-        const teams = await Promise.allSettled(refs.map((ref) => api.GET("/v1/teams/{ref}", { params: { path: { ref } } })));
-        if (cancelled) return;
-        setColors(Object.fromEntries(teams.flatMap((t, i) => (t.status === "fulfilled" && t.value.data ? [[refs[i]!, t.value.data.color]] : []))));
       } catch {
         if (!cancelled) setLoad({ kind: "error", message: NOT_SAVED });
       }
@@ -156,7 +151,7 @@ export function PredictionView({ apiBaseUrl, season, round, raceStart = null }: 
           Worked out after the race. The model was given only the grid and results from earlier races, not how this one ended.
         </p>
       ) : null}
-      <PredictionDetail key={run.id} apiBaseUrl={apiBaseUrl} run={run} colors={colors} table={<PredictionTable drivers={run.drivers} colors={colors} />} />
+      <PredictionDetail key={run.id} apiBaseUrl={apiBaseUrl} run={run} colors={TEAM_COLORS} table={<PredictionTable drivers={run.drivers} colors={TEAM_COLORS} />} />
       <p className="max-w-3xl text-[15px] leading-relaxed text-carbon-200">
         These are probabilities from thousands of simulated races, not a forecast of one result. The bar under Expected position spans
         the middle 95% of simulated finishes; a wide bar means the model is unsure. Hover a column header for what it measures.

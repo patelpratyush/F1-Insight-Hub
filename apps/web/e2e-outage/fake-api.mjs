@@ -1,7 +1,9 @@
 // Stands in for the API: answers from the saved copies, or breaks the way POST /mode/<name> says.
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 
+// What the site kept from an earlier run of these tests would answer in place of this one.
+await rm(new URL("../.next/cache/fetch-cache", import.meta.url), { recursive: true, force: true });
 const SAVED = new URL("../public/saved/", import.meta.url);
 const { files } = JSON.parse(await readFile(new URL("index.json", SAVED), "utf8"));
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "Retry-After", "Access-Control-Allow-Headers": "*" };

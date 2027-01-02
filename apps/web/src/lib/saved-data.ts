@@ -112,6 +112,8 @@ export function createBreaker(random: () => number = Math.random) {
     return null;
   };
   return {
+    /** Next keeps every 200, also one that turns out to be no data. How often that was: it makes the next try a new request. */
+    spoiled: new Map<string, number>(),
     /** What keeps this request from the API now, or null when it may go. */
     check: (key: string, now: number, tryMs: number) => resting(ALL, now, tryMs) ?? resting(key, now, tryMs),
     trip(key: string | null, now: number, asked: number | null, status: number) {
@@ -196,6 +198,14 @@ export function withSavedData(base: string, breaker: Breaker, options: FallbackO
     }
   };
 
+  const keepFor = (input: RequestInfo | URL, key: string): RequestInit => {
+    // Next drops a Request's own `next` (how long to keep the answer) as soon as it is given anything beside it.
+    const { next, headers } = input as Request & RequestInit;
+    if (!next) return {};
+    const tries = breaker.spoiled.get(key);
+    return tries ? { next, headers: [...new Headers(headers), ["x-try", String(tries)]] } : { next };
+  };
+
   return async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
     // Anything personal or that changes something is never answered from a copy, nor kept as one.
@@ -215,8 +225,10 @@ export function withSavedData(base: string, breaker: Breaker, options: FallbackO
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(options.timeoutMs)]);
     let response: Response | undefined;
     let failure: unknown;
+    let claimedOk = false;
     try {
-      response = await ask(input, { ...init, signal });
+      response = await ask(input, { ...keepFor(input, key), ...init, signal });
+      claimedOk = response.status === 200;
       if (!isOutage(response) && response.status !== 429) {
         if (response.status === 200) {
           // Read here, so an answer that stops halfway or isn't what it says counts as an outage too.
@@ -235,6 +247,7 @@ export function withSavedData(base: string, breaker: Breaker, options: FallbackO
       response = undefined;
       failure = e;
     }
+    if (claimedOk) breaker.spoiled.set(key, (breaker.spoiled.get(key) ?? 0) + 1);
     // An error the API wrote itself is about this request. Anything else is about all of them.
     const own = response !== undefined && isOurs(response);
     const off = response !== undefined && isSwitchedOff(response);
